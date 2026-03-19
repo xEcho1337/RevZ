@@ -6,7 +6,7 @@ using Disassembler.Views;
 
 namespace Disassembler.Services;
 
-public static class AvaloniaReversingWindowService
+public static class WindowService
 {
     public static void Show(ElfFile file, string filePath)
     {

@@ -11,7 +11,7 @@ namespace Disassembler.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {
-    public ObservableCollection<RecentFile> RecentFiles { get; } = [];
+    public ObservableCollection<RecentFile> RecentFiles { get; } = [new RecentFile("crackme", null)];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
     public IAsyncRelayCommand OpenFileCommand { get; }
@@ -28,7 +28,7 @@ public class MainViewModel : ViewModelBase
 
     private async Task OpenFileAsync()
     {
-        var path = await AvaloniaFilePickerService.OpenFileAsync();
+        var path = await FilePicker.OpenFileAsync();
         if (string.IsNullOrWhiteSpace(path))
         {
             return;
@@ -36,7 +36,7 @@ public class MainViewModel : ViewModelBase
 
         if (!BinaryUtils.IsElf(path))
         {
-            await AvaloniaDialogService.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
+            await DialogService.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;
         }
 

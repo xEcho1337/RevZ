@@ -6,7 +6,7 @@ using Avalonia.Platform.Storage;
 
 namespace Disassembler.Services;
 
-public static class AvaloniaFilePickerService
+public static class FilePicker
 {
     public static async Task<string?> OpenFileAsync()
     {

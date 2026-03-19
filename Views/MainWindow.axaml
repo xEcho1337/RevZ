@@ -18,7 +18,7 @@
     <Window.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
         <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
-        <SolidColorBrush x:Key="Surface" Color="#202020"/>
+        <SolidColorBrush x:Key="Surface" Color="#151515"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
         <SolidColorBrush x:Key="Accent" Color="#007acc"/>
         <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
@@ -35,7 +35,12 @@
     </Window.Styles>
 
     <Grid RowDefinitions="Auto,Auto,*"
-          Margin="50, 80">
+          Margin="15, 10">
+        
+        <TextBlock Grid.Row="0" 
+                   Foreground="{StaticResource TextPrimary}"
+                   Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                   Margin="0, 0, 0, 10"/>
 
         <!-- Title -->
         <TextBlock Grid.Row="0" Text="revbrrr"
@@ -44,7 +49,7 @@
                    VerticalAlignment="Center"
                    Foreground="{StaticResource TextPrimary}"
                    HorizontalAlignment="Center"
-                   Margin="0,20,0,20"/>
+                   Margin="0,80,0,20"/>
 
         <!-- Open Button -->
         <Button Grid.Row="1"
@@ -67,7 +72,7 @@
 
             <!-- Section titles -->
             <TextBlock Text="Recent Files"
-                       Padding="10,30,0,10"
+                       Padding="50,30,0,10"
                        FontSize="15"
                        Foreground="{StaticResource TextSecondary}"
                        FontWeight="SemiBold"/>
@@ -88,7 +93,8 @@
                         <DataTemplate>
                             <Button Background="{StaticResource Surface}"
                                     Classes="secondary"
-                                    BorderThickness="0"
+                                    BorderThickness="1"
+                                    BorderBrush="#44FFFFFF"
                                     Padding="12"
                                     Width="330"
                                     Margin="0,6"

@@ -10,6 +10,6 @@ public class RecentFile(string path, ElfFile file)
 
     public void Show()
     {
-        AvaloniaReversingWindowService.Show(File, Path);
+        WindowService.Show(File, Path);
     }
 }
