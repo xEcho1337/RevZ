@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Disassembler.ViewModels"
+        x:Class="Disassembler.Views.ReversingWindow"
+        x:DataType="vm:ReversingViewModel"
+        Width="1000"
+        Height="700"
+        MinWidth="1000"
+        MinHeight="700"
+        Background="#101010"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowStartupLocation="CenterScreen"
+        Foreground="White">
+    
+    <Grid Margin="15, 10" RowDefinitions="Auto,Auto,Auto,*"> 
+        <TextBlock Grid.Row="0" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0, 0, 0, 10"/>
+        <StackPanel Grid.Row="1">
+            <TextBlock Text="Reversing"
+                       FontSize="28"
+                       FontWeight="Bold"/>
+            <TextBlock
+                Margin="0,12,0,0"
+                       Text="{Binding Architecture}"/>
+            <TextBlock
+                Margin="0,6,0,0"
+                       Text="{Binding Endianness}"/>
+            <TextBlock
+                Margin="0,6,0,0"
+                       Text="{Binding SectionCount, StringFormat='Sections: {0}'}"/>
+        </StackPanel>
+    </Grid>
+</Window>

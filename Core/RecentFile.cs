@@ -1,0 +1,15 @@
+using Disassembler.Services;
+
+namespace Disassembler.Core;
+
+public class RecentFile(string path, ElfFile file)
+{
+    public string Name { get; } = System.IO.Path.GetFileName(path);
+    public string Path { get; } = path;
+    public ElfFile File { get; } = file;
+
+    public void Show()
+    {
+        AvaloniaReversingWindowService.Show(File, Path);
+    }
+}

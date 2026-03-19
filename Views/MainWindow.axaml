@@ -2,21 +2,23 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Disassembler.ViewModels"
         x:Class="Disassembler.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Width="500" Height="600"
+        x:Name="Root"
+        x:DataType="vm:MainViewModel"
+        Width="450" Height="600"
         CanResize="False"
+        Background="#101010"
         ExtendClientAreaToDecorationsHint="True"
-        Background="#1e1e1e"
-        Title="Disassembler">
+        WindowStartupLocation="CenterScreen"
+        Title="revbrrr">
 
     <Design.DataContext>
-        <vm:MainWindowViewModel/>
+        <vm:MainViewModel/>
     </Design.DataContext>
 
     <Window.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
         <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
-        <SolidColorBrush x:Key="Surface" Color="#252526"/>
+        <SolidColorBrush x:Key="Surface" Color="#202020"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
         <SolidColorBrush x:Key="Accent" Color="#007acc"/>
         <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
@@ -33,17 +35,16 @@
     </Window.Styles>
 
     <Grid RowDefinitions="Auto,Auto,*"
-          VerticalAlignment="Center"
-          Margin="50">
+          Margin="50, 80">
 
         <!-- Title -->
-        <TextBlock Text="Disassembler"
+        <TextBlock Grid.Row="0" Text="revbrrr"
                    FontSize="30"
                    FontWeight="Bold"
                    VerticalAlignment="Center"
                    Foreground="{StaticResource TextPrimary}"
                    HorizontalAlignment="Center"
-                   Margin="0,10,0,20"/>
+                   Margin="0,20,0,20"/>
 
         <!-- Open Button -->
         <Button Grid.Row="1"
@@ -64,21 +65,27 @@
               RowDefinitions="Auto,*"
               Margin="0,40,0,0">
 
-            <!-- Titolo sezione -->
+            <!-- Section titles -->
             <TextBlock Text="Recent Files"
-                       Padding="35,0"
+                       Padding="10,30,0,10"
                        FontSize="15"
                        Foreground="{StaticResource TextSecondary}"
                        FontWeight="SemiBold"/>
+            
+            
+            <!-- Empty state -->
+            <TextBlock Grid.Row="1" Text="No files found"
+                       Foreground="{StaticResource TextSecondary}"
+                       HorizontalAlignment="Center"
+                       Padding="30"
+                       IsVisible="{Binding NoRecentFiles}"
+                       />
 
-            <!-- Lista scrollabile -->
-            <ScrollViewer Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto">
-
+            <!-- Scrollable list -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding RecentFiles}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                    
                             <Button Background="{StaticResource Surface}"
                                     Classes="secondary"
                                     BorderThickness="0"
@@ -87,18 +94,20 @@
                                     Margin="0,6"
                                     HorizontalContentAlignment="Stretch"
                                     HorizontalAlignment="Center"
-                                    CornerRadius="10">
-
+                                    CornerRadius="10"
+                                    Command="{Binding Show}"
+                                    CommandParameter="{Binding}">
+                                
                                 <StackPanel Spacing="2">
-                                    <TextBlock Text="{Binding}"
+                                    <TextBlock Text="{Binding Name}"
                                                Foreground="{StaticResource TextPrimary}"
                                                FontWeight="SemiBold"/>
-                                    <TextBlock Text="~/path/to/file"
+                                    
+                                    <TextBlock Text="{Binding Path}"
                                                FontSize="12"
                                                Foreground="{StaticResource TextSecondary}"/>
                                 </StackPanel>
                             </Button>
-                    
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
