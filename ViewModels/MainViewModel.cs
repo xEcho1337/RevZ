@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Disassembler.Core;
@@ -57,6 +58,16 @@ public class MainViewModel : ViewModelBase
         Console.WriteLine("Sections count: " + file.SectionHeaderCount);
         Console.WriteLine("SectionHeaderOffset: " + file.SectionHeaderOffset);
         Console.WriteLine("Section Table index: " + file.SectionNameTableIndex);
+        
+        foreach (var section in file.Sections)
+        {
+            Console.WriteLine(section);
+        }
+        
+        foreach (var sym in file.Symbols)
+        {
+            Console.WriteLine("Symbol: " + sym.Name);
+        }
         
         RecentFiles.Add(new RecentFile(path, file));
     }

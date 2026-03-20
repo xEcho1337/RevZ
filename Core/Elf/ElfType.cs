@@ -12,8 +12,8 @@ public enum ElfType : ushort
 public enum ElfArch : ushort
 {
     None  = 0,
-    x86   = 3,      // EM_386 (Intel 80386)
-    Arm   = 40,     // EM_ARM (ARM 32-bit)
-    x64   = 62,     // EM_X86_64 (AMD x86-64)
-    Arm64 = 183     // EM_AARCH64 (ARM 64-bit)
+    x86   = 3,  // EM_386 (Intel 80386)
+    Arm   = 40, // EM_ARM (ARM 32-bit)
+    x64   = 62, // EM_X86_64 (AMD x86-64)
+    Arm64 = 183 // EM_AARCH64 (ARM 64-bit)
 }

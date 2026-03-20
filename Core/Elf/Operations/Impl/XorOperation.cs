@@ -13,11 +13,12 @@ public class XorOperation : IOperation
         var rm = val & 7;
 
         // 0100 WRXB
+        var rexW = (extended & 0b1000) != 0;
         var regEx = (extended & 0b100) != 0;
         var rmEx = (extended & 0b001) != 0;
 
-        var rmOperand = RegisterOperand.FromVal(rm, rmEx);
-        var src = RegisterOperand.FromVal(reg, regEx);
+        var rmOperand = RegisterOperand.FromVal(rm, rmEx, rexW);
+        var src = RegisterOperand.FromVal(reg, regEx, rexW);
         
         // rm depends on whether mod is a register (11 in bin) or not
         IOperand dest = mod == 0b11

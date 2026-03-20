@@ -1,4 +1,4 @@
-﻿namespace Disassembler.Core.Section;
+﻿namespace Disassembler.Core.Elf.Section;
 
 public class ElfSectionHeader
 {
@@ -6,4 +6,6 @@ public class ElfSectionHeader
     public ulong MemoryOffset { get; set; } // sh_addr
     public ulong Offset { get; set; } // sh_offset
     public ulong Size { get; set; } // sh_size
+    public uint Link { get; set; } // sh_link
+    public ulong EntrySize { get; set; } // sh_entsize
 }

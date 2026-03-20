@@ -1,4 +1,6 @@
-﻿namespace Disassembler.Core.Section;
+﻿using Disassembler.Core.Elf.Section;
+
+namespace Disassembler.Core.Section;
 
 public class ElfSection
 {

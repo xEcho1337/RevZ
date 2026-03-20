@@ -8,35 +8,33 @@ public class RegisterOperand(string register) : IOperand
 {
     public string Register { get; set; } = register; // rax, rbp
 
-    public static RegisterOperand FromVal(int val)
+    public static RegisterOperand FromVal(int val, bool extended, bool is64)
     {
-        string[] regs = [
-            "rax", "rcx", "rdx", "rbx",
-            "rsp", "rbp", "rsi", "rdi"
-        ];
+        var index = val + (extended ? 8 : 0);
 
-        if (val is < 0 or > 7)
-            throw new Exception("Invalid register");
-
-        return new RegisterOperand(regs[val]);
-    }
-    
-    public static RegisterOperand FromVal(int val, bool extended)
-    {
-        string[] regs = [
+        string[] regs64 =
+        [
             "rax", "rcx", "rdx", "rbx",
             "rsp", "rbp", "rsi", "rdi",
             "r8", "r9", "r10", "r11",
             "r12", "r13", "r14", "r15"
         ];
 
-        return new RegisterOperand(regs[val + (extended ? 8 : 0)]);
+        string[] regs32 =
+        [
+            "eax", "ecx", "edx", "ebx",
+            "esp", "ebp", "esi", "edi",
+            "r8d", "r9d", "r10d", "r11d",
+            "r12d", "r13d", "r14d", "r15d"
+        ];
+
+        return new RegisterOperand(is64 ? regs64[index] : regs32[index]);
     }
 }
 
 public class ImmediateOperand(long value) : IOperand
 {
-    public string ValueFormatted => $"0x{Value:X8}";
+    public string ValueFormatted => Value < 0 ? $"-0x{-Value:X}" : $"0x{Value:X}";
     public long Value { get; set; } = value;
 }
 
