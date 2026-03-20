@@ -1,51 +1,65 @@
 using System;
+using Disassembler.Core.Utils;
 
 namespace Disassembler.Core;
 
-public interface IOperand;
-
-public class RegisterOperand(string register) : IOperand
+public interface IOperand
 {
-    public string Register { get; set; } = register; // rax, rbp
+    int Size { get; }
+    string Formatted { get; }
+}
 
-    public static RegisterOperand FromVal(int val, bool extended, bool is64)
+public enum RegisterId
+{
+    RAX, RBX, RCX, RDX,
+    RSP, RBP, RSI, RDI,
+    R8, R9, R10, R11,
+    R12, R13, R14, R15,
+    RIP
+}
+
+public class RegisterOperand(RegisterId register, int size) : IOperand
+{
+    public RegisterId Register { get; } = register;
+    public int Size { get; } = size;
+    public string Formatted => OperandFormatter.Format(this);
+
+    public static RegisterOperand FromVal(int val, bool extended, int size)
     {
         var index = val + (extended ? 8 : 0);
 
-        string[] regs64 =
+        RegisterId[] regs =
         [
-            "rax", "rcx", "rdx", "rbx",
-            "rsp", "rbp", "rsi", "rdi",
-            "r8", "r9", "r10", "r11",
-            "r12", "r13", "r14", "r15"
+            RegisterId.RAX, RegisterId.RCX, RegisterId.RDX, RegisterId.RBX,
+            RegisterId.RSP, RegisterId.RBP, RegisterId.RSI, RegisterId.RDI,
+            RegisterId.R8,  RegisterId.R9,  RegisterId.R10, RegisterId.R11,
+            RegisterId.R12, RegisterId.R13, RegisterId.R14, RegisterId.R15
         ];
 
-        string[] regs32 =
-        [
-            "eax", "ecx", "edx", "ebx",
-            "esp", "ebp", "esi", "edi",
-            "r8d", "r9d", "r10d", "r11d",
-            "r12d", "r13d", "r14d", "r15d"
-        ];
-
-        return new RegisterOperand(is64 ? regs64[index] : regs32[index]);
+        return new RegisterOperand(regs[index], size);
     }
 }
 
-public class ImmediateOperand(long value) : IOperand
+public class ImmediateOperand(long value, int size) : IOperand
 {
-    public string ValueFormatted => Value < 0 ? $"-0x{-Value:X}" : $"0x{Value:X}";
-    public long Value { get; set; } = value;
+    public long Value { get; } = value;
+    public int Size { get; } = size;
+    public string Formatted => OperandFormatter.Format(this);
 }
 
-public class MemoryOperand(string baseValue, int offset) : IOperand
+public class MemoryOperand(RegisterId? @base, RegisterId? index, int scale, long displacement, int size) : IOperand
 {
-    public string Formatted = $"{baseValue}+{offset}";
-    public string Base { get; set; } = baseValue;   // rbp
-    public int Offset { get; set; } = offset; // -0x4
+    public RegisterId? Base { get; } = @base;
+    public RegisterId? Index { get; } = index;
+    public int Scale { get; } = scale;
+    public long Displacement { get; } = displacement;
+    public int Size { get; } = size;
+    public string Formatted => OperandFormatter.Format(this);
 }
 
-public class LabelOperand(ulong address) : IOperand
+public class LabelOperand(ulong address, int size) : IOperand
 {
     public ulong Address { get; set; } = address;
+    public int Size { get; } = size;
+    public string Formatted => OperandFormatter.Format(this);
 }

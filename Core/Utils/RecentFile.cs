@@ -1,7 +1,7 @@
 using Disassembler.Core.Elf;
 using Disassembler.Services;
 
-namespace Disassembler.Core;
+namespace Disassembler.Core.Utils;
 
 public class RecentFile(string path, ElfFile file)
 {

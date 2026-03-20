@@ -6,7 +6,7 @@ namespace Disassembler.Core.Elf.Operations.Impl;
 
 public class Group1Operation : IOperation
 {
-    public InstructionX64 Read(int extended, BinaryReader reader)
+    public Instruction Read(int extended, BinaryReader reader)
     {
         var val = reader.ReadByte();
         var imm8 = reader.ReadSByte(); // signed
@@ -30,12 +30,31 @@ public class Group1Operation : IOperation
         
         var rexW = (extended & 0b1000) != 0;
         var rexB = (extended & 0b001) != 0;
-        var rmOperand = RegisterOperand.FromVal(rm, rexB, rexW);
         
-        IOperand dest = mod == 3
-            ? rmOperand
-            : new MemoryOperand(rmOperand.Register, 0);
+        var size = rexW ? 64 : 32;
+        var rmOperand = RegisterOperand.FromVal(rm, rexB, size);
 
-        return new InstructionX64(0, mnemonic, [dest, new ImmediateOperand(imm8)]);
+        IOperand dest;
+
+        if (mod == 3) dest = rmOperand;
+        else
+        {
+            long displacement = mod switch
+            {
+                1 => reader.ReadSByte(),
+                2 => reader.ReadInt32(),
+                _ => 0
+            };
+
+            dest = new MemoryOperand(
+                rmOperand.Register,
+                null,
+                1,
+                displacement,
+                size
+            );
+        }
+
+        return new Instruction(0, mnemonic, [dest, new ImmediateOperand(imm8, 8)]);
     }
 }

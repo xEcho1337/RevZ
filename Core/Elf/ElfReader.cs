@@ -44,10 +44,7 @@ public static class ElfReader
         elf.SectionNameTableIndex = reader.ReadUInt16(); // e_shstrndx
 
         var parser = new ElfParser(elf, reader);
-        
-        parser.ReadSections();
-        parser.ReadSymTable();
-        parser.ReadInstructions();
+        parser.TraversePipeline();
         
         elf.Functions.Add(new ElfFunction
         {

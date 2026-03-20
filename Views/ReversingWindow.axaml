@@ -146,12 +146,12 @@
                             <Grid ColumnDefinitions="100,70,*">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding AddressFormatted}"
-                                           FontFamily="JetBrains Mono"
+                                           FontFamily="{StaticResource CodeFont}"
                                            Foreground="#888"/>
 
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding Mnemonic}"
-                                           FontFamily="JetBrains Mono"
+                                           FontFamily="{StaticResource CodeFont}"
                                            Foreground="#569CD6"/>
                                 
                                 <ItemsControl Grid.Column="2" 
@@ -165,26 +165,32 @@
                 
                                     <ItemsControl.DataTemplates>
                                         <DataTemplate DataType="core:RegisterOperand">
-                                            <TextBlock Text="{Binding Register}"
-                                                       FontFamily="JetBrains Mono"
+                                            <TextBlock Text="{Binding Formatted}"
+                                                       FontFamily="{StaticResource CodeFont}"
                                                        Foreground="#4EC9B0"/>
                                         </DataTemplate>
                                         
                                         <DataTemplate DataType="core:ImmediateOperand">
-                                            <TextBlock Text="{Binding ValueFormatted}" 
-                                                       FontFamily="JetBrains Mono"
+                                            <TextBlock Text="{Binding Formatted}" 
+                                                       FontFamily="{StaticResource CodeFont}"
                                                        Foreground="#B5CEA8"/>
                                         </DataTemplate>
 
                                         <DataTemplate DataType="core:MemoryOperand">
-                                            <TextBlock Text="{Binding Base}" 
-                                                       FontFamily="JetBrains Mono"
+                                            <TextBlock Text="{Binding Formatted}" 
+                                                       FontFamily="{StaticResource CodeFont}"
                                                        Foreground="#B5CEA8"/>
+                                        </DataTemplate>
+
+                                        <DataTemplate DataType="core:LabelOperand">
+                                            <TextBlock Text="{Binding Formatted}" 
+                                                       FontFamily="{StaticResource CodeFont}"
+                                                       Foreground="#B5CEFF"/>
                                         </DataTemplate>
 
                                         <DataTemplate DataType="x:Object">
                                             <TextBlock Text="{Binding}" 
-                                                       FontFamily="JetBrains Mono"
+                                                       FontFamily="{StaticResource CodeFont}"
                                                        Foreground="Red"/>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>
@@ -220,7 +226,7 @@
 
                 <ScrollViewer>
                     <TextBlock Text="{Binding DecompiledCode}"
-                               FontFamily="Jetbrains Mono"
+                               FontFamily="{StaticResource CodeFont}"
                                FontSize="16"
                                Margin="6"/>
                 </ScrollViewer>

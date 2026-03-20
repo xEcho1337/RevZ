@@ -9,20 +9,10 @@ public class ReversingViewModel(ElfFile file) : ViewModelBase
     public ElfFile File { get; } = file;
     public List<ElfFunction> Functions { get; } = file.Functions;
     public ElfFunction SelectedFunction { get; } = file.Functions[0];
-    public List<InstructionX64> Instructions { get; } = file.Instructions;
+    public List<Instruction> Instructions { get; } = file.Instructions;
     
-    public string DecompiledCode { get; } = 
-        """
-        int main() {
-            int a = 1;
-            int b = a + 1;
+    public string DecompiledCode => "TODO();";
 
-            printf("Result: %d\n", b);
-
-            return 0;
-        }
-        """;
-    
     public string Architecture => File.Is64Bit ? "ELF64" : "ELF32";
     public string Endianness => File.IsLittleEndian ? "Little Endian" : "Big Endian";
     public int SectionCount => File.Sections.Count;

@@ -4,5 +4,5 @@ namespace Disassembler.Core.Elf.Operations;
 
 public interface IOperation
 {
-    InstructionX64 Read(int extended, BinaryReader reader);
+    Instruction Read(int extended, BinaryReader reader);
 }

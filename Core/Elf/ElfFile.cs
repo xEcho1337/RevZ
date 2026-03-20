@@ -65,7 +65,7 @@ public class ElfFile
     /// <summary>
     /// A list of all the instructions contained in the ELF file
     /// </summary>
-    public List<InstructionX64> Instructions { get; } = [];
+    public List<Instruction> Instructions { get; } = [];
 
     public List<ElfSymbol> Symbols { get; } = [];
 
