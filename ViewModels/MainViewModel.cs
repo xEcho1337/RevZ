@@ -1,12 +1,10 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Disassembler.Core;
 using Disassembler.Core.Elf;
-using Disassembler.Core.Section;
+using Disassembler.Core.Elf.Symbol;
 using Disassembler.Core.Utils;
 using Disassembler.Services;
 
@@ -59,14 +57,15 @@ public class MainViewModel : ViewModelBase
         Console.WriteLine("SectionHeaderOffset: " + file.SectionHeaderOffset);
         Console.WriteLine("Section Table index: " + file.SectionNameTableIndex);
         
-        foreach (var section in file.Sections)
-        {
-            Console.WriteLine(section);
-        }
-        
         foreach (var sym in file.Symbols)
         {
-            Console.WriteLine("Symbol: " + sym.Name);
+            if (sym.Name.Length == 0 || sym.Type != ElfSymbolType.Function) continue;
+
+            Console.WriteLine("-------------------------------");
+            Console.WriteLine($"Address: {sym.Entry.Address:X8}");
+            Console.WriteLine($"NameOffset: {sym.Entry.NameOffset}");
+            Console.WriteLine($"Size: {sym.Entry.Size}");
+            Console.WriteLine($"Symbol: {sym.Name}");
         }
         
         RecentFiles.Add(new RecentFile(path, file));

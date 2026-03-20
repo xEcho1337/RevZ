@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Disassembler.Core.Elf.Operations;
 using Disassembler.Core.Elf.Operations.Impl;
-using Disassembler.Core.Section;
+using Disassembler.Core.Elf.Section;
 
 namespace Disassembler.Core.Elf.Disassembler.Impl;
 
@@ -27,12 +27,12 @@ public class CustomDisassembler : IDisassembler
         }
     }
 
-    public List<Instruction> Disassemble(ElfArch arch, ElfSection section)
+    public List<Instruction> Disassemble(ElfArch arch, ElfSection section, long baseAddress)
     {
         if (arch != ElfArch.x64 && arch != ElfArch.x86)
             throw new Exception("Unsupported arch: " + arch);
         
-        var addressStart = section.Header.MemoryOffset;
+        var addressStart = section.Header.Address;
         
         var instructions = new List<Instruction>();
         

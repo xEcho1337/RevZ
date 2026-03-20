@@ -41,13 +41,13 @@
           RowDefinitions="Auto,*">
         
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="200"/>
+            <ColumnDefinition Width="*" MinWidth="50"/>
             <ColumnDefinition Width="10"/>
     
-            <ColumnDefinition Width="2*" MinWidth="300"/>
+            <ColumnDefinition Width="2*" MinWidth="50"/>
             <ColumnDefinition Width="10"/>
     
-            <ColumnDefinition Width="2*" MinWidth="300"/>
+            <ColumnDefinition Width="2*" MinWidth="50"/>
         </Grid.ColumnDefinitions>
         
         <!-- Title -->
@@ -57,50 +57,63 @@
                    Margin="0,0,0,10"/>
 
         <!-- Functions -->
-        <Border Grid.Row="1" Grid.Column="0"
+       <Border Grid.Row="1" Grid.Column="0"
                 Background="{StaticResource Surface}"
                 CornerRadius="8"
                 BorderThickness="1"
-                BorderBrush="#44FFFFFF">
-
-            <StackPanel>
-                <Border Background="#1e1e1e"
+                BorderBrush="#44FFFFFF"
+                ClipToBounds="True"> <Grid RowDefinitions="Auto,*">
+                <Border Grid.Row="0" 
                         CornerRadius="8,8,0,0"
+                        Background="#1e1e1e"
                         Padding="12, 8">
-
-                    <TextBlock Text="Functions"
-                               FontWeight="SemiBold"/>
+                    <TextBlock Text="Functions" FontWeight="SemiBold"/>
                 </Border>
 
-                <ListBox ItemsSource="{Binding Functions}"
+                <ListBox Grid.Row="1" 
+                         ItemsSource="{Binding Functions}"
                          SelectedItem="{Binding SelectedFunction}"
                          Background="Transparent"
+                         Margin="0,5"
                          BorderThickness="0">
                     
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0"/>
                             <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="Padding" Value="3"/>
-                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         </Style>
 
+                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="Transparent" />
+                        </Style>
+                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="Transparent" />
+                        </Style>
+
+                        <Style Selector="ListBoxItem:selected Border#ItemBorder">
+                            <Setter Property="Background" Value="{StaticResource Accent}"/>
+                        </Style>
+                        <Style Selector="ListBoxItem:pointerover Border#ItemBorder">
+                            <Setter Property="Background" Value="#2a2a2a"/>
+                        </Style>
                     </ListBox.Styles>
                     
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border x:Name="ItemBorder"
-                                    Background="#1e1e1e"
+                                    Background="Transparent"
                                     CornerRadius="6"
-                                    Padding="8"
-                                    Margin="6,4">
-
-                                <TextBlock Text="{Binding Name}"/>
-        
+                                    Padding="10,5"
+                                    Margin="6,2">
+                                <TextBlock Text="{Binding Name}" 
+                                           TextTrimming="CharacterEllipsis"/>
                             </Border>
                         </DataTemplate> 
                     </ListBox.ItemTemplate>
                 </ListBox>
-            </StackPanel>
+            </Grid>
         </Border>
 
         <!-- Splitter -->
@@ -127,78 +140,101 @@
                 </Border>
                 
                 <!-- Instructions -->
-                <ListBox Grid.Row="1"
-                         ItemsSource="{Binding Instructions}"
+                <ListBox Grid.Row="1" ItemsSource="{Binding LineEntries}"
                          Background="Transparent"
                          Padding="0, 8, 0, 0"
                          BorderThickness="0">
                     
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
-                            <Setter Property="Padding" Value="15,5"/> 
+                            <Setter Property="Padding" Value="15,2"/> 
                             <Setter Property="MinHeight" Value="0"/>
                         </Style>
                     </ListBox.Styles>
 
-                    
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid ColumnDefinitions="100,70,*">
+                    <ListBox.DataTemplates>
+                        <DataTemplate DataType="vm:LabelEntry">
+                            <Grid ColumnDefinitions="100,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding AddressFormatted}"
+                                           FontFamily="{StaticResource CodeFont}"
+                                           Foreground="#444"/>
+                                
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
+                                    <TextBlock Text="{Binding Name}" 
+                                               VerticalAlignment="Center"
+                                               Foreground="#DCDCAA" 
+                                               FontWeight="Bold"
+                                               FontSize="14"
+                                               FontFamily="{StaticResource CodeFont}"/>
+                                    <TextBlock Text=":" Foreground="#DCDCAA" FontFamily="{StaticResource CodeFont}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="vm:InstructionEntry">
+                            <Grid ColumnDefinitions="100,70,*,Auto">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding AddressFormatted}"
                                            FontFamily="{StaticResource CodeFont}"
                                            Foreground="#888"/>
 
                                 <TextBlock Grid.Column="1"
-                                           Text="{Binding Mnemonic}"
+                                           Text="{Binding Instruction.Mnemonic}"
                                            FontFamily="{StaticResource CodeFont}"
                                            Foreground="#569CD6"/>
                                 
                                 <ItemsControl Grid.Column="2" 
-                                              ItemsSource="{Binding Operands}">
+                                              ItemsSource="{Binding Instruction.Operands}">
                                     
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Orientation="Horizontal" Spacing="8"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                
+                                    
                                     <ItemsControl.DataTemplates>
                                         <DataTemplate DataType="core:RegisterOperand">
-                                            <TextBlock Text="{Binding Formatted}"
+                                            <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}"
                                                        Foreground="#4EC9B0"/>
                                         </DataTemplate>
-                                        
                                         <DataTemplate DataType="core:ImmediateOperand">
                                             <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}"
+                                                       FontFamily="{StaticResource CodeFont}" 
                                                        Foreground="#B5CEA8"/>
                                         </DataTemplate>
-
                                         <DataTemplate DataType="core:MemoryOperand">
                                             <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}"
-                                                       Foreground="#B5CEA8"/>
+                                                       FontFamily="{StaticResource CodeFont}" 
+                                                       Foreground="#CE7978"/>
                                         </DataTemplate>
-
                                         <DataTemplate DataType="core:LabelOperand">
                                             <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}"
+                                                       FontFamily="{StaticResource CodeFont}" 
                                                        Foreground="#B5CEFF"/>
-                                        </DataTemplate>
-
-                                        <DataTemplate DataType="x:Object">
-                                            <TextBlock Text="{Binding}" 
-                                                       FontFamily="{StaticResource CodeFont}"
-                                                       Foreground="Red"/>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>
                                 </ItemsControl>
+                                
+                                <StackPanel Grid.Column="3" 
+                                            Orientation="Horizontal" 
+                                            Margin="20,0,0,0" 
+                                            IsVisible="{Binding Instruction.HasComment}">
+                                    <TextBlock Text=";" 
+                                               Foreground="#6A9955" 
+                                               FontFamily="{StaticResource CodeFont}"/>
+                                    <TextBlock Text="{Binding Instruction.Comment}" 
+                                               Foreground="#6A9955" 
+                                               FontFamily="{StaticResource CodeFont}"
+                                               FontStyle="Italic" Margin="5,0,0,0"/>
+                                </StackPanel>
                             </Grid>
                         </DataTemplate>
-                    </ListBox.ItemTemplate>
+                    </ListBox.DataTemplates>
                 </ListBox>
+                
+                
             </Grid>
         </Border>
 

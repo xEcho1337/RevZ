@@ -49,6 +49,7 @@ public class Group1Operation : IOperation
             dest = new MemoryOperand(
                 rmOperand.Register,
                 null,
+                null,
                 1,
                 displacement,
                 size

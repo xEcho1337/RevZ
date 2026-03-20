@@ -24,7 +24,7 @@ public class MovOperation : IOperation
         // rm depends on whether mod is a register (11 in bin) or not
         IOperand dest = mod == 0b11
             ? rmOperand
-            : new MemoryOperand(rmOperand.Register, null, 1, 0, size);
+            : new MemoryOperand(rmOperand.Register, null, null, 1, 0, size);
 
         return new Instruction(0, "mov", [dest, src]);
     }

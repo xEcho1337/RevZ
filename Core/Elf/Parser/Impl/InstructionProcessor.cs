@@ -1,5 +1,5 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
+using System.Linq;
 using Disassembler.Core.Elf.Disassembler.Impl;
 
 namespace Disassembler.Core.Elf.Parser.Impl;
@@ -8,15 +8,22 @@ public class InstructionProcessor : IReader
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
-        var section = file.GetSection(".text");
-        
-        if (section == null) 
-            throw new Exception("No .text section found");
-        
-        var disassembler = new CapstoneNetDisassembler();
-        var instructions = disassembler.Disassemble(file.Architecture, section);
-
         file.Instructions.Clear();
-        file.Instructions.AddRange(instructions);
+        
+        var execSections = file.Sections
+            .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
+            .OrderBy(s => s.Header.Address);
+
+        var disassembler = new CapstoneNetDisassembler();
+
+        foreach (var section in execSections)
+        {
+            var instructions = disassembler.Disassemble(file.Architecture, section, (long)section.Header.Address);
+
+            if (instructions.Count <= 0) continue;
+            
+            instructions[0].Comment = $"Section {section.Name}";
+            file.Instructions.AddRange(instructions);
+        }
     }
 }

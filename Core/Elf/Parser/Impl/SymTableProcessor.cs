@@ -8,7 +8,6 @@ public class SymTableProcessor : IReader
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
-        
         var symTable = file.GetSection(".symtab");
 
         if (symTable == null) return;
@@ -36,7 +35,7 @@ public class SymTableProcessor : IReader
                 Size = br.ReadUInt64()
             };
 
-            if ((entry.Info & 0x0F) != 1) continue; // object
+            // if ((entry.Info & 0x0F) != 1) continue; // object
             if (entry.Section == 0) continue;
             if (entry.Address == 0) continue;
 
@@ -45,11 +44,7 @@ public class SymTableProcessor : IReader
                 entry.NameOffset
             );
 
-            file.Symbols.Add(new ElfSymbol
-            {
-                Name = name,
-                Entry = entry
-            });
+            file.Symbols.Add(new ElfSymbol(name, entry));
         }
     }
 }

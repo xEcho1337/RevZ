@@ -56,10 +56,15 @@ public static class OperandFormatter
     private static string FormatMemory(MemoryOperand m)
     {
         var sb = new StringBuilder();
+
+        if (m.Segment != null)
+        {
+            sb.Append(m.Segment.ToString()?.ToLower() + ":");
+        }
+        
         sb.Append('[');
-
         var first = true;
-
+        
         if (m.Base != null)
         {
             sb.Append(m.Base.ToString()!.ToLower());

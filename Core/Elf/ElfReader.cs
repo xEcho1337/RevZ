@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using Disassembler.Core.Elf.Parser;
 
 namespace Disassembler.Core.Elf;
@@ -46,11 +47,18 @@ public static class ElfReader
         var parser = new ElfParser(elf, reader);
         parser.TraversePipeline();
         
-        elf.Functions.Add(new ElfFunction
+        var symbolMap = elf.Symbols
+            .Where(s => !string.IsNullOrEmpty(s.Name))
+            .GroupBy(s => s.Entry.Address)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        foreach (var inst in elf.Instructions)
         {
-            Name = "main",
-            Address = 0x0
-        });
+            if (symbolMap.TryGetValue(inst.Address, out var symbol))
+            {
+                elf.Functions.Add(new ElfFunction(symbol.Name, symbol.Entry.Address));
+            }
+        }
         
         return elf;
     }

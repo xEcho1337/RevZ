@@ -1,16 +1,15 @@
-using System;
 using Disassembler.Core.Utils;
 
 namespace Disassembler.Core;
 
-public interface IOperand
-{
-    int Size { get; }
-    string Formatted { get; }
-}
+public interface IOperand;
 
 public enum RegisterId
 {
+    // TODO
+    EAX, EBX, ECX, EDX,
+    FS, GS, CS, SS, DS, ES,
+    
     RAX, RBX, RCX, RDX,
     RSP, RBP, RSI, RDI,
     R8, R9, R10, R11,
@@ -47,14 +46,28 @@ public class ImmediateOperand(long value, int size) : IOperand
     public string Formatted => OperandFormatter.Format(this);
 }
 
-public class MemoryOperand(RegisterId? @base, RegisterId? index, int scale, long displacement, int size) : IOperand
+public class MemoryOperand(RegisterId? @base, RegisterId? index, RegisterId? segment, int scale, long displacement, int size) : IOperand
 {
     public RegisterId? Base { get; } = @base;
     public RegisterId? Index { get; } = index;
+    public RegisterId? Segment { get; } = segment;
     public int Scale { get; } = scale;
     public long Displacement { get; } = displacement;
     public int Size { get; } = size;
-    public string Formatted => OperandFormatter.Format(this);
+    public string Formatted
+    {
+        get
+        {
+            var sizeLabel = Size switch {
+                8 => "byte ptr ",
+                16 => "word ptr ",
+                32 => "dword ptr ",
+                64 => "qword ptr ",
+                _ => ""
+            };
+            return $"{sizeLabel}{OperandFormatter.Format(this)}";
+        }
+    }
 }
 
 public class LabelOperand(ulong address, int size) : IOperand

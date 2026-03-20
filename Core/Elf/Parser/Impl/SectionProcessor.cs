@@ -1,6 +1,5 @@
 ﻿using System.IO;
 using Disassembler.Core.Elf.Section;
-using Disassembler.Core.Section;
 using Disassembler.Core.Utils;
 
 namespace Disassembler.Core.Elf.Parser.Impl;
@@ -26,10 +25,8 @@ public class SectionProcessor : IReader
             reader.ReadUInt32(); // sh_type (skip)
             
             // sh_flags (skip)
-            if (file.Is64Bit) reader.ReadUInt64();
-            else reader.ReadUInt32();
-            
-            sectionHeader.MemoryOffset = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_addr
+            sectionHeader.Flags = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32();
+            sectionHeader.Address = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_addr
             sectionHeader.Offset = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_offset
             sectionHeader.Size = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_size
             sectionHeader.Link = reader.ReadUInt32(); // sh_link
@@ -51,12 +48,7 @@ public class SectionProcessor : IReader
             var name = BinaryUtils.ReadNullTerminatedString(stringTableData, header.NameIndex);
             var data = ReadSectionData(reader, header.Offset, header.Size);
 
-            file.Sections.Add(new ElfSection
-            {
-                Header = header,
-                Name = name,
-                Data = data
-            });
+            file.Sections.Add(new ElfSection(header, name, data));
         }
     }
     

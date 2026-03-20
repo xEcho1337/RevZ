@@ -29,12 +29,6 @@ public static class WindowService
             DataContext = new ReversingViewModel(file)
         };
 
-        if (desktop.MainWindow is not null)
-        {
-            window.Show(desktop.MainWindow);
-            return;
-        }
-
         window.Show();
     }
 }

@@ -1,14 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
-using Disassembler.Core.Section;
+using Disassembler.Core.Elf.Section;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 
 namespace Disassembler.Core.Elf.Disassembler.Impl;
 
+// TODO: improve support for EAX/AL registers, support for library function calls
 public class CapstoneNetDisassembler : IDisassembler
 {
-    public List<Instruction> Disassemble(ElfArch arch, ElfSection section)
+    public List<Instruction> Disassemble(ElfArch arch, ElfSection section, long baseAddress)
     {
         const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
         using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
@@ -17,7 +18,7 @@ public class CapstoneNetDisassembler : IDisassembler
         disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
         var instructions = new List<Instruction>();
-        var x86Instructions = disassembler.Disassemble(section.Data);
+        var x86Instructions = disassembler.Disassemble(section.Data, baseAddress);
 
         foreach (var instruction in x86Instructions)
         {
@@ -33,6 +34,7 @@ public class CapstoneNetDisassembler : IDisassembler
                 {
                     switch (op.Type)
                     {
+                        // TODO: support for EAX/AL
                         case X86OperandType.Register:
                         {
                             var reg = MapRegister(op.Register.Id);
@@ -50,7 +52,7 @@ public class CapstoneNetDisassembler : IDisassembler
                         {
                             var mem = op.Memory;
                             
-                            if (mem.Base != null && mem.Base.Id == X86RegisterId.X86_REG_RIP)
+                            if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
                             {
                                 var target = (ulong) (instruction.Address + instruction.Bytes.Length + mem.Displacement);
                                 operands.Add(new LabelOperand(target, op.Size * 8));
@@ -60,16 +62,21 @@ public class CapstoneNetDisassembler : IDisassembler
 
                             RegisterId? baseReg = null;
                             RegisterId? indexReg = null;
+                            RegisterId? segmentReg = null;
 
                             if (mem.Base != null && mem.Base.Id != X86RegisterId.Invalid)
                                 baseReg = MapRegister(mem.Base.Id);
 
                             if (mem.Index != null && mem.Index.Id != X86RegisterId.Invalid)
                                 indexReg = MapRegister(mem.Index.Id);
+                            
+                            if (mem.Segment != null && mem.Segment.Id != X86RegisterId.Invalid)
+                                segmentReg = MapRegister(mem.Segment.Id);
 
                             operands.Add(new MemoryOperand(
                                 baseReg,
                                 indexReg,
+                                segmentReg,
                                 mem.Scale,
                                 mem.Displacement,
                                 op.Size * 8
@@ -92,6 +99,13 @@ public class CapstoneNetDisassembler : IDisassembler
     {
         return reg switch
         {
+            X86RegisterId.X86_REG_FS => RegisterId.FS,
+            X86RegisterId.X86_REG_GS => RegisterId.GS,
+            X86RegisterId.X86_REG_CS => RegisterId.CS,
+            X86RegisterId.X86_REG_SS => RegisterId.SS,
+            X86RegisterId.X86_REG_DS => RegisterId.DS,
+            X86RegisterId.X86_REG_ES => RegisterId.ES,
+            
             // RAX family
             X86RegisterId.X86_REG_RAX or
             X86RegisterId.X86_REG_EAX or

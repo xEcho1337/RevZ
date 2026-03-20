@@ -1,15 +1,13 @@
-﻿using Disassembler.Core.Elf.Section;
+﻿namespace Disassembler.Core.Elf.Section;
 
-namespace Disassembler.Core.Section;
-
-public class ElfSection
+public class ElfSection(ElfSectionHeader header, string name, byte[] data)
 {
-    public ElfSectionHeader Header { get; init; }
-    public string Name { get; init; } = "";
-    public byte[] Data { get; init; } = [];
+    public ElfSectionHeader Header { get; init; } = header;
+    public string Name { get; init; } = name;
+    public byte[] Data { get; init; } = data;
 
     public override string ToString()
     {
-        return $"{Name}, @ 0x{Header.MemoryOffset:X8}, {Data.Length} bytes";
+        return $"{Name}, @ 0x{Header?.Address:X8}, {Data.Length} bytes";
     }
 }

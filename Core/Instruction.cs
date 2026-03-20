@@ -8,4 +8,6 @@ public class Instruction(ulong address, string mnemonic, List<IOperand> operands
     public ulong Address { get; set; } = address;
     public string Mnemonic { get; set; } = mnemonic.ToLower();   // mov, add, call
     public List<IOperand> Operands { get; set; } = operands;
+    public string? Comment { get; set; }
+    public bool HasComment => !string.IsNullOrWhiteSpace(Comment);
 }

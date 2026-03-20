@@ -1,21 +1,35 @@
 ﻿using System.Collections.Generic;
 using Disassembler.Core.Elf.Section;
 using Disassembler.Core.Elf.Symbol;
-using Disassembler.Core.Section;
 
 namespace Disassembler.Core.Elf;
 
 public class ElfFile
 {
+    /// <summary>
+    /// Specifies the type of ELF file (exectuable, shared, etc)
+    /// </summary>
     public ElfType Type { get; set; }
     
+    /// <summary>
+    /// Specifies the architecture the instructions are encoded in (x86, x64, arm)
+    /// </summary>
     public ElfArch Architecture { get; set; }
     
+    /// <summary>
+    /// Specifies the version of this ELF file (usually 1)
+    /// </summary>
     public uint Version { get; set; }
     
+    /// <summary>
+    /// Specifies the entry point of the ELF file as the address
+    /// </summary>
     public ulong EntryPoint { get; set; }
 
-    public bool IsStripped => GetSection(".symtab") != null;
+    /// <summary>
+    /// Specifies whether the ELF file is stripped (contains no symtable)
+    /// </summary>
+    public bool IsStripped => GetSection(".symtab") == null;
 
     /// <summary>
     /// Whether the ELF is 32 bits or 64 bits
@@ -67,6 +81,9 @@ public class ElfFile
     /// </summary>
     public List<Instruction> Instructions { get; } = [];
 
+    /// <summary>
+    /// A list of all the symbols contained in the ELF file
+    /// </summary>
     public List<ElfSymbol> Symbols { get; } = [];
 
     /// <summary>
