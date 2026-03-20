@@ -1,10 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Disassembler.ViewModels"
+        xmlns:core="clr-namespace:Disassembler.Core"
         x:Class="Disassembler.Views.ReversingWindow"
         x:DataType="vm:ReversingViewModel"
-        Width="1000"
-        Height="700"
+        Width="1400"
+        Height="900"
         MinWidth="1000"
         MinHeight="700"
         Background="#101010"
@@ -12,21 +13,220 @@
         WindowStartupLocation="CenterScreen"
         Foreground="White">
     
-    <Grid Margin="15, 10" RowDefinitions="Auto,Auto,Auto,*"> 
-        <TextBlock Grid.Row="0" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0, 0, 0, 10"/>
-        <StackPanel Grid.Row="1">
-            <TextBlock Text="Reversing"
-                       FontSize="28"
-                       FontWeight="Bold"/>
-            <TextBlock
-                Margin="0,12,0,0"
-                       Text="{Binding Architecture}"/>
-            <TextBlock
-                Margin="0,6,0,0"
-                       Text="{Binding Endianness}"/>
-            <TextBlock
-                Margin="0,6,0,0"
-                       Text="{Binding SectionCount, StringFormat='Sections: {0}'}"/>
-        </StackPanel>
+    <Window.Resources>
+        <FontFamily x:Key="CodeFont">
+            avares://Disassembler/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono
+        </FontFamily>
+        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
+        <SolidColorBrush x:Key="Surface" Color="#121212"/>
+        <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
+        <SolidColorBrush x:Key="Accent" Color="#007acc"/>
+        <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
+        
+        <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
+            <TextBlock Text="{Binding Register}" 
+                       Foreground="#4EC9B0" 
+                       VerticalAlignment="Center"/>
+        </DataTemplate>
+    
+        <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
+            <TextBlock Text="{Binding Value}" 
+                       Foreground="#B5CEA8" 
+                       VerticalAlignment="Center"/>
+        </DataTemplate>
+    </Window.Resources>
+    
+    <Grid Margin="15,10"
+          RowDefinitions="Auto,*">
+        
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="200"/>
+            <ColumnDefinition Width="10"/>
+    
+            <ColumnDefinition Width="2*" MinWidth="300"/>
+            <ColumnDefinition Width="10"/>
+    
+            <ColumnDefinition Width="2*" MinWidth="300"/>
+        </Grid.ColumnDefinitions>
+        
+        <!-- Title -->
+        <TextBlock Grid.Row="0" Grid.ColumnSpan="5"
+                   Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,10"/>
+
+        <!-- Functions -->
+        <Border Grid.Row="1" Grid.Column="0"
+                Background="{StaticResource Surface}"
+                CornerRadius="8"
+                BorderThickness="1"
+                BorderBrush="#44FFFFFF">
+
+            <StackPanel>
+                <Border Background="#1e1e1e"
+                        CornerRadius="8,8,0,0"
+                        Padding="12, 8">
+
+                    <TextBlock Text="Functions"
+                               FontWeight="SemiBold"/>
+                </Border>
+
+                <ListBox ItemsSource="{Binding Functions}"
+                         SelectedItem="{Binding SelectedFunction}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Padding" Value="3"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                        </Style>
+
+                    </ListBox.Styles>
+                    
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="ItemBorder"
+                                    Background="#1e1e1e"
+                                    CornerRadius="6"
+                                    Padding="8"
+                                    Margin="6,4">
+
+                                <TextBlock Text="{Binding Name}"/>
+        
+                            </Border>
+                        </DataTemplate> 
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Border>
+
+        <!-- Splitter -->
+        <GridSplitter Grid.Row="1" Grid.Column="1"
+                      Width="10"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
+
+        <!-- Disassembly -->
+        <Border Grid.Row="1" Grid.Column="2"
+                Background="{StaticResource Surface}"
+                CornerRadius="8"
+                BorderThickness="1"
+                BorderBrush="#44FFFFFF">
+            
+            <Grid RowDefinitions="Auto,*">
+                <!-- Header -->
+                <Border Grid.Row="0" Background="#1e1e1e"
+                        CornerRadius="8,8,0,0"
+                        Padding="12, 8">
+
+                    <TextBlock Text="Disassembly"
+                               FontWeight="SemiBold"/>
+                </Border>
+                
+                <!-- Instructions -->
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding Instructions}"
+                         Background="Transparent"
+                         Padding="0, 8, 0, 0"
+                         BorderThickness="0">
+                    
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="15,5"/> 
+                            <Setter Property="MinHeight" Value="0"/>
+                        </Style>
+                    </ListBox.Styles>
+
+                    
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="100,70,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding AddressFormatted}"
+                                           FontFamily="JetBrains Mono"
+                                           Foreground="#888"/>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Mnemonic}"
+                                           FontFamily="JetBrains Mono"
+                                           Foreground="#569CD6"/>
+                                
+                                <ItemsControl Grid.Column="2" 
+                                              ItemsSource="{Binding Operands}">
+                                    
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                
+                                    <ItemsControl.DataTemplates>
+                                        <DataTemplate DataType="core:RegisterOperand">
+                                            <TextBlock Text="{Binding Register}"
+                                                       FontFamily="JetBrains Mono"
+                                                       Foreground="#4EC9B0"/>
+                                        </DataTemplate>
+                                        
+                                        <DataTemplate DataType="core:ImmediateOperand">
+                                            <TextBlock Text="{Binding ValueFormatted}" 
+                                                       FontFamily="JetBrains Mono"
+                                                       Foreground="#B5CEA8"/>
+                                        </DataTemplate>
+
+                                        <DataTemplate DataType="core:MemoryOperand">
+                                            <TextBlock Text="{Binding Base}" 
+                                                       FontFamily="JetBrains Mono"
+                                                       Foreground="#B5CEA8"/>
+                                        </DataTemplate>
+
+                                        <DataTemplate DataType="x:Object">
+                                            <TextBlock Text="{Binding}" 
+                                                       FontFamily="JetBrains Mono"
+                                                       Foreground="Red"/>
+                                        </DataTemplate>
+                                    </ItemsControl.DataTemplates>
+                                </ItemsControl>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- Splitter -->
+        <GridSplitter Grid.Row="1" Grid.Column="3"
+                      Width="10"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
+
+        <!-- Decompilation -->
+        <Border Grid.Row="1" Grid.Column="4"
+                Background="{StaticResource Surface}"
+                CornerRadius="8"
+                BorderThickness="1"
+                BorderBrush="#44FFFFFF">
+
+            <StackPanel>
+                <Border Background="#1e1e1e"
+                        CornerRadius="8,8,0,0"
+                        Padding="12, 8">
+
+                    <TextBlock Text="Decompilation"
+                               FontWeight="SemiBold"/>
+                </Border>
+
+                <ScrollViewer>
+                    <TextBlock Text="{Binding DecompiledCode}"
+                               FontFamily="Jetbrains Mono"
+                               FontSize="16"
+                               Margin="6"/>
+                </ScrollViewer>
+            </StackPanel>
+
+        </Border>
+
     </Grid>
 </Window>

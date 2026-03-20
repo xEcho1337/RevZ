@@ -1,13 +1,31 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using Disassembler.Core.Elf.Operations;
+using Disassembler.Core.Elf.Operations.Impl;
 using Disassembler.Core.Section;
 using Disassembler.Core.Utils;
 
-namespace Disassembler.Core;
+namespace Disassembler.Core.Elf;
 
 public static class ElfReader
 {
+    private static readonly Dictionary<int, IOperation> OperationsMap = new()
+    {
+        [0x31] = new XorOperation(),
+        [0x89] = new MovOperation(),
+        [0xC3] = new RetOperation()
+    };
+
+    static ElfReader()
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            OperationsMap[0x50 + i] = new PushOperation(i);
+            OperationsMap[0x58 + i] = new PopOperation(i);
+        }
+    }
+    
     public static ElfFile Load(string path)
     {
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read);
@@ -19,18 +37,19 @@ public static class ElfReader
         if (magic.Length < 4 || magic[0] != 0x7F || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F')
             throw new Exception("Not an ELF file");
 
-        var arch = reader.ReadByte(); // 1 = 32 bit, 2 = 64 bit
+        var bits = reader.ReadByte(); // 1 = 32 bit, 2 = 64 bit
         var endianness = reader.ReadByte(); // 1 = LE
 
-        elf.Is64Bit = arch == 2;
+        elf.Is64Bit = bits == 2;
         elf.IsLittleEndian = endianness == 1;
         
         reader.BaseStream.Seek(16, SeekOrigin.Begin);
 
-        reader.ReadUInt16(); // e_type
-        reader.ReadUInt16(); // e_machine
-        reader.ReadUInt32(); // e_version
-        reader.ReadUInt64(); // e_entry
+        elf.Type = (ElfType) reader.ReadUInt16(); // e_type
+        elf.Architecture = (ElfArch) reader.ReadUInt16(); // e_machine
+        
+        elf.Version = reader.ReadUInt32(); // e_version
+        elf.EntryPoint = reader.ReadUInt64(); // e_entry
         reader.ReadUInt64(); // e_phoff
 
         elf.SectionHeaderOffset = reader.ReadUInt64(); // e_shoff
@@ -45,6 +64,13 @@ public static class ElfReader
         elf.SectionNameTableIndex = reader.ReadUInt16(); // e_shstrndx
 
         ReadSections(elf, reader);
+        ReadInstructions(elf, reader);
+        
+        elf.Functions.Add(new ElfFunction
+        {
+            Name = "main",
+            Address = 0x0
+        });
         
         return elf;
     }
@@ -92,6 +118,44 @@ public static class ElfReader
                 Name = name,
                 Data = data
             });
+        }
+    }
+
+    private static void ReadInstructions(ElfFile file, BinaryReader reader)
+    {
+        var section = file.GetSection(".text");
+        
+        if (section == null) 
+            throw new Exception("No .text section found");
+        
+        var sectionStart = section.Header.Offset;
+        var addressStart = section.Header.MemoryOffset;
+        
+        var instructions = file.Instructions;
+        var end = sectionStart + section.Header.Size;
+
+        reader.BaseStream.Seek((long) sectionStart, SeekOrigin.Begin);
+        
+        while (reader.BaseStream.Position < (long) end)
+        {
+            var opcode = reader.ReadByte();
+            var extended = 0;
+
+            if ((opcode & 0xF0) == 0x40) // 64 bit extension [0x40-0x4F]
+            {
+                extended = opcode;
+                opcode = reader.ReadByte();
+            }
+
+            if (!OperationsMap.TryGetValue(opcode, out var operation)) continue;
+            
+            var filePos = (ulong)reader.BaseStream.Position;
+
+            var address = addressStart + filePos - sectionStart - 1;
+            var instr = operation.Read(extended, reader);
+                
+            instr.Address = address;
+            instructions.Add(instr);
         }
     }
     

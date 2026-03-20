@@ -1,10 +1,18 @@
 ﻿using System.Collections.Generic;
 using Disassembler.Core.Section;
 
-namespace Disassembler.Core;
+namespace Disassembler.Core.Elf;
 
 public class ElfFile
 {
+    public ElfType Type { get; set; }
+    
+    public ElfArch Architecture { get; set; }
+    
+    public uint Version { get; set; }
+    
+    public ulong EntryPoint { get; set; }
+    
     /// <summary>
     /// Whether the ELF is 32 bits or 64 bits
     /// </summary>
@@ -44,4 +52,24 @@ public class ElfFile
     /// A list of ELF file sections, containing the name and the data
     /// </summary>
     public List<ElfSection> Sections { get; } = [];
+    
+    /// <summary>
+    /// A list of the functions contained in the ELF file
+    /// </summary>
+    public List<ElfFunction> Functions { get; } = [];
+
+    /// <summary>
+    /// A list of all the instructions contained in the ELF file
+    /// </summary>
+    public List<InstructionX64> Instructions { get; } = [];
+
+    /// <summary>
+    /// Searches for a section with the requested name
+    /// </summary>
+    /// <param name="name">The section name</param>
+    /// <returns>The section if found, null otherwise</returns>
+    public ElfSection? GetSection(string name)
+    {
+        return Sections.Find(x => x.Name == name);
+    }
 }

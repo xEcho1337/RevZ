@@ -1,0 +1,29 @@
+using System.IO;
+
+namespace Disassembler.Core.Elf.Operations.Impl;
+
+public class XorOperation : IOperation
+{
+    public InstructionX64 Read(int extended, BinaryReader reader)
+    {
+        var val = reader.ReadByte();
+
+        var mod = (val >> 6) & 3;
+        var reg = (val >> 3) & 7;
+        var rm = val & 7;
+
+        // 0100 WRXB
+        var regEx = (extended & 0b100) != 0;
+        var rmEx = (extended & 0b001) != 0;
+
+        var rmOperand = RegisterOperand.FromVal(rm, rmEx);
+        var src = RegisterOperand.FromVal(reg, regEx);
+        
+        // rm depends on whether mod is a register (11 in bin) or not
+        IOperand dest = mod == 0b11
+            ? rmOperand
+            : new MemoryOperand(rmOperand.Register, 0);
+
+        return new InstructionX64(0, "xor", [dest, src]);
+    }
+}

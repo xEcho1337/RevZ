@@ -1,3 +1,4 @@
+using Disassembler.Core.Elf;
 using Disassembler.Services;
 
 namespace Disassembler.Core;

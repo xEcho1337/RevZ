@@ -38,6 +38,7 @@
           Margin="15, 10">
         
         <TextBlock Grid.Row="0" 
+                   HorizontalAlignment="Center"
                    Foreground="{StaticResource TextPrimary}"
                    Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                    Margin="0, 0, 0, 10"/>
