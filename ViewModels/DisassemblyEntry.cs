@@ -10,10 +10,22 @@ public abstract class DisassemblyEntry
 
 public class InstructionEntry : DisassemblyEntry
 {
-    public Instruction? Instruction { get; init; }
+    public required Instruction Instruction { get; init; }
+    public bool HasMultipleOperands => Instruction.Operands.Count > 1;
+    public bool IsAssignment => Instruction.Mnemonic.ToLower().StartsWith("mov");
 }
 
 public class LabelEntry : DisassemblyEntry
 {
-    public string? Name { get; set; }
+    public required string Name { get; set; }
+}
+
+public class CommentEntry : DisassemblyEntry
+{
+    private string _value = "";
+    public string Value
+    {
+        get => "/// " + _value;
+        set => _value = value ?? "";
+    }
 }

@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
+using AvaloniaEdit.Document;
 using Disassembler.Core;
 using Disassembler.Core.Decompilation;
 using Disassembler.Core.Elf;
+using Disassembler.Core.Elf.Section;
 using Disassembler.Core.Elf.Symbol;
 using Disassembler.Core.Utils;
 
@@ -29,16 +30,25 @@ public class ReversingViewModel : ViewModelBase
             }
         }
     }
-
-    public ObservableCollection<DisassemblyEntry> LineEntries { get; }
-    public Dictionary<string, List<DisassemblyEntry>> FunctionsBodies { get; }
-
+    
     private string _decompiledCode = string.Empty;
     public string DecompiledCode
     {
         get => _decompiledCode;
-        set => SetProperty(ref _decompiledCode, value);
+        set
+        {
+            if (SetProperty(ref _decompiledCode, value))
+            {
+                Console.WriteLine("Setting decompiled code");
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    Console.WriteLine("Updating document");
+                    DecompiledCodeDocument.Text = value;
+                });
+            }
+        }
     }
+
     private DisassemblyEntry? _selectedEntry;
     public DisassemblyEntry? SelectedEntry
     {
@@ -55,9 +65,13 @@ public class ReversingViewModel : ViewModelBase
         }
     }
 
+    public ObservableCollection<DisassemblyEntry> LineEntries { get; }
+    public Dictionary<string, List<DisassemblyEntry>> FunctionsBodies { get; }
+
+    public TextDocument DecompiledCodeDocument { get; } = new();
+    
     private readonly ElfFile _file;
     private readonly Dictionary<string, string> _cachedDecompilations;
-    private CancellationTokenSource? _cts;
 
     private readonly LlmClient _llmClient;
 
@@ -73,6 +87,7 @@ public class ReversingViewModel : ViewModelBase
         _cachedDecompilations = [];
 
         SelectedFunction = Functions.FirstOrDefault();
+        DecompiledCodeDocument.Text = "/* Decompiler */";
     }
     
     private async Task OnLabelClicked(LabelEntry? label)
@@ -90,14 +105,12 @@ public class ReversingViewModel : ViewModelBase
         var instructions = body
             .OfType<InstructionEntry>()
             .Select(i => i.Instruction)
-            .Where(i => i != null)
-            .Cast<Instruction>()
             .ToList();
 
         var raw = SimpleDecompiler.Decompile(instructions, label.Name);
         var final = raw;
 
-        if (_llmClient.IsConfigured && _llmClient.IsEnabled)
+        if (_llmClient is { IsConfigured: true, IsEnabled: true })
         {
             try
             {
@@ -163,10 +176,21 @@ public class ReversingViewModel : ViewModelBase
             .GroupBy(s => s.Entry.Address)
             .ToDictionary(g => g.Key, g => g.First());
 
+        ElfSection? lastSection = null;
+        
         foreach (var inst in _file.Instructions)
         {
             if (symbolMap.TryGetValue(inst.Address, out var symbol))
             {
+                if (inst.Section != lastSection && inst.Section != null)
+                {
+                    displayList.Add(new CommentEntry
+                    {
+                        Value = inst.Section.Name
+                    });
+                    lastSection = inst.Section;
+                }
+                
                 displayList.Add(new LabelEntry { 
                     Address = symbol.Entry.Address, 
                     Name = symbol.Name 

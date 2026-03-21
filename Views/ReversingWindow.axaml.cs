@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Disassembler.Core.Decompilation;
 using Disassembler.Core.Utils;
 using Disassembler.ViewModels;
 
@@ -13,6 +14,17 @@ public partial class ReversingWindow : Window
     public ReversingWindow()
     {
         InitializeComponent();
+        
+        var editor = this.FindControl<AvaloniaEdit.TextEditor>("DecompilerEditor");
+
+        if (editor == null)
+        {
+            Console.WriteLine("No editor found!");
+            return;
+        }
+        
+        editor.ShowLineNumbers = true;
+        editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
     }
 
     private void DisassemblyList_KeyDown(object? sender, KeyEventArgs e)

@@ -20,11 +20,10 @@ public static class CfgBuilder
                 if (TryGetTargetAddress(inst, out var target))
                     blockStarts.Add(target);
 
-                if (IsConditionalBranch(inst.Mnemonic))
-                {
-                    if (i + 1 < ordered.Count)
-                        blockStarts.Add(ordered[i + 1].Address);
-                }
+                if (!IsConditionalBranch(inst.Mnemonic)) continue;
+                
+                if (i + 1 < ordered.Count)
+                    blockStarts.Add(ordered[i + 1].Address);
             }
             else if (IsReturn(inst.Mnemonic))
             {

@@ -2,12 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Disassembler.ViewModels"
         xmlns:core="clr-namespace:Disassembler.Core"
+        xmlns:Ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
         x:Class="Disassembler.Views.ReversingWindow"
         x:DataType="vm:ReversingViewModel"
         Width="1400"
         Height="900"
-        MinWidth="1000"
-        MinHeight="700"
+        MinWidth="600"
+        MinHeight="350"
         Background="#101010"
         ExtendClientAreaToDecorationsHint="True"
         WindowStartupLocation="CenterScreen"
@@ -22,6 +23,7 @@
         <SolidColorBrush x:Key="Surface" Color="#121212"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
         <SolidColorBrush x:Key="Accent" Color="#007acc"/>
+        <SolidColorBrush x:Key="Comment" Color="#6A9955"></SolidColorBrush>
         <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
         
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
@@ -35,6 +37,11 @@
                        Foreground="#B5CEA8" 
                        VerticalAlignment="Center"/>
         </DataTemplate>
+        
+        <SolidColorBrush x:Key="CodeType" Color="#569CD6"/>
+        <SolidColorBrush x:Key="CodeFunc" Color="#DCDCAA"/>
+        <SolidColorBrush x:Key="CodeBraces" Color="#FFD700"/>
+        <SolidColorBrush x:Key="CodeCall" Color="#C586C0"/>
     </Window.Resources>
     
     <Grid Margin="15,10"
@@ -158,9 +165,30 @@
                     </ListBox.Styles>
 
                     <ListBox.DataTemplates>
+                        <DataTemplate DataType="vm:CommentEntry">
+                            <Grid ColumnDefinitions="100,*">
+                                <TextBlock Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding AddressFormatted}"
+                                           FontFamily="{StaticResource CodeFont}"
+                                           Foreground="#444"/>
+                                
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
+                                    <TextBlock Text="{Binding Value}" 
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource Comment}" 
+                                               FontWeight="Bold"
+                                               FontSize="14"
+                                               FontFamily="{StaticResource CodeFont}"/>
+                                    <TextBlock Text=":" Foreground="#DCDCAA" FontFamily="{StaticResource CodeFont}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                        
                         <DataTemplate DataType="vm:LabelEntry">
                             <Grid ColumnDefinitions="100,*">
                                 <TextBlock Grid.Column="0"
+                                           VerticalAlignment="Center"
                                            Text="{Binding AddressFormatted}"
                                            FontFamily="{StaticResource CodeFont}"
                                            Foreground="#444"/>
@@ -180,6 +208,7 @@
                         <DataTemplate DataType="vm:InstructionEntry">
                             <Grid ColumnDefinitions="100,70,*,Auto">
                                 <TextBlock Grid.Column="0"
+                                           VerticalAlignment="Center"
                                            Text="{Binding AddressFormatted}"
                                            FontFamily="{StaticResource CodeFont}"
                                            Foreground="#888"/>
@@ -204,20 +233,29 @@
                                                        FontFamily="{StaticResource CodeFont}"
                                                        Foreground="#4EC9B0"/>
                                         </DataTemplate>
+                                        
                                         <DataTemplate DataType="core:ImmediateOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
                                                        Foreground="#CE7978"/>
                                         </DataTemplate>
+                                        
                                         <DataTemplate DataType="core:MemoryOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
                                                        Foreground="#B5CEA8"/>
                                         </DataTemplate>
+                                        
                                         <DataTemplate DataType="core:LabelOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
                                                        Foreground="#B5CEFF"/>
+                                        </DataTemplate>
+                                        
+                                        <DataTemplate DataType="core:MiddleCommentOperand">
+                                            <TextBlock Text="{Binding Value}" 
+                                                       FontFamily="{StaticResource CodeFont}"
+                                                       Foreground="#999"/>
                                         </DataTemplate>
                                     </ItemsControl.DataTemplates>
                                 </ItemsControl>
@@ -227,10 +265,10 @@
                                             Margin="20,0,0,0" 
                                             IsVisible="{Binding Instruction.HasComment}">
                                     <TextBlock Text=";" 
-                                               Foreground="#6A9955" 
+                                               Foreground="{StaticResource Comment}" 
                                                FontFamily="{StaticResource CodeFont}"/>
                                     <TextBlock Text="{Binding Instruction.Comment}" 
-                                               Foreground="#6A9955" 
+                                               Foreground="{StaticResource Comment}" 
                                                FontFamily="{StaticResource CodeFont}"
                                                FontStyle="Italic" Margin="5,0,0,0"/>
                                 </StackPanel>
@@ -262,20 +300,20 @@
                         Padding="12, 8">
                     <TextBlock Text="Decompilation" FontWeight="SemiBold"/>
                 </Border>
-
-                <ScrollViewer Grid.Row="1" 
-                              HorizontalScrollBarVisibility="Auto" 
-                              VerticalScrollBarVisibility="Auto">
-                    <TextBox Text="{Binding DecompiledCode}"
-                             IsReadOnly="True"
-                             BorderThickness="0"
-                             Background="Transparent"
-                             Foreground="{StaticResource TextPrimary}"
-                             FontFamily="{StaticResource CodeFont}"
-                             FontSize="16"
-                             AcceptsReturn="True"
-                             TextWrapping="NoWrap"/>
-                </ScrollViewer>
+                
+                <Ae:TextEditor Grid.Row="1" Name="DecompilerEditor"
+                               Document="{Binding DecompiledCodeDocument}"
+                               Background="Transparent"
+                               Foreground="#d4d4d4"
+                               IsReadOnly="True"
+                               LineNumbersMargin="15,0,0,0"
+                               Padding="10,0,0,0"
+                               Text="/* Test decompilation */"
+                               FontFamily="{StaticResource CodeFont}"
+                               FontSize="16"
+                               HorizontalScrollBarVisibility="Auto"
+                               VerticalScrollBarVisibility="Visible">
+                </Ae:TextEditor>
             </Grid>
         </Border>
 

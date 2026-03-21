@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using Disassembler.Core.Elf.Section;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
@@ -23,7 +24,7 @@ public class CapstoneNetDisassembler : IDisassembler
         foreach (var instruction in x86Instructions)
         {
             var address = (ulong)instruction.Address;
-            var mnemonic = instruction.Mnemonic;
+            var mnemonic = instruction.Mnemonic.ToLower();
 
             var operands = new List<IOperand>();
 
@@ -83,12 +84,17 @@ public class CapstoneNetDisassembler : IDisassembler
                             ));
                             break;
                         }
-                        default: throw new ArgumentOutOfRangeException();
+                        default: throw new InvalidEnumArgumentException();
                     }
                 }
             }
 
-            var instr = new Instruction(address, mnemonic, operands);
+            // if (mnemonic == "mov")
+            // {
+            //     operands.Insert(1, new MiddleCommentOperand("⟵–"));
+            // }
+
+            var instr = new Instruction(section, address, mnemonic, operands);
             instructions.Add(instr);
         }
 

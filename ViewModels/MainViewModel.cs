@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Disassembler.Core.Elf;
-using Disassembler.Core.Elf.Symbol;
 using Disassembler.Core.Utils;
 using Disassembler.Services;
 

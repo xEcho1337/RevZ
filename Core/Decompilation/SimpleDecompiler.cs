@@ -127,7 +127,7 @@ public static class SimpleDecompiler
     {
         if (compare == null || compare.Operands.Count < 2)
             return "/* cond */";
-
+        
         var left = DecompilerContext.FormatOperandC(compare.Operands[0]);
         var right = DecompilerContext.FormatOperandC(compare.Operands[1]);
         var m = mnemonic.ToLowerInvariant();
@@ -264,8 +264,6 @@ public static class SimpleDecompiler
             var op = m switch
             {
                 "shl" => "<<",
-                "shr" => ">>",
-                "sar" => ">>",
                 _ => ">>"
             };
             statement = $"{dst} = {left} {op} {right};";

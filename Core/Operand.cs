@@ -80,3 +80,8 @@ public class LabelOperand(ulong address, int size, bool isMemory = false) : IOpe
     public string? ReferenceName { get; set; }
     public string Formatted => OperandFormatter.Format(this);
 }
+
+public class MiddleCommentOperand(string value) : IOperand
+{
+    public string Value { get; init; }= value;
+}
