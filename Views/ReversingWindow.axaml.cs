@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Disassembler.Core;
 using Disassembler.Core.Decompilation;
 using Disassembler.Core.Utils;
 using Disassembler.ViewModels;
@@ -60,6 +61,9 @@ public partial class ReversingWindow : Window
                 }
                 case LabelEntry label:
                     sb.AppendLine($"{label.AddressFormatted.PadRight(12)}{label.Name}:");
+                    break;
+                case DataEntry data:
+                    sb.AppendLine($"{data.AddressFormatted.PadRight(12)}{data.Text}");
                     break;
             }
         }

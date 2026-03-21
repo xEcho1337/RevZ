@@ -48,11 +48,6 @@ public class MainViewModel : ViewModelBase
         var file = ElfReader.Load(path);
 
         Console.WriteLine("Disassembling " + path + "...");
-        Console.WriteLine("64 bit? " + file.Is64Bit);
-        Console.WriteLine("LE? " + file.IsLittleEndian);
-        Console.WriteLine("Architecture: " + file.Architecture);
-        Console.WriteLine($"Entry: {file.EntryPoint:X8}");
-        
         RecentFiles.Add(new RecentFile(path, file));
     }
 }

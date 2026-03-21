@@ -34,18 +34,11 @@ public class ReversingViewModel : ViewModelBase
     private string _decompiledCode = string.Empty;
     public string DecompiledCode
     {
-        get => _decompiledCode;
         set
         {
-            if (SetProperty(ref _decompiledCode, value))
-            {
-                Console.WriteLine("Setting decompiled code");
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    Console.WriteLine("Updating document");
-                    DecompiledCodeDocument.Text = value;
-                });
-            }
+            if (!SetProperty(ref _decompiledCode, value)) return;
+            
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => DecompiledCodeDocument.Text = value);
         }
     }
 
@@ -64,13 +57,11 @@ public class ReversingViewModel : ViewModelBase
             }
         }
     }
-
     public ObservableCollection<DisassemblyEntry> LineEntries { get; }
-    public Dictionary<string, List<DisassemblyEntry>> FunctionsBodies { get; }
-
     public TextDocument DecompiledCodeDocument { get; } = new();
-    
+
     private readonly ElfFile _file;
+    private readonly Dictionary<string, List<DisassemblyEntry>> _functionBodies;
     private readonly Dictionary<string, string> _cachedDecompilations;
 
     private readonly LlmClient _llmClient;
@@ -82,7 +73,7 @@ public class ReversingViewModel : ViewModelBase
 
         Functions = file.Functions;
         LineEntries = GetEntries();
-        FunctionsBodies = GetBodies();
+        _functionBodies = GetBodies();
 
         _cachedDecompilations = [];
 
@@ -94,7 +85,7 @@ public class ReversingViewModel : ViewModelBase
     {
         if (label?.Name == null) return;
         
-        if (!FunctionsBodies.TryGetValue(label.Name, out var body)) return;
+        if (!_functionBodies.TryGetValue(label.Name, out var body)) return;
         
          if (_cachedDecompilations.TryGetValue(label.Name, out var cached))
          {
@@ -204,30 +195,110 @@ public class ReversingViewModel : ViewModelBase
             });
         }
 
+        AppendDataSections(displayList);
         return displayList;
     }
-    
-    private static string BuildAssembly(List<DisassemblyEntry> entries)
+
+    private void AppendDataSections(ObservableCollection<DisassemblyEntry> displayList)
     {
-        var sb = new StringBuilder();
+        var dataSections = _file.Sections
+            .Where(s => s.Header.Address != 0 && s.Header.Size != 0)
+            .Where(s => (s.Header.Flags & 0x4) == 0) // non-exec
+            .Where(s => s.Data.Length > 0)
+            .OrderBy(s => s.Header.Address)
+            .ToList();
 
-        foreach (var entry in entries)
+        if (dataSections.Count == 0)
+            return;
+
+        foreach (var section in dataSections)
         {
-            if (entry is InstructionEntry inst)
+            displayList.Add(new CommentEntry
             {
-                if (inst.Instruction == null) continue;
-                
-                sb.Append(inst.Instruction.AddressFormatted);
-                sb.Append(' ');
-                sb.Append(inst.Instruction.Mnemonic);
+                Value = $"{section.Name} (data)"
+            });
 
-                if (inst.Instruction.Operands.Count > 0)
+            foreach (var entry in BuildDataEntries(section))
+                displayList.Add(entry);
+        }
+    }
+
+    private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)
+    {
+        var data = section.Data;
+        var baseAddress = section.Header.Address;
+        var offset = 0;
+
+        while (offset < data.Length)
+        {
+            if (BinaryUtils.TryReadString(data, (uint)offset, out var text, out _) && text.Length > 0)
+            {
+                var consumed = text.Length + 1;
+                var merged = new StringBuilder();
+                merged.Append(text);
+
+                var nextOffset = offset + consumed;
+                while (BinaryUtils.TryReadString(data, (uint)nextOffset, out var nextText, out _) && nextText.Length > 0)
                 {
-                    sb.Append(' ');
-                    sb.Append(string.Join(", ", inst.Instruction.Operands.Select(o => OperandFormatter.Format(o))));
+                    merged.Append('\0');
+                    merged.Append(nextText);
+                    nextOffset += nextText.Length + 1;
                 }
 
-                sb.AppendLine();
+                var escaped = EscapeStringLiteral(merged.ToString());
+                yield return new DataEntry
+                {
+                    Address = baseAddress + (ulong)offset,
+                    Text = $".string \"{escaped}\"",
+                    IsString = true
+                };
+
+                offset = nextOffset;
+                continue;
+            }
+
+            var count = Math.Min(16, data.Length - offset);
+            var bytes = new StringBuilder();
+
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) bytes.Append(", ");
+                bytes.Append($"0x{data[offset + i]:X2}");
+            }
+
+            yield return new DataEntry
+            {
+                Address = baseAddress + (ulong)offset,
+                Text = $".byte {bytes}",
+                IsString = false
+            };
+
+            offset += count;
+        }
+    }
+
+    private static string EscapeStringLiteral(string value)
+    {
+        var sb = new StringBuilder(value.Length);
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '\\':
+                    sb.Append(@"\\");
+                    break;
+                case '"':
+                    sb.Append("\\\"");
+                    break;
+                case '\t':
+                    sb.Append("\\t");
+                    break;
+                case '\0':
+                    sb.Append("\\0");
+                    break;
+                default:
+                    sb.Append(ch);
+                    break;
             }
         }
 

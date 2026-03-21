@@ -106,9 +106,10 @@ public class OperandReferenceProcessor : IProcessor
             var offset = address - start;
             if (offset >= (ulong)section.Data.Length) break;
 
-            if (TryReadString(section.Data, (uint) offset, out var text))
+            if (BinaryUtils.TryReadString(section.Data, (uint) offset, out var text, out var percentage))
             {
-                name = $"str_0x{address:X}:\"{text}\"";
+                var prefix = percentage > 0.99 ? "" : $"str_0x{address:X}:";
+                name = $"{prefix}\"{text}\"";
                 return true;
             }
 
@@ -118,24 +119,6 @@ public class OperandReferenceProcessor : IProcessor
 
         name = string.Empty;
         return false;
-    }
-
-    private static bool TryReadString(byte[] data, uint offset, out string text)
-    {
-        if (offset >= data.Length) { text = string.Empty; return false; }
-
-        var res = BinaryUtils.ReadNullTerminatedString(data, offset);
-        var len = res.Length;
-        var printable = res.Count(c => (c >= 0x20 && c <= 0x7E) || c == 0x09);
-
-        if (printable < len * 9 / 10)
-        {
-            text = string.Empty;
-            return false;
-        }
-
-        text = res;
-        return true;
     }
 
     private static Dictionary<ulong, string> BuildRelocationMap(ElfFile file)

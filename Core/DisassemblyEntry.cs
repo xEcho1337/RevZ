@@ -1,6 +1,4 @@
-﻿using Disassembler.Core;
-
-namespace Disassembler.ViewModels;
+﻿namespace Disassembler.Core;
 
 public abstract class DisassemblyEntry
 {
@@ -28,4 +26,10 @@ public class CommentEntry : DisassemblyEntry
         get => "/// " + _value;
         set => _value = value ?? "";
     }
+}
+
+public class DataEntry : DisassemblyEntry
+{
+    public required string Text { get; init; }
+    public bool IsString { get; init; }
 }

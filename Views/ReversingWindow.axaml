@@ -165,7 +165,7 @@
                     </ListBox.Styles>
 
                     <ListBox.DataTemplates>
-                        <DataTemplate DataType="vm:CommentEntry">
+                        <DataTemplate DataType="core:CommentEntry">
                             <Grid ColumnDefinitions="100,*">
                                 <TextBlock Grid.Column="0"
                                            VerticalAlignment="Center"
@@ -185,7 +185,7 @@
                             </Grid>
                         </DataTemplate>
                         
-                        <DataTemplate DataType="vm:LabelEntry">
+                        <DataTemplate DataType="core:LabelEntry">
                             <Grid ColumnDefinitions="100,*">
                                 <TextBlock Grid.Column="0"
                                            VerticalAlignment="Center"
@@ -205,7 +205,22 @@
                             </Grid>
                         </DataTemplate>
 
-                        <DataTemplate DataType="vm:InstructionEntry">
+                        <DataTemplate DataType="core:DataEntry">
+                            <Grid ColumnDefinitions="100,*">
+                                <TextBlock Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding AddressFormatted}"
+                                           FontFamily="{StaticResource CodeFont}"
+                                           Foreground="#888"/>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Text}"
+                                           FontFamily="{StaticResource CodeFont}"
+                                           Foreground="#B5CEA8"/>
+                            </Grid>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="core:InstructionEntry">
                             <Grid ColumnDefinitions="100,70,*,Auto">
                                 <TextBlock Grid.Column="0"
                                            VerticalAlignment="Center"
