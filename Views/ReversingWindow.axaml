@@ -140,10 +140,15 @@
                 </Border>
                 
                 <!-- Instructions -->
-                <ListBox Grid.Row="1" ItemsSource="{Binding LineEntries}"
+                <ListBox x:Name="DisassemblyList" 
+                         Grid.Row="1" 
+                         ItemsSource="{Binding LineEntries}"
+                         SelectionMode="Multiple"
                          Background="Transparent"
+                         SelectedItem="{Binding SelectedEntry}"
                          Padding="0, 8, 0, 0"
-                         BorderThickness="0">
+                         BorderThickness="0"
+                         KeyDown="DisassemblyList_KeyDown">
                     
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
@@ -202,12 +207,12 @@
                                         <DataTemplate DataType="core:ImmediateOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#B5CEA8"/>
+                                                       Foreground="#CE7978"/>
                                         </DataTemplate>
                                         <DataTemplate DataType="core:MemoryOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#CE7978"/>
+                                                       Foreground="#B5CEA8"/>
                                         </DataTemplate>
                                         <DataTemplate DataType="core:LabelOperand">
                                             <TextBlock Text="{Binding Formatted}" 
@@ -251,23 +256,27 @@
                 BorderThickness="1"
                 BorderBrush="#44FFFFFF">
 
-            <StackPanel>
-                <Border Background="#1e1e1e"
+            <Grid RowDefinitions="Auto,*"> 
+                <Border Grid.Row="0" Background="#1e1e1e"
                         CornerRadius="8,8,0,0"
                         Padding="12, 8">
-
-                    <TextBlock Text="Decompilation"
-                               FontWeight="SemiBold"/>
+                    <TextBlock Text="Decompilation" FontWeight="SemiBold"/>
                 </Border>
 
-                <ScrollViewer>
-                    <TextBlock Text="{Binding DecompiledCode}"
-                               FontFamily="{StaticResource CodeFont}"
-                               FontSize="16"
-                               Margin="6"/>
+                <ScrollViewer Grid.Row="1" 
+                              HorizontalScrollBarVisibility="Auto" 
+                              VerticalScrollBarVisibility="Auto">
+                    <TextBox Text="{Binding DecompiledCode}"
+                             IsReadOnly="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Foreground="{StaticResource TextPrimary}"
+                             FontFamily="{StaticResource CodeFont}"
+                             FontSize="16"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"/>
                 </ScrollViewer>
-            </StackPanel>
-
+            </Grid>
         </Border>
 
     </Grid>

@@ -2,7 +2,7 @@
 
 namespace Disassembler.Core.Elf.Parser;
 
-public interface IReader
+public interface IProcessor
 {
     void Process(ElfFile file, BinaryReader reader);
 }

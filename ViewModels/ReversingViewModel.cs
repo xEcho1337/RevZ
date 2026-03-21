@@ -1,28 +1,169 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Disassembler.Core;
+using Disassembler.Core.Decompilation;
 using Disassembler.Core.Elf;
+using Disassembler.Core.Elf.Symbol;
+using Disassembler.Core.Utils;
 
 namespace Disassembler.ViewModels;
 
-public class ReversingViewModel(ElfFile file) : ViewModelBase
+public class ReversingViewModel : ViewModelBase
 {
-    public List<ElfFunction> Functions { get; } = file.Functions;
-    public ElfFunction? SelectedFunction => file.Functions.Count > 0 ? file.Functions[0] : null;
-    public ObservableCollection<DisassemblyEntry> LineEntries => GetEntries();
+    public List<ElfFunction> Functions { get; }
 
-    public string DecompiledCode => "TODO();";
+    private ElfFunction? _selectedFunction;
+    public ElfFunction? SelectedFunction
+    {
+        get => _selectedFunction;
+        set
+        {
+            if (SetProperty(ref _selectedFunction, value) && value != null)
+            {
+                _ = OnFunctionSelected(value);
+            }
+        }
+    }
+
+    public ObservableCollection<DisassemblyEntry> LineEntries { get; }
+    public Dictionary<string, List<DisassemblyEntry>> FunctionsBodies { get; }
+
+    private string _decompiledCode = string.Empty;
+    public string DecompiledCode
+    {
+        get => _decompiledCode;
+        set => SetProperty(ref _decompiledCode, value);
+    }
+    private DisassemblyEntry? _selectedEntry;
+    public DisassemblyEntry? SelectedEntry
+    {
+        get => _selectedEntry;
+        set
+        {
+            if (SetProperty(ref _selectedEntry, value))
+            {
+                if (value is LabelEntry label)
+                {
+                    _ = OnLabelClicked(label);
+                }
+            }
+        }
+    }
+
+    private readonly ElfFile _file;
+    private readonly Dictionary<string, string> _cachedDecompilations;
+    private CancellationTokenSource? _cts;
+
+    private readonly LlmClient _llmClient;
+
+    public ReversingViewModel(ElfFile file, LlmClient llmClient)
+    {
+        _file = file;
+        _llmClient = llmClient;
+
+        Functions = file.Functions;
+        LineEntries = GetEntries();
+        FunctionsBodies = GetBodies();
+
+        _cachedDecompilations = [];
+
+        SelectedFunction = Functions.FirstOrDefault();
+    }
+    
+    private async Task OnLabelClicked(LabelEntry? label)
+    {
+        if (label?.Name == null) return;
+        
+        if (!FunctionsBodies.TryGetValue(label.Name, out var body)) return;
+        
+         if (_cachedDecompilations.TryGetValue(label.Name, out var cached))
+         {
+             DecompiledCode = cached;
+             return;
+         }
+
+        var instructions = body
+            .OfType<InstructionEntry>()
+            .Select(i => i.Instruction)
+            .Where(i => i != null)
+            .Cast<Instruction>()
+            .ToList();
+
+        var raw = SimpleDecompiler.Decompile(instructions, label.Name);
+        var final = raw;
+
+        if (_llmClient.IsConfigured && _llmClient.IsEnabled)
+        {
+            try
+            {
+                DecompiledCode = "Refining...";
+                final = await _llmClient.RefinePseudoCode(raw);
+            }
+            catch
+            {
+                final = raw;
+            }
+        }
+
+        DecompiledCode = final;
+        _cachedDecompilations[label.Name] = final;
+    }
+    
+    private async Task OnFunctionSelected(ElfFunction function)
+    {
+    }
+    
+    private Dictionary<string, List<DisassemblyEntry>> GetBodies()
+    {
+        var dict = new Dictionary<string, List<DisassemblyEntry>>();
+        
+        var function = string.Empty;
+        var current = new List<DisassemblyEntry>();
+        
+        foreach (var inst in LineEntries)
+        {
+            switch (inst)
+            {
+                case LabelEntry label:
+                {
+                    if (label.Name != function)
+                    {
+                        if (!string.IsNullOrEmpty(function))
+                        {
+                            dict[function] = new List<DisassemblyEntry>(current);
+                            current.Clear();
+                        }
+
+                        function = label.Name;
+                    }
+
+                    break;
+                }
+                case InstructionEntry entry:
+                    current.Add(entry);
+                    break;
+            }
+        }
+        
+        return dict; 
+    }
 
     private ObservableCollection<DisassemblyEntry> GetEntries()
     {
         var displayList = new ObservableCollection<DisassemblyEntry>();
     
-        var symbolMap = file.Symbols
+        var symbolMap = _file.Symbols
             .Where(s => !string.IsNullOrEmpty(s.Name))
+            .Where(s => s.Type == ElfSymbolType.Function)
             .GroupBy(s => s.Entry.Address)
             .ToDictionary(g => g.Key, g => g.First());
 
-        foreach (var inst in file.Instructions)
+        foreach (var inst in _file.Instructions)
         {
             if (symbolMap.TryGetValue(inst.Address, out var symbol))
             {
@@ -40,5 +181,32 @@ public class ReversingViewModel(ElfFile file) : ViewModelBase
         }
 
         return displayList;
+    }
+    
+    private static string BuildAssembly(List<DisassemblyEntry> entries)
+    {
+        var sb = new StringBuilder();
+
+        foreach (var entry in entries)
+        {
+            if (entry is InstructionEntry inst)
+            {
+                if (inst.Instruction == null) continue;
+                
+                sb.Append(inst.Instruction.AddressFormatted);
+                sb.Append(' ');
+                sb.Append(inst.Instruction.Mnemonic);
+
+                if (inst.Instruction.Operands.Count > 0)
+                {
+                    sb.Append(' ');
+                    sb.Append(string.Join(", ", inst.Instruction.Operands.Select(o => OperandFormatter.Format(o))));
+                }
+
+                sb.AppendLine();
+            }
+        }
+
+        return sb.ToString();
     }
 }

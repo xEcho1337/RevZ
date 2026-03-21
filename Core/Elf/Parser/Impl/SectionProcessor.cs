@@ -4,7 +4,7 @@ using Disassembler.Core.Utils;
 
 namespace Disassembler.Core.Elf.Parser.Impl;
 
-public class SectionProcessor : IReader
+public class SectionProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
@@ -22,7 +22,7 @@ public class SectionProcessor : IReader
                 NameIndex = reader.ReadUInt32() // sh_name
             };
 
-            reader.ReadUInt32(); // sh_type (skip)
+            sectionHeader.Type = reader.ReadUInt32(); // sh_type
             
             // sh_flags (skip)
             sectionHeader.Flags = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32();
@@ -30,7 +30,7 @@ public class SectionProcessor : IReader
             sectionHeader.Offset = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_offset
             sectionHeader.Size = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_size
             sectionHeader.Link = reader.ReadUInt32(); // sh_link
-            reader.ReadUInt32(); // sh_info (skip)
+            sectionHeader.Info = reader.ReadUInt32(); // sh_info
             
             reader.BaseStream.Seek(file.Is64Bit ? 8 : 4, SeekOrigin.Current); // skip sh_addralign
             

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Disassembler.Core;
 using Disassembler.Core.Elf;
+using Disassembler.Core.LLM;
 using Disassembler.ViewModels;
 using Disassembler.Views;
 
@@ -23,10 +24,16 @@ public static class WindowService
             return;
         }
 
+        var config = new LlmConfig
+        {
+            BaseUrl = "http://localhost:11434",
+            Model = "llama3:latest"
+        };
+        
         var window = new ReversingWindow
         {
             Title = $"revbrrr – {filePath}",
-            DataContext = new ReversingViewModel(file)
+            DataContext = new ReversingViewModel(file, new LlmClient(config))
         };
 
         window.Show();

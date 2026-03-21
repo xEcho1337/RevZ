@@ -13,7 +13,7 @@ public static class OperandFormatter
             RegisterOperand r => FormatRegister(r),
             ImmediateOperand i => FormatImmediate(i),
             MemoryOperand m => FormatMemory(m),
-            LabelOperand l => $"0x{l.Address:X}",
+            LabelOperand l => FormatLabel(l),
             _ => "?"
         };
     }
@@ -48,6 +48,9 @@ public static class OperandFormatter
 
     private static string FormatImmediate(ImmediateOperand i)
     {
+        if (!string.IsNullOrWhiteSpace(i.ReferenceName))
+            return i.ReferenceName!;
+
         return i.Value < 0
             ? $"-0x{-i.Value:X}"
             : $"0x{i.Value:X}";
@@ -55,6 +58,9 @@ public static class OperandFormatter
 
     private static string FormatMemory(MemoryOperand m)
     {
+        if (!string.IsNullOrWhiteSpace(m.ReferenceName) && m.Base == null && m.Index == null)
+            return $"[{m.ReferenceName}]";
+
         var sb = new StringBuilder();
 
         if (m.Segment != null)
@@ -93,5 +99,14 @@ public static class OperandFormatter
 
         sb.Append(']');
         return sb.ToString();
+    }
+
+    private static string FormatLabel(LabelOperand l)
+    {
+        var name = !string.IsNullOrWhiteSpace(l.ReferenceName)
+            ? l.ReferenceName!
+            : $"0x{l.Address:X}";
+
+        return l.IsMemory ? $"[{name}]" : name;
     }
 }

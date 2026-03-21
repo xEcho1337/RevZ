@@ -6,10 +6,12 @@ namespace Disassembler.Core.Elf.Parser;
 
 public class ElfParser(ElfFile file, BinaryReader binaryReader)
 {
-    private readonly List<IReader> _pipeline = [
+    private readonly List<IProcessor> _pipeline = [
         new SectionProcessor(),
         new SymTableProcessor(),
-        new InstructionProcessor()
+        new InstructionProcessor(),
+        new OperandReferenceProcessor(),
+        new FunctionsProcessor()
     ];
 
     public void TraversePipeline()

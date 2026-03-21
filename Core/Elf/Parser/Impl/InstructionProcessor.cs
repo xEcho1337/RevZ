@@ -4,7 +4,7 @@ using Disassembler.Core.Elf.Disassembler.Impl;
 
 namespace Disassembler.Core.Elf.Parser.Impl;
 
-public class InstructionProcessor : IReader
+public class InstructionProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
@@ -18,7 +18,7 @@ public class InstructionProcessor : IReader
 
         foreach (var section in execSections)
         {
-            var instructions = disassembler.Disassemble(file.Architecture, section, (long)section.Header.Address);
+            var instructions = disassembler.Disassemble(file.Architecture, section, (long) section.Header.Address);
 
             if (instructions.Count <= 0) continue;
             

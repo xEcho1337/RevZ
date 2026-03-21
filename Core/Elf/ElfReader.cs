@@ -46,20 +46,6 @@ public static class ElfReader
 
         var parser = new ElfParser(elf, reader);
         parser.TraversePipeline();
-        
-        var symbolMap = elf.Symbols
-            .Where(s => !string.IsNullOrEmpty(s.Name))
-            .GroupBy(s => s.Entry.Address)
-            .ToDictionary(g => g.Key, g => g.First());
-
-        foreach (var inst in elf.Instructions)
-        {
-            if (symbolMap.TryGetValue(inst.Address, out var symbol))
-            {
-                elf.Functions.Add(new ElfFunction(symbol.Name, symbol.Entry.Address));
-            }
-        }
-        
         return elf;
     }
 }

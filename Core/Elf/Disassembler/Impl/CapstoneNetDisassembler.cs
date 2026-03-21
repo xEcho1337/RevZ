@@ -55,7 +55,7 @@ public class CapstoneNetDisassembler : IDisassembler
                             if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
                             {
                                 var target = (ulong) (instruction.Address + instruction.Bytes.Length + mem.Displacement);
-                                operands.Add(new LabelOperand(target, op.Size * 8));
+                                operands.Add(new LabelOperand(target, op.Size * 8, isMemory: true));
                                 
                                 break;
                             }

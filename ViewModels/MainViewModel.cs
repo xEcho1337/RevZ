@@ -53,20 +53,6 @@ public class MainViewModel : ViewModelBase
         Console.WriteLine("LE? " + file.IsLittleEndian);
         Console.WriteLine("Architecture: " + file.Architecture);
         Console.WriteLine($"Entry: {file.EntryPoint:X8}");
-        Console.WriteLine("Sections count: " + file.SectionHeaderCount);
-        Console.WriteLine("SectionHeaderOffset: " + file.SectionHeaderOffset);
-        Console.WriteLine("Section Table index: " + file.SectionNameTableIndex);
-        
-        foreach (var sym in file.Symbols)
-        {
-            if (sym.Name.Length == 0 || sym.Type != ElfSymbolType.Function) continue;
-
-            Console.WriteLine("-------------------------------");
-            Console.WriteLine($"Address: {sym.Entry.Address:X8}");
-            Console.WriteLine($"NameOffset: {sym.Entry.NameOffset}");
-            Console.WriteLine($"Size: {sym.Entry.Size}");
-            Console.WriteLine($"Symbol: {sym.Name}");
-        }
         
         RecentFiles.Add(new RecentFile(path, file));
     }

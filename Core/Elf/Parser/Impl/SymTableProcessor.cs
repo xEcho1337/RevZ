@@ -1,24 +1,30 @@
 ﻿using System.IO;
 using Disassembler.Core.Elf.Symbol;
+using Disassembler.Core.Elf.Section;
 using Disassembler.Core.Utils;
 
 namespace Disassembler.Core.Elf.Parser.Impl;
 
-public class SymTableProcessor : IReader
+public class SymTableProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
-        var symTable = file.GetSection(".symtab");
+        ReadSymbolTable(file, file.GetSection(".symtab"));
+        ReadSymbolTable(file, file.GetSection(".dynsym"));
+    }
 
+    private static void ReadSymbolTable(ElfFile file, ElfSection? symTable)
+    {
         if (symTable == null) return;
-        
+
         var strTableHeader = file.SectionHeaders[(int) symTable.Header.Link];
         var strTable = file.Sections.Find(s => s.Header == strTableHeader);
 
         if (strTable == null) return;
 
         var data = symTable.Data;
-        var count = symTable.Header.Size / symTable.Header.EntrySize;
+        var entrySize = symTable.Header.EntrySize == 0 ? 24UL : symTable.Header.EntrySize;
+        var count = symTable.Header.Size / entrySize;
 
         using var ms = new MemoryStream(data);
         using var br = new BinaryReader(ms);
@@ -35,7 +41,6 @@ public class SymTableProcessor : IReader
                 Size = br.ReadUInt64()
             };
 
-            // if ((entry.Info & 0x0F) != 1) continue; // object
             if (entry.Section == 0) continue;
             if (entry.Address == 0) continue;
 
@@ -44,7 +49,8 @@ public class SymTableProcessor : IReader
                 entry.NameOffset
             );
 
-            file.Symbols.Add(new ElfSymbol(name, entry));
+            var symbol = new ElfSymbol(name, entry);
+            file.Symbols.Add(symbol);
         }
     }
 }

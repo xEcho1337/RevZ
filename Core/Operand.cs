@@ -43,6 +43,7 @@ public class ImmediateOperand(long value, int size) : IOperand
 {
     public long Value { get; } = value;
     public int Size { get; } = size;
+    public string? ReferenceName { get; set; }
     public string Formatted => OperandFormatter.Format(this);
 }
 
@@ -54,6 +55,7 @@ public class MemoryOperand(RegisterId? @base, RegisterId? index, RegisterId? seg
     public int Scale { get; } = scale;
     public long Displacement { get; } = displacement;
     public int Size { get; } = size;
+    public string? ReferenceName { get; set; }
     public string Formatted
     {
         get
@@ -70,9 +72,11 @@ public class MemoryOperand(RegisterId? @base, RegisterId? index, RegisterId? seg
     }
 }
 
-public class LabelOperand(ulong address, int size) : IOperand
+public class LabelOperand(ulong address, int size, bool isMemory = false) : IOperand
 {
     public ulong Address { get; set; } = address;
     public int Size { get; } = size;
+    public bool IsMemory { get; } = isMemory;
+    public string? ReferenceName { get; set; }
     public string Formatted => OperandFormatter.Format(this);
 }
