@@ -28,15 +28,18 @@ public static class MemoryLayoutAnalyzer
 
             foreach (var op in inst.Operands)
             {
-                if (op is MemoryOperand mem)
+                if (op is not MemoryOperand mem) continue;
+                
+                if (mem.Base != RegisterId.RBP && mem.Base != RegisterId.RSP) continue;
+                
+                switch (mem.Displacement)
                 {
-                    if (mem.Base == RegisterId.RBP || mem.Base == RegisterId.RSP)
-                    {
-                        if (mem.Displacement < 0)
-                            layout.GetLocal(mem.Displacement);
-                        else if (mem.Displacement > 0)
-                            layout.GetArg(mem.Displacement);
-                    }
+                    case < 0:
+                        layout.GetLocal(mem.Displacement);
+                        break;
+                    case > 0:
+                        layout.GetArg(mem.Displacement);
+                        break;
                 }
             }
         }

@@ -27,6 +27,6 @@ public class BinaryUtils
         while (i < data.Length && data[i] != 0)
             i++;
 
-        return Encoding.ASCII.GetString(data, start, i - start);
+        return Encoding.UTF8.GetString(data, start, i - start);
     }
 }

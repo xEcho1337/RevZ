@@ -7,7 +7,7 @@ public sealed class MemoryLayout
 {
     private readonly Dictionary<long, string> _locals = new();
     private readonly Dictionary<long, string> _args = new();
-    private readonly HashSet<string> _declared = new();
+    private readonly HashSet<string> _declared = [];
 
     public long? CanaryOffset { get; set; }
 

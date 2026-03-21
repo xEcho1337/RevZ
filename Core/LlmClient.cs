@@ -34,24 +34,6 @@ public class LlmClient
 
     public bool IsEnabled { get; set; } = false;
 
-    public async Task<string> Chat(string prompt)
-    {
-        const string system = """
-                              You are a code refactoring tool. Improve the readability of the following C-like code.
-                              
-                              Rules:
-                              - Do NOT change logic
-                              - Do NOT remove conditions
-                              - Do NOT add new behavior
-                              - Only rename variables and simplify expressions
-                              - Keep the same structure
-                              
-                              Output ONLY code. If you are unsure, keep the original code unchanged.
-                              """;
-
-        return await SendPrompt(system, prompt);
-    }
-
     public async Task<string> RefinePseudoCode(string pseudoCode)
     {
         const string system = """

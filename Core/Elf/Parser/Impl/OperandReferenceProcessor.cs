@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Disassembler.Core;
 using Disassembler.Core.Elf.Section;
 using Disassembler.Core.Utils;
 
@@ -107,7 +106,7 @@ public class OperandReferenceProcessor : IProcessor
             var offset = address - start;
             if (offset >= (ulong)section.Data.Length) break;
 
-            if (TryReadString(section.Data, (int)offset, out var text))
+            if (TryReadString(section.Data, (uint) offset, out var text))
             {
                 name = $"str_0x{address:X}:\"{text}\"";
                 return true;
@@ -121,44 +120,21 @@ public class OperandReferenceProcessor : IProcessor
         return false;
     }
 
-    private static bool TryReadString(byte[] data, int offset, out string text)
+    private static bool TryReadString(byte[] data, uint offset, out string text)
     {
-        const int maxLen = 80;
-        if (offset < 0 || offset >= data.Length) { text = string.Empty; return false; }
+        if (offset >= data.Length) { text = string.Empty; return false; }
 
-        var len = 0;
-        var printable = 0;
-        var sb = new System.Text.StringBuilder();
+        var res = BinaryUtils.ReadNullTerminatedString(data, offset);
+        var len = res.Length;
+        var printable = res.Count(c => (c >= 0x20 && c <= 0x7E) || c == 0x09);
 
-        for (var i = offset; i < data.Length && len < maxLen; i++)
+        if (printable < len * 9 / 10)
         {
-            var b = data[i];
-            if (b == 0) break;
-
-            len++;
-
-            if (b is >= 0x20 and <= 0x7E)
-            {
-                printable++;
-                var ch = (char)b;
-                if (ch == '\\' || ch == '"') sb.Append('\\');
-                sb.Append(ch);
-            }
-            else if (b == 0x09)
-            {
-                printable++;
-                sb.Append("\\t");
-            }
-            else
-            {
-                sb.Append($"\\x{b:X2}");
-            }
+            text = string.Empty;
+            return false;
         }
 
-        if (len < 4) { text = string.Empty; return false; }
-        if (printable < (len * 9 / 10)) { text = string.Empty; return false; }
-
-        text = sb.ToString();
+        text = res;
         return true;
     }
 
