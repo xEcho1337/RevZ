@@ -106,10 +106,9 @@ public class OperandReferenceProcessor : IProcessor
             var offset = address - start;
             if (offset >= (ulong)section.Data.Length) break;
 
-            if (BinaryUtils.TryReadString(section.Data, (uint) offset, out var text, out var percentage))
+            if (BinaryUtils.TryReadString(section.Data, (uint) offset, out var text))
             {
-                var prefix = percentage > 0.99 ? "" : $"str_0x{address:X}:";
-                name = $"{prefix}\"{text}\"";
+                name = $"\"{text}\"";
                 return true;
             }
 

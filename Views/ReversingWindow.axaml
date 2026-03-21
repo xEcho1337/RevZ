@@ -69,7 +69,8 @@
                 CornerRadius="8"
                 BorderThickness="1"
                 BorderBrush="#44FFFFFF"
-                ClipToBounds="True"> <Grid RowDefinitions="Auto,*">
+                ClipToBounds="True">
+            <Grid RowDefinitions="Auto,*">
                 <Border Grid.Row="0" 
                         CornerRadius="8,8,0,0"
                         Background="#1e1e1e"
@@ -87,23 +88,24 @@
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
                             <Setter Property="Padding" Value="0"/>
-                            <Setter Property="Margin" Value="0"/>
                             <Setter Property="Background" Value="Transparent"/>
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         </Style>
 
-                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                        <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
                             <Setter Property="Background" Value="Transparent" />
                         </Style>
-                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                            <Setter Property="Background" Value="Transparent" />
+
+                        <Style Selector="ListBoxItem:pointerover Border#ItemBorder">
+                            <Setter Property="Background" Value="#2a2a2a"/>
                         </Style>
 
                         <Style Selector="ListBoxItem:selected Border#ItemBorder">
                             <Setter Property="Background" Value="{StaticResource Accent}"/>
                         </Style>
-                        <Style Selector="ListBoxItem:pointerover Border#ItemBorder">
-                            <Setter Property="Background" Value="#2a2a2a"/>
+    
+                        <Style Selector="ListBoxItem:selected TextBlock">
+                            <Setter Property="Foreground" Value="White"/>
                         </Style>
                     </ListBox.Styles>
                     

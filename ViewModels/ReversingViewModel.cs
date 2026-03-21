@@ -167,60 +167,56 @@ public class ReversingViewModel : ViewModelBase
             .GroupBy(s => s.Entry.Address)
             .ToDictionary(g => g.Key, g => g.First());
 
-        ElfSection? lastSection = null;
-        
-        foreach (var inst in _file.Instructions)
-        {
-            if (symbolMap.TryGetValue(inst.Address, out var symbol))
-            {
-                if (inst.Section != lastSection && inst.Section != null)
-                {
-                    displayList.Add(new CommentEntry
-                    {
-                        Value = inst.Section.Name
-                    });
-                    lastSection = inst.Section;
-                }
-                
-                displayList.Add(new LabelEntry { 
-                    Address = symbol.Entry.Address, 
-                    Name = symbol.Name 
-                });
-            }
-
-            displayList.Add(new InstructionEntry
-            {
-                Address = inst.Address,
-                Instruction = inst
-            });
-        }
-
-        AppendDataSections(displayList);
-        return displayList;
-    }
-
-    private void AppendDataSections(ObservableCollection<DisassemblyEntry> displayList)
-    {
-        var dataSections = _file.Sections
-            .Where(s => s.Header.Address != 0 && s.Header.Size != 0)
-            .Where(s => (s.Header.Flags & 0x4) == 0) // non-exec
-            .Where(s => s.Data.Length > 0)
+        var sections = _file.Sections
+            .Where(s => s.Header.Size != 0)
             .OrderBy(s => s.Header.Address)
             .ToList();
 
-        if (dataSections.Count == 0)
-            return;
-
-        foreach (var section in dataSections)
+        foreach (var section in sections)
         {
-            displayList.Add(new CommentEntry
+            var isExec = (section.Header.Flags & 0x4) != 0;
+            if (isExec)
             {
-                Value = $"{section.Name} (data)"
-            });
+                var instructions = _file.Instructions
+                    .Where(i => i.Section == section)
+                    .OrderBy(i => i.Address)
+                    .ToList();
 
-            foreach (var entry in BuildDataEntries(section))
-                displayList.Add(entry);
+                if (instructions.Count == 0)
+                    continue;
+
+                displayList.Add(new CommentEntry { Value = section.Name });
+
+                foreach (var inst in instructions)
+                {
+                    if (symbolMap.TryGetValue(inst.Address, out var symbol))
+                    {
+                        displayList.Add(new LabelEntry
+                        {
+                            Address = symbol.Entry.Address,
+                            Name = symbol.Name
+                        });
+                    }
+
+                    displayList.Add(new InstructionEntry
+                    {
+                        Address = inst.Address,
+                        Instruction = inst
+                    });
+                }
+            }
+            else
+            {
+                if (section.Header.Address == 0 || section.Data.Length == 0)
+                    continue;
+
+                displayList.Add(new CommentEntry { Value = $"{section.Name} (data)" });
+
+                foreach (var entry in BuildDataEntries(section))
+                    displayList.Add(entry);
+            }
         }
+        return displayList;
     }
 
     private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)
@@ -231,14 +227,14 @@ public class ReversingViewModel : ViewModelBase
 
         while (offset < data.Length)
         {
-            if (BinaryUtils.TryReadString(data, (uint)offset, out var text, out _) && text.Length > 0)
+            if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
             {
                 var consumed = text.Length + 1;
                 var merged = new StringBuilder();
                 merged.Append(text);
 
                 var nextOffset = offset + consumed;
-                while (BinaryUtils.TryReadString(data, (uint)nextOffset, out var nextText, out _) && nextText.Length > 0)
+                while (BinaryUtils.TryReadString(data, (uint)nextOffset, out var nextText) && nextText.Length > 0)
                 {
                     merged.Append('\0');
                     merged.Append(nextText);

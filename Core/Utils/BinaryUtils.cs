@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -34,26 +35,24 @@ public static class BinaryUtils
                cat != UnicodeCategory.OtherNotAssigned;
     }
     
-    public static bool TryReadString(byte[] data, uint offset, out string text, out double percentage)
+    public static bool TryReadString(byte[] data, uint offset, out string text)
     {
         if (offset >= data.Length) {
             text = string.Empty;
-            percentage = 0;
             return false;
         }
 
         var res = ReadNullTerminatedString(data, offset);
         var len = res.Length;
+        
         if (len == 0)
         {
             text = string.Empty;
-            percentage = 0;
             return false;
         }
 
         var printable = res.Count(IsPrintable);
-        
-        percentage = (double) printable / len;
+        var percentage = (double) printable / len;
         
         if (percentage < 9.0 / 10.0)
         {
