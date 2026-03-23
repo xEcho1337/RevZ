@@ -159,7 +159,7 @@ public class ReversingViewModel : ViewModelBase
 
     private ObservableCollection<DisassemblyEntry> GetEntries()
     {
-        var displayList = new ObservableCollection<DisassemblyEntry>();
+        var displayList = new List<DisassemblyEntry>();
     
         var symbolMap = _file.Symbols
             .Where(s => !string.IsNullOrEmpty(s.Name))
@@ -185,19 +185,10 @@ public class ReversingViewModel : ViewModelBase
                 if (instructions.Count == 0)
                     continue;
 
-                displayList.Add(new CommentEntry { Value = section.Name });
+                displayList.Add(new CommentEntry { Address = section.Header.Address-1, Value = section.Name });
 
                 foreach (var inst in instructions)
                 {
-                    if (symbolMap.TryGetValue(inst.Address, out var symbol))
-                    {
-                        displayList.Add(new LabelEntry
-                        {
-                            Address = symbol.Entry.Address,
-                            Name = symbol.Name
-                        });
-                    }
-
                     displayList.Add(new InstructionEntry
                     {
                         Address = inst.Address,
@@ -216,7 +207,22 @@ public class ReversingViewModel : ViewModelBase
                     displayList.Add(entry);
             }
         }
-        return displayList;
+
+        foreach (var func in _file.Functions)
+        {
+            displayList.Add(new LabelEntry
+            {
+                Address = func.Address,
+                Name = func.Name
+            });
+        }
+        
+        var sortedList = displayList
+            .OrderBy(e => e.Address)
+            .ThenBy(e => e is LabelEntry ? 0 : 1) 
+            .ToList();
+
+        return new ObservableCollection<DisassemblyEntry>(sortedList);
     }
 
     private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)

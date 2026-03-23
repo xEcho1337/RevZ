@@ -81,7 +81,7 @@ public class LabelOperand(ulong address, int size, bool isMemory = false) : IOpe
     public string Formatted => OperandFormatter.Format(this);
 }
 
-public class MiddleCommentOperand(string value) : IOperand
+public class MiddleCommentOperand(string value)
 {
     public string Value { get; init; }= value;
 }

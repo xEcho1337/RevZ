@@ -87,6 +87,12 @@ public class ElfFile
     public List<ElfSymbol> Symbols { get; } = [];
 
     /// <summary>
+    /// A list of all the relocations in the ELF file.
+    /// The map contains (address, name) pairs
+    /// </summary>
+    public Dictionary<ulong, string> Relocations { get; set; } = [];
+
+    /// <summary>
     /// Searches for a section with the requested name
     /// </summary>
     /// <param name="name">The section name</param>

@@ -157,12 +157,19 @@
                          SelectedItem="{Binding SelectedEntry}"
                          Padding="0, 8, 0, 0"
                          BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
                          KeyDown="DisassemblyList_KeyDown">
+                    
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel Orientation="Vertical" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
                     
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
-                            <Setter Property="Padding" Value="15,2"/> 
-                            <Setter Property="MinHeight" Value="0"/>
+                            <Setter Property="Padding" Value="15,2"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         </Style>
                     </ListBox.Styles>
 
@@ -223,7 +230,7 @@
                         </DataTemplate>
 
                         <DataTemplate DataType="core:InstructionEntry">
-                            <Grid ColumnDefinitions="100,70,*,Auto">
+                            <Grid ColumnDefinitions="100,100,*,Auto">
                                 <TextBlock Grid.Column="0"
                                            VerticalAlignment="Center"
                                            Text="{Binding AddressFormatted}"
@@ -254,7 +261,7 @@
                                         <DataTemplate DataType="core:ImmediateOperand">
                                             <TextBlock Text="{Binding Formatted}" 
                                                        FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#CE7978"/>
+                                                       Foreground="#CE625F"/>
                                         </DataTemplate>
                                         
                                         <DataTemplate DataType="core:MemoryOperand">
@@ -269,11 +276,11 @@
                                                        Foreground="#B5CEFF"/>
                                         </DataTemplate>
                                         
-                                        <DataTemplate DataType="core:MiddleCommentOperand">
-                                            <TextBlock Text="{Binding Value}" 
-                                                       FontFamily="{StaticResource CodeFont}"
-                                                       Foreground="#999"/>
-                                        </DataTemplate>
+                                        <!-- <DataTemplate DataType="core:MiddleCommentOperand"> -->
+                                        <!--     <TextBlock Text="{Binding Value}"  -->
+                                        <!--                FontFamily="{StaticResource CodeFont}" -->
+                                        <!--                Foreground="#999"/> -->
+                                        <!-- </DataTemplate> -->
                                     </ItemsControl.DataTemplates>
                                 </ItemsControl>
                                 

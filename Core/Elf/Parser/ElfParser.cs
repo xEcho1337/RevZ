@@ -10,8 +10,9 @@ public class ElfParser(ElfFile file, BinaryReader binaryReader)
         new SectionProcessor(),
         new SymTableProcessor(),
         new InstructionProcessor(),
+        new RelocationProcessor(),
+        new FunctionsProcessor(),
         new OperandReferenceProcessor(),
-        new FunctionsProcessor()
     ];
 
     public void TraversePipeline()
