@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Disassembler.Core.Elf.Section;
 using Disassembler.Core.Elf.Symbol;
 

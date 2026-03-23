@@ -1,8 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using Disassembler.Core.Decompilation.Function;
 using Disassembler.Core.Decompilation.Model;
-using Disassembler.Core.Utils;
-using ValueType = Disassembler.Core.Decompilation.Model.ValueType;
 
 namespace Disassembler.Core.Decompilation.Simulator;
 
@@ -12,6 +11,7 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     {
         switch (instr.Mnemonic)
         {
+            // common operations
             case "mov":  HandleMov(instr); break;
             case "lea":  HandleLea(instr); break;
             case "add":  
@@ -19,6 +19,12 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
             case "xor":  HandleXor(instr); break;
             case "call": HandleCall(instr); break;
             case "ret":  writer.WriteLine("return;"); break;
+            case "cmp": HandleCmp(instr); break;
+            case "test": HandleTest(instr); break;
+            case "jmp": HandleJmp(instr); break;
+            case "je": case "jz": case "jne": case "jnz":
+            case "jg": case "jl": case "jge": case "jle":
+                HandleJcc(instr); break;
         }
     }
 
@@ -34,6 +40,10 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                 break;
             case RegisterOperand regDest when src is RegisterOperand regSrc:
                 context.SetRegister(regDest.Formatted, context.GetRegister(regSrc.Formatted));
+                break;
+            case RegisterOperand regDest when src is LabelOperand labSrc:
+                var valueFromMemory = dataResolver.ReadValueAt(labSrc.Address, regDest.Size / 8);
+                context.SetRegister(regDest.Formatted, valueFromMemory);
                 break;
             case RegisterOperand regDest:
             {
@@ -118,25 +128,78 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
         if (d?.Formatted == s?.Formatted) // xor eax, eax -> eax = 0
             context.SetRegister(d!.Formatted, SymbolicValue.Constant(0));
     }
-
+    
     private void HandleCall(Instruction instr)
     {
-        var funcName = OperandFormatter.Format(instr.Operands[0]);
-        var args = new List<string>();
-        string[] argRegs = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"];
+        var funcName = FunctionResolver.ResolveFunctionName(instr, context, dataResolver);
 
-        Console.WriteLine($"Handling function call: {funcName}");
-        // this is a "naive" way, TODO: check function signature
-        foreach (var reg in argRegs)
+        if (funcName == null)
         {
-            var val = context.GetRegister(reg);
-
-            Console.WriteLine($"Register {reg} has val {val}: {val.Type}");
-            if (val.Type == ValueType.Register) continue;
-            
-            args.Add(val.ToString());
+            Console.WriteLine($"Ignoring function call at {instr.Address:X8}");
+            return;
         }
 
+        var args = FunctionResolver.ResolveArguments(funcName, context);
         writer.WriteLine($"{funcName}({string.Join(", ", args)});");
+        
+        context.SetRegister("rax", new SymbolicValue($"{funcName}_result") 
+        { 
+            Type = SymbolicType.GlobalPointer
+        });
+    }
+    
+    private void HandleJcc(Instruction instr)
+    {
+        var condition = instr.Mnemonic switch
+        {
+            "je" or "jz"   => "==",
+            "jne" or "jnz" => "!=",
+            "jg"           => ">",
+            "jl"           => "<",
+            "jge"          => ">=",
+            "jle"          => "<=",
+            _              => "?"
+        };
+
+        var target = instr.Operands[0] switch
+        {
+            LabelOperand label => label.Address,
+            ImmediateOperand imm => (ulong) imm.Value,
+            _ => 0u
+        };
+
+        var ifText = $"if ({context.LastComparisonLhs} {condition} {context.LastComparisonRhs}) goto LABEL_{target:X};";
+        writer.WriteLine(ifText);
+    }
+
+    private void HandleJmp(Instruction instr)
+    {
+        var target = instr.Operands[0] switch
+        {
+            LabelOperand label => label.Address,
+            ImmediateOperand imm => (ulong) imm.Value,
+            _ => 0u
+        };
+        writer.WriteLine($"goto LABEL_{target:X};");
+    }
+    
+    private void HandleCmp(Instruction instr)
+    {
+        var left = context.GetRegister(instr.Operands[0].Formatted).Representation;
+        var right = (instr.Operands[1] is ImmediateOperand imm) 
+            ? imm.Value.ToString() 
+            : context.GetRegister(instr.Operands[1].Formatted).Representation;
+
+        context.LastComparisonLhs = left;
+        context.LastComparisonRhs = right;
+        context.LastComparisonOp = "cmp"; 
+    }
+
+    private void HandleTest(Instruction instr)
+    {
+        var op = context.GetRegister(instr.Operands[0].Formatted).Representation;
+        context.LastComparisonLhs = op;
+        context.LastComparisonRhs = "0";
+        context.LastComparisonOp = "test";
     }
 }

@@ -4,7 +4,6 @@ using System.Linq;
 using Disassembler.Core.Decompilation.Model;
 using Disassembler.Core.Decompilation.Simulator;
 using Disassembler.Core.Elf;
-using ValueType = Disassembler.Core.Decompilation.Model.ValueType;
 
 namespace Disassembler.Core.Decompilation;
 
@@ -16,29 +15,45 @@ public static class SimpleDecompiler
         var dataResolver = new DataResolver(elf);
         var writer = new CodeWriter();
         
+        var incomingJumps = new Dictionary<ulong, int>();
+        foreach (var b in blocks)
+        {
+            foreach (var succ in b.Successors)
+            {
+                incomingJumps[succ.StartAddress] = incomingJumps.GetValueOrDefault(succ.StartAddress, 0) + 1;
+            }
+        }
+
         writer.WriteLine($"void {functionName}()");
         writer.OpenBracket();
         writer.WriteLine($"// {blocks.Count} blocks found");
+        
+        var context = new BlockContext();
+        var simulator = new InstructionSimulator(context, dataResolver, writer);
 
         foreach (var block in blocks)
         {
-            var context = new BlockContext();
-            var simulator = new InstructionSimulator(context, dataResolver, writer);
+            if (block.Instructions.Count == 0) continue;
 
-            SimulateBlock(block, simulator);
+            var jumpCount = incomingJumps.GetValueOrDefault(block.StartAddress, 0);
+            
+            if (jumpCount > 0)
+            {
+                writer.WriteLine($"LABEL_{block.StartAddress:X}:");
+                writer.Indent();
+            }
+
+            foreach (var instr in block.Instructions)
+                simulator.Simulate(instr);
+            
+            writer.WriteLine(""); // empty line for readability
+            
+            if (jumpCount > 0) writer.Unindent();
         }
         
         writer.CloseBracket();
         
         return writer.Text;
-    }
-
-    private static void SimulateBlock(BasicBlock block, InstructionSimulator simulator)
-    {
-        foreach (var instr in block.Instructions)
-        {
-            simulator.Simulate(instr);
-        }
     }
 
     private static List<BasicBlock> SplitInBlocks(IReadOnlyList<Instruction> instructions)
@@ -50,6 +65,7 @@ public static class SimpleDecompiler
             "jmp", "je", "jz", "jne", "jnz", "jg", "jge", "jl", "jle", "ja", "jae", "jb", "jbe" 
         };
 
+        // find the leaders (first address of each jmp)
         for (var i = 0; i < instructions.Count; i++)
         {
             var instr = instructions[i];
@@ -69,6 +85,7 @@ public static class SimpleDecompiler
         var blocks = new List<BasicBlock>();
         BasicBlock? currentBlock = null;
 
+        // add instructions for each block
         foreach (var instr in instructions)
         {
             if (leaders.Contains(instr.Address))

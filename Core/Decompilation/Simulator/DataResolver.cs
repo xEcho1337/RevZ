@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Disassembler.Core.Decompilation.Model;
 using Disassembler.Core.Elf;
 using Disassembler.Core.Utils;
@@ -7,8 +8,52 @@ namespace Disassembler.Core.Decompilation.Simulator;
 
 public class DataResolver(ElfFile elf)
 {
+    // Nel tuo DataResolver.cs
+    public SymbolicValue ReadValueAt(ulong address, int sizeInBytes)
+    {
+        if (elf.Relocations.TryGetValue(address, out var symbolName))
+        {
+            return SymbolicValue.Global(symbolName, address);
+        }
+
+        var rawData = ReadBytes(address, sizeInBytes);
+        
+        if (rawData != null)
+        {
+            ulong numericVal = 0;
+            for (var i = 0; i < rawData.Length; i++)
+                numericVal |= (ulong) rawData[i] << (8 * i);
+
+            return SymbolicValue.Constant(numericVal);
+        }
+
+        return new SymbolicValue($"data_{address:X}");
+    }
+    
+    private byte[]? ReadBytes(ulong address, int size)
+    {
+        var section = elf.Sections.Find(s => 
+            address >= s.Header.Address && 
+            address < s.Header.Address + s.Header.Size);
+
+        if (section == null) return null;
+
+        var offset = (int)(address - section.Header.Address);
+    
+        if (offset + size > section.Data.Length) return null;
+
+        var result = new byte[size];
+        Array.Copy(section.Data, offset, result, 0, size);
+        return result;
+    }
+    
     public SymbolicValue ResolveAddress(ulong address)
     {
+        if (elf.Relocations.TryGetValue(address, out var symbol))
+        {
+            return SymbolicValue.Global(symbol, address);
+        }
+        
         // check symbols (functions/globals)
         var name = TryGetSymbolName(address);
         if (name != null) return SymbolicValue.Global(name, address);
@@ -30,7 +75,7 @@ public class DataResolver(ElfFile elf)
 
     private string? TryReadStringAt(ulong address)
     {
-        // Find the section that contains this virtual address
+        // find the section that contains this virtual address
         var section = elf.Sections.Find(s => 
             address >= s.Header.Address && 
             address < s.Header.Address + s.Header.Size);

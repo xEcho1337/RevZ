@@ -2,11 +2,11 @@
 
 namespace Disassembler.Core.Decompilation.Model;
 
-public enum ValueType { Constant, StackPointer, GlobalPointer, Expression, Register, StringLiteral }
+public enum SymbolicType { Constant, StackPointer, GlobalPointer, Register, String }
 
 public class SymbolicValue(string defaultRep)
 {
-    public ValueType Type { get; init; } = ValueType.Register;
+    public SymbolicType Type { get; init; } = SymbolicType.Register;
     public ulong NumericValue { get; init; } // constants or offsets
     public string Representation { get; init; } = defaultRep; // names ("var_8", "puts", "eax")
 
@@ -17,32 +17,32 @@ public class SymbolicValue(string defaultRep)
     // Factory for constants
     public static SymbolicValue Constant(ulong value) => new(value.ToString()) 
     { 
-        Type = ValueType.Constant, 
+        Type = SymbolicType.Constant, 
         NumericValue = value 
     };
 
     // Factory for stack variables
     public static SymbolicValue StackVar(long offset) => new($"local_{Math.Abs(offset):X}")
     {
-        Type = ValueType.StackPointer,
+        Type = SymbolicType.StackPointer,
         NumericValue = (ulong) Math.Abs(offset)
     };
     
     public static SymbolicValue String(string content) => new($"\"{content}\"")
     {
-        Type = ValueType.StringLiteral
+        Type = SymbolicType.String
     };
     
     public static SymbolicValue Global(string name, ulong address) => new(name)
     {
-        Type = ValueType.GlobalPointer,
+        Type = SymbolicType.GlobalPointer,
         NumericValue = address
     };
 
     public override string ToString() => Type switch
     {
-        ValueType.Constant => NumericValue.ToString(),
-        ValueType.StackPointer => $"&local_{NumericValue:X}",
+        SymbolicType.Constant => NumericValue.ToString(),
+        SymbolicType.StackPointer => $"&local_{NumericValue:X}",
         _ => Representation
     };
 }

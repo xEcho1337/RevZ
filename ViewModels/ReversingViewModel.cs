@@ -71,7 +71,7 @@ public class ReversingViewModel : ViewModelBase
         _file = file;
         _llmClient = llmClient;
 
-        Functions = file.Functions;
+        Functions = file.Functions.OrderBy(x => x.Name).ToList();
         LineEntries = GetEntries();
         _functionBodies = GetBodies();
 

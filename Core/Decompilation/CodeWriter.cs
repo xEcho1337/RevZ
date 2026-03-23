@@ -1,4 +1,6 @@
-﻿namespace Disassembler.Core.Decompilation;
+﻿using System;
+
+namespace Disassembler.Core.Decompilation;
 
 public class CodeWriter
 {
@@ -8,7 +10,12 @@ public class CodeWriter
     
     public void WriteLine(string line)
     {
-        _text += new string(' ', _indent * 4) + line + "\n";
+        Write(line + Environment.NewLine);
+    }
+
+    public void Write(string text)
+    {
+        _text += new string(' ', _indent * 4) + text;
     }
     
     public void OpenBracket()

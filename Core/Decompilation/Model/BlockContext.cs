@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Disassembler.Core.Decompilation.Simulator;
 
 namespace Disassembler.Core.Decompilation.Model;
@@ -6,6 +7,10 @@ public class BlockContext
 {
     private readonly Dictionary<string, SymbolicValue> _registers = new();
     private readonly Dictionary<long, SymbolicValue> _stack = new();
+    
+    public string LastComparisonLhs { get; set; }
+    public string LastComparisonRhs { get; set; }
+    public string LastComparisonOp { get; set; }
 
     private static string Normalize(string name)
     {
@@ -32,8 +37,10 @@ public class BlockContext
     public SymbolicValue GetRegister(string name)
     {
         var n = Normalize(name);
+        
         if (!_registers.TryGetValue(n, out var val))
-            return new SymbolicValue(n) { Type = ValueType.Register };
+            return new SymbolicValue(n) { Type = SymbolicType.Register };
+
         return val;
     }
 
@@ -57,7 +64,11 @@ public class BlockContext
                 return resolver.ResolveAddress(targetAddr);
             }
             case RegisterId.RBP or RegisterId.RSP:
-                return _stack.GetValueOrDefault(mem.Displacement, SymbolicValue.StackVar(mem.Displacement));
+                if (_stack.TryGetValue(mem.Displacement, out var val))
+                    return val;
+    
+                // [rbp - 0x218] -> local_218
+                return new SymbolicValue($"local_{Math.Abs(mem.Displacement):X}");
             default:
                 return new SymbolicValue($"mem_{mem.Displacement:X}");
         }

@@ -2,7 +2,10 @@ using Disassembler.Core.Utils;
 
 namespace Disassembler.Core;
 
-public interface IOperand;
+public interface IOperand
+{
+    public string Formatted => OperandFormatter.Format(this);
+}
 
 public enum RegisterId
 {
@@ -79,9 +82,4 @@ public class LabelOperand(ulong address, int size, bool isMemory = false) : IOpe
     public bool IsMemory { get; } = isMemory;
     public string? ReferenceName { get; set; }
     public string Formatted => OperandFormatter.Format(this);
-}
-
-public class MiddleCommentOperand(string value)
-{
-    public string Value { get; init; }= value;
 }
