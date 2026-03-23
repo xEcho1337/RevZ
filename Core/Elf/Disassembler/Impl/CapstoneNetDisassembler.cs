@@ -29,6 +29,8 @@ public class CapstoneNetDisassembler : IDisassembler
             var operands = new List<IOperand>();
 
             var details = instruction.Details;
+            var instructionSize = instruction.Bytes.Length;
+            
             if (details != null)
             {
                 foreach (var op in details.Operands)
@@ -89,12 +91,7 @@ public class CapstoneNetDisassembler : IDisassembler
                 }
             }
 
-            // if (mnemonic == "mov")
-            // {
-            //     operands.Insert(1, new MiddleCommentOperand("⟵–"));
-            // }
-
-            var instr = new Instruction(section, address, mnemonic, operands);
+            var instr = new Instruction(section, address, instructionSize, mnemonic, operands);
             instructions.Add(instr);
         }
 

@@ -98,7 +98,7 @@ public class ReversingViewModel : ViewModelBase
             .Select(i => i.Instruction)
             .ToList();
 
-        var raw = SimpleDecompiler.Decompile(instructions, label.Name);
+        var raw = SimpleDecompiler.Decompile(_file, instructions, label.Name);
         var final = raw;
 
         if (_llmClient is { IsConfigured: true, IsEnabled: true })
@@ -120,6 +120,7 @@ public class ReversingViewModel : ViewModelBase
     
     private async Task OnFunctionSelected(ElfFunction function)
     {
+        // TODO
     }
     
     private Dictionary<string, List<DisassemblyEntry>> GetBodies()
