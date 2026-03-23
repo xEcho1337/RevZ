@@ -4,20 +4,14 @@ namespace Disassembler.Core.Decompilation.Model;
 
 public enum ValueType { Constant, StackPointer, GlobalPointer, Expression, Register, StringLiteral }
 
-public class SymbolicValue
+public class SymbolicValue(string defaultRep)
 {
-    public ValueType Type { get; set; }
-    public ulong NumericValue { get; set; } // constants or offsets
-    public string Representation { get; set; } // names ("var_8", "puts", "eax")
+    public ValueType Type { get; init; } = ValueType.Register;
+    public ulong NumericValue { get; init; } // constants or offsets
+    public string Representation { get; init; } = defaultRep; // names ("var_8", "puts", "eax")
 
     public SymbolicValue() : this("")
     {
-    }
-    
-    public SymbolicValue(string defaultRep)
-    {
-        Type = ValueType.Register;
-        Representation = defaultRep;
     }
 
     // Factory for constants
@@ -49,7 +43,6 @@ public class SymbolicValue
     {
         ValueType.Constant => NumericValue.ToString(),
         ValueType.StackPointer => $"&local_{NumericValue:X}",
-        ValueType.Expression => Representation,
         _ => Representation
     };
 }
