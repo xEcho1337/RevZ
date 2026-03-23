@@ -3,11 +3,11 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
 using System.Linq;
 using Avalonia.Markup.Xaml;
-using Disassembler.Services;
-using Disassembler.ViewModels;
-using Disassembler.Views;
+using Revbrrr.ViewModels;
+using Revbrrr.Views;
+using Revbrrr.Services;
 
-namespace Disassembler;
+namespace Revbrrr;
 
 public class App : Application
 {

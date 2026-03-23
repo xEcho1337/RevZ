@@ -1,8 +1,8 @@
 ﻿using System.IO;
-using Disassembler.Core.Elf.Section;
-using Disassembler.Core.Utils;
+using Revbrrr.Core.Elf.Section;
+using Revbrrr.Core.Utils;
 
-namespace Disassembler.Core.Elf.Parser.Impl;
+namespace Revbrrr.Core.Elf.Parser.Impl;
 
 public class SectionProcessor : IProcessor
 {

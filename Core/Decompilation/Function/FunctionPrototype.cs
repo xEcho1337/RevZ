@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Disassembler.Core.Decompilation.Model;
+using Revbrrr.Core.Decompilation.Model;
 
-namespace Disassembler.Core.Decompilation.Function;
+namespace Revbrrr.Core.Decompilation.Function;
 
 public enum DataType { String, Integer, Pointer, FileStream }
 

@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
-namespace Disassembler.Services;
+namespace Revbrrr.Services;
 
 public static class DialogService
 {

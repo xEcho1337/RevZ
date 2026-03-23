@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using Disassembler.Core.Decompilation.Model;
-using Disassembler.Core.Decompilation.Simulator;
+using Revbrrr.Core.Decompilation.Model;
+using Revbrrr.Core.Decompilation.Simulator;
 
-namespace Disassembler.Core.Decompilation.Function;
+namespace Revbrrr.Core.Decompilation.Function;
 
 public static class FunctionResolver
 {

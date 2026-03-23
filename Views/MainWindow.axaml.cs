@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace Disassembler.Views;
+namespace Revbrrr.Views;
 
 public partial class MainWindow : Window
 {

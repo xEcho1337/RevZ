@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Disassembler.Core.Elf.Section;
-using Disassembler.Core.Utils;
+using Revbrrr.Core.Elf.Section;
+using Revbrrr.Core.Utils;
 
-namespace Disassembler.Core.Elf.Parser.Impl;
+namespace Revbrrr.Core.Elf.Parser.Impl;
 
 public class OperandReferenceProcessor : IProcessor
 {

@@ -1,11 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using Disassembler.Core.Elf.Section;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
+using Revbrrr.Core.Elf.Revbrrr;
+using Revbrrr.Core.Elf.Section;
 
-namespace Disassembler.Core.Elf.Disassembler.Impl;
+namespace Revbrrr.Core.Elf.Disassembler.Impl;
 
 // TODO: improve support for EAX/AL registers, support for library function calls
 public class CapstoneNetDisassembler : IDisassembler

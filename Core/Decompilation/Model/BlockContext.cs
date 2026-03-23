@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Disassembler.Core.Decompilation.Simulator;
+using Revbrrr.Core.Decompilation.Simulator;
 
-namespace Disassembler.Core.Decompilation.Model;
+namespace Revbrrr.Core.Decompilation.Model;
 public class BlockContext
 {
     private readonly Dictionary<string, SymbolicValue> _registers = new();

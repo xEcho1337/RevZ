@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Disassembler.Core.Elf.Operations;
+namespace Revbrrr.Core.Elf.Operations;
 
 public interface IOperation
 {

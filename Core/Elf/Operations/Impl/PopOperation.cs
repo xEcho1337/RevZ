@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Disassembler.Core.Elf.Operations.Impl;
+namespace Revbrrr.Core.Elf.Operations.Impl;
 
 public class PopOperation(int reg) : IOperation
 {

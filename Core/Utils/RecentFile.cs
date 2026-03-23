@@ -1,7 +1,7 @@
-using Disassembler.Core.Elf;
-using Disassembler.Services;
+using Revbrrr.Core.Elf;
+using Revbrrr.Services;
 
-namespace Disassembler.Core.Utils;
+namespace Revbrrr.Core.Utils;
 
 public class RecentFile(string path, ElfFile file)
 {

@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace Disassembler.Core.Decompilation.Model;
+namespace Revbrrr.Core.Decompilation.Model;
 
 public class BasicBlock
 {

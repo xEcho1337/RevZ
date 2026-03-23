@@ -5,14 +5,14 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using AvaloniaEdit.Document;
-using Disassembler.Core;
-using Disassembler.Core.Decompilation;
-using Disassembler.Core.Elf;
-using Disassembler.Core.Elf.Section;
-using Disassembler.Core.Elf.Symbol;
-using Disassembler.Core.Utils;
+using Revbrrr.Core;
+using Revbrrr.Core.Elf;
+using Revbrrr.Core.Elf.Section;
+using Revbrrr.Core.Elf.Symbol;
+using Revbrrr.Core.Utils;
+using Revbrrr.Core.Decompilation;
 
-namespace Disassembler.ViewModels;
+namespace Revbrrr.ViewModels;
 
 public class ReversingViewModel : ViewModelBase
 {

@@ -1,9 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Disassembler.ViewModels"
-        xmlns:core="clr-namespace:Disassembler.Core"
+        xmlns:vm="using:Revbrrr.ViewModels"
+        xmlns:core="clr-namespace:Revbrrr.Core"
         xmlns:Ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
-        x:Class="Disassembler.Views.ReversingWindow"
+        x:Class="Revbrrr.Views.ReversingWindow"
         x:DataType="vm:ReversingViewModel"
         Width="1400"
         Height="900"
@@ -16,7 +16,7 @@
     
     <Window.Resources>
         <FontFamily x:Key="CodeFont">
-            avares://Disassembler/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono
+            avares://Revbrrr/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono
         </FontFamily>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
         <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>

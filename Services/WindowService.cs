@@ -1,13 +1,12 @@
-using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Disassembler.Core;
-using Disassembler.Core.Elf;
-using Disassembler.Core.LLM;
-using Disassembler.ViewModels;
-using Disassembler.Views;
+using Revbrrr.Core;
+using Revbrrr.Core.Elf;
+using Revbrrr.Core.LLM;
+using Revbrrr.ViewModels;
+using Revbrrr.Views;
 
-namespace Disassembler.Services;
+namespace Revbrrr.Services;
 
 public static class WindowService
 {
@@ -32,7 +31,7 @@ public static class WindowService
         
         var window = new ReversingWindow
         {
-            Title = $"revbrrr – {filePath}",
+            Title = $"Revbrrr – {filePath}",
             DataContext = new ReversingViewModel(file, new LlmClient(config))
         };
 

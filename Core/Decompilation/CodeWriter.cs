@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Disassembler.Core.Decompilation;
+namespace Revbrrr.Core.Decompilation;
 
 public class CodeWriter
 {

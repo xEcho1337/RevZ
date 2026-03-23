@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Disassembler.Core.Elf.Section;
+using Revbrrr.Core.Elf.Section;
 
-namespace Disassembler.Core;
+namespace Revbrrr.Core;
 
 public class Instruction(ElfSection? section, ulong address, int length, string mnemonic, List<IOperand> operands)
 {

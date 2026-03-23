@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Disassembler.ViewModels;
+namespace Revbrrr.ViewModels;
 
 public class ViewModelBase : ObservableObject
 {

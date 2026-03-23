@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Disassembler.ViewModels"
-        x:Class="Disassembler.Views.MainWindow"
+        xmlns:vm="using:Revbrrr.ViewModels"
+        x:Class="Revbrrr.Views.MainWindow"
         x:Name="Root"
         x:DataType="vm:MainViewModel"
         Width="450" Height="600"
@@ -9,7 +9,7 @@
         Background="#101010"
         ExtendClientAreaToDecorationsHint="True"
         WindowStartupLocation="CenterScreen"
-        Title="revbrrr">
+        Title="Revbrrr">
 
     <Design.DataContext>
         <vm:MainViewModel/>
@@ -44,7 +44,7 @@
                    Margin="0, 0, 0, 10"/>
 
         <!-- Title -->
-        <TextBlock Grid.Row="0" Text="revbrrr"
+        <TextBlock Grid.Row="0" Text="Revbrrr"
                    FontSize="30"
                    FontWeight="Bold"
                    VerticalAlignment="Center"

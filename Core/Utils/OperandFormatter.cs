@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Disassembler.Core.Utils;
+namespace Revbrrr.Core.Utils;
 
 using System.Text;
 

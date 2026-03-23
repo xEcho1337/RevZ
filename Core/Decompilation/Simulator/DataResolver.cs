@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using Disassembler.Core.Decompilation.Model;
-using Disassembler.Core.Elf;
-using Disassembler.Core.Utils;
+using Revbrrr.Core.Decompilation.Model;
+using Revbrrr.Core.Utils;
+using Revbrrr.Core.Elf;
 
-namespace Disassembler.Core.Decompilation.Simulator;
+namespace Revbrrr.Core.Decompilation.Simulator;
 
 public class DataResolver(ElfFile elf)
 {

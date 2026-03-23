@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Xml.Serialization;
 
-namespace Disassembler.Core.Elf.Operations.Impl;
+namespace Revbrrr.Core.Elf.Operations.Impl;
 
 public class Group1Operation : IOperation
 {

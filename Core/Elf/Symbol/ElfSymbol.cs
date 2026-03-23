@@ -1,4 +1,4 @@
-namespace Disassembler.Core.Elf.Symbol;
+namespace Revbrrr.Core.Elf.Symbol;
 
 public class ElfSymbol(string name, ElfSymbolEntry entry)
 {

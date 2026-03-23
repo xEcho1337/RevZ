@@ -6,12 +6,12 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Disassembler.Core;
-using Disassembler.Core.Decompilation;
-using Disassembler.Core.Utils;
-using Disassembler.ViewModels;
+using Revbrrr.Core;
+using Revbrrr.Core.Utils;
+using Revbrrr.ViewModels;
+using Revbrrr.Core.Decompilation;
 
-namespace Disassembler.Views;
+namespace Revbrrr.Views;
 
 public partial class ReversingWindow : Window
 {

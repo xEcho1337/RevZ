@@ -1,4 +1,4 @@
-namespace Disassembler.Core.Elf;
+namespace Revbrrr.Core.Elf;
 
 public enum ElfType : ushort
 {

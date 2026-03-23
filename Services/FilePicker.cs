@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 
-namespace Disassembler.Services;
+namespace Revbrrr.Services;
 
 public static class FilePicker
 {

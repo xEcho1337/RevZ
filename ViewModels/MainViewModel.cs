@@ -3,11 +3,11 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Disassembler.Core.Elf;
-using Disassembler.Core.Utils;
-using Disassembler.Services;
+using Revbrrr.Core.Elf;
+using Revbrrr.Core.Utils;
+using Revbrrr.Services;
 
-namespace Disassembler.ViewModels;
+namespace Revbrrr.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {

@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Threading.Tasks;
-using Disassembler.Core.LLM;
+using Revbrrr.Core.LLM;
 
-namespace Disassembler.Core;
+namespace Revbrrr.Core;
 
 using System.Net.Http;
 using System.Net.Http.Json;

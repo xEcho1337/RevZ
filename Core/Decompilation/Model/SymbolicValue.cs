@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Disassembler.Core.Decompilation.Model;
+namespace Revbrrr.Core.Decompilation.Model;
 
 public enum SymbolicType { Constant, StackPointer, GlobalPointer, Register, String }
 

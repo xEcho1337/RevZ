@@ -1,4 +1,4 @@
-namespace Disassembler.Core.Elf;
+namespace Revbrrr.Core.Elf;
 
 public class ElfFunction(string name, ulong address)
 {

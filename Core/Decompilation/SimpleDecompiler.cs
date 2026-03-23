@@ -1,11 +1,10 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using Disassembler.Core.Decompilation.Model;
-using Disassembler.Core.Decompilation.Simulator;
-using Disassembler.Core.Elf;
+using Revbrrr.Core.Decompilation.Model;
+using Revbrrr.Core.Decompilation.Simulator;
+using Revbrrr.Core.Elf;
 
-namespace Disassembler.Core.Decompilation;
+namespace Revbrrr.Core.Decompilation;
 
 public static class SimpleDecompiler
 {

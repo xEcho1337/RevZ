@@ -1,4 +1,4 @@
-﻿namespace Disassembler.Core.Elf.Section;
+﻿namespace Revbrrr.Core.Elf.Section;
 
 public class ElfSection(ElfSectionHeader header, string name, byte[] data)
 {

@@ -1,4 +1,4 @@
-﻿namespace Disassembler.Core.Decompilation;
+﻿namespace Revbrrr.Core.Decompilation;
 
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.Document;

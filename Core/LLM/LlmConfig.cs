@@ -1,4 +1,4 @@
-﻿namespace Disassembler.Core.LLM;
+﻿namespace Revbrrr.Core.LLM;
 
 public class LlmConfig
 {

@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using System;
 
-namespace Disassembler;
+namespace Revbrrr;
 
 sealed class Program
 {

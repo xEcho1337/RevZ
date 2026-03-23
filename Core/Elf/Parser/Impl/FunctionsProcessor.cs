@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Disassembler.Core.Elf.Symbol;
+using Revbrrr.Core.Elf.Symbol;
 
-namespace Disassembler.Core.Elf.Parser.Impl;
+namespace Revbrrr.Core.Elf.Parser.Impl;
 
 public class FunctionsProcessor : IProcessor
 {

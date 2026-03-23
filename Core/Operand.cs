@@ -1,6 +1,6 @@
-using Disassembler.Core.Utils;
+using Revbrrr.Core.Utils;
 
-namespace Disassembler.Core;
+namespace Revbrrr.Core;
 
 public interface IOperand
 {
