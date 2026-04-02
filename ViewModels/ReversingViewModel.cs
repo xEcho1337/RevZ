@@ -5,12 +5,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using AvaloniaEdit.Document;
+using Dock.Model.Controls;
+using Dock.Model.Mvvm;
 using Revbrrr.Core;
 using Revbrrr.Core.Elf;
 using Revbrrr.Core.Elf.Section;
 using Revbrrr.Core.Elf.Symbol;
 using Revbrrr.Core.Utils;
 using Revbrrr.Core.Decompilation;
+using Revbrrr.ViewModels.Panels;
 
 namespace Revbrrr.ViewModels;
 
@@ -60,6 +63,8 @@ public class ReversingViewModel : ViewModelBase
     public ObservableCollection<DisassemblyEntry> LineEntries { get; }
     public TextDocument DecompiledCodeDocument { get; } = new();
 
+    public IRootDock Layout { get; set; }
+    
     private readonly ElfFile _file;
     private readonly Dictionary<string, List<DisassemblyEntry>> _functionBodies;
     private readonly Dictionary<string, string> _cachedDecompilations;
@@ -68,6 +73,15 @@ public class ReversingViewModel : ViewModelBase
 
     public ReversingViewModel(ElfFile file, LlmClient llmClient)
     {
+        var factory = new Factory();
+        
+        var functions  = new FunctionsToolViewModel();
+        var disasm = new DisassemblyToolViewModel();
+        var decomp = new DecompilerToolViewModel();
+        
+        Layout = factory.CreateLayout();
+        factory.InitLayout(Layout);
+        
         _file = file;
         _llmClient = llmClient;
 

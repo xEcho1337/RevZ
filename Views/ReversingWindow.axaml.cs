@@ -77,10 +77,7 @@ public partial class ReversingWindow : Window
 
     private void AlignItemToTop(object item)
     {
-        if (_disassemblyList == null)
-            return;
-
-        if (_disassemblyList.Items is not System.Collections.IList items)
+        if (_disassemblyList?.Items is not System.Collections.IList items)
             return;
 
         var index = items.IndexOf(item);
