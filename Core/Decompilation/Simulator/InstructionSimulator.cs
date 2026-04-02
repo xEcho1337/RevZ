@@ -185,11 +185,18 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     
     private void HandleCmp(Instruction instr)
     {
-        var left = context.GetRegister(instr.Operands[0].Formatted).Representation;
-        var right = (instr.Operands[1] is ImmediateOperand imm) 
-            ? imm.Value.ToString() 
-            : context.GetRegister(instr.Operands[1].Formatted).Representation;
+        var leftOperand = instr.Operands[0];
+        var rightOperand = instr.Operands[1];
+        var left = leftOperand is ImmediateOperand immL
+            ? immL.Value.ToString() 
+            : context.GetRegister(leftOperand.Formatted).ToString();
+        
+        var right = rightOperand is ImmediateOperand immR 
+            ? immR.Value.ToString() 
+            : context.GetRegister(rightOperand.Formatted).ToString();
 
+        Console.WriteLine($"Left Operand: {leftOperand} -> {left}");
+        
         context.LastComparisonLhs = left;
         context.LastComparisonRhs = right;
         context.LastComparisonOp = "cmp"; 

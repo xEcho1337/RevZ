@@ -75,10 +75,16 @@ public partial class DisassemblyToolView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(Revbrrr.ViewModels.ReversingViewModel.SelectedFunction))
+        if (e.PropertyName == nameof(Revbrrr.ViewModels.ReversingViewModel.SelectedFunction))
+        {
+            ScrollToSelectedFunction();
             return;
+        }
 
-        ScrollToSelectedFunction();
+        if (e.PropertyName == nameof(Revbrrr.ViewModels.ReversingViewModel.SelectedSection))
+        {
+            ScrollToSelectedSection();
+        }
     }
 
     private void ScrollToSelectedFunction()
@@ -90,6 +96,27 @@ public partial class DisassemblyToolView : UserControl
         foreach (var item in _disassemblyList.Items)
         {
             if (item is not LabelEntry label || label.Name != function.Name)
+                continue;
+
+            _disassemblyList.ScrollIntoView(item);
+            Dispatcher.UIThread.Post(() => AlignItemToTop(item));
+            break;
+        }
+    }
+
+    private void ScrollToSelectedSection()
+    {
+        var section = _viewModel?.SelectedSection;
+        if (section == null || _disassemblyList?.Items == null)
+            return;
+
+        var targetAddress = section.Header.Address > 0
+            ? section.Header.Address - 1
+            : section.Header.Address;
+
+        foreach (var item in _disassemblyList.Items)
+        {
+            if (item is not CommentEntry comment || comment.Address != targetAddress)
                 continue;
 
             _disassemblyList.ScrollIntoView(item);
@@ -180,6 +207,7 @@ public partial class DisassemblyToolView : UserControl
         _disassemblyList = sender as ListBox;
         HookViewModel();
         ScrollToSelectedFunction();
+        ScrollToSelectedSection();
     }
 
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)

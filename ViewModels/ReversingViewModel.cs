@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using AvaloniaEdit.Document;
+using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm;
 using Revbrrr.Core;
@@ -20,6 +21,7 @@ namespace Revbrrr.ViewModels;
 public class ReversingViewModel : ViewModelBase
 {
     public List<ElfFunction> Functions { get; }
+    public List<ElfSection> Sections { get; }
 
     private ElfFunction? _selectedFunction;
     public ElfFunction? SelectedFunction
@@ -32,6 +34,13 @@ public class ReversingViewModel : ViewModelBase
                 _ = OnFunctionSelected(value);
             }
         }
+    }
+
+    private ElfSection? _selectedSection;
+    public ElfSection? SelectedSection
+    {
+        get => _selectedSection;
+        set => SetProperty(ref _selectedSection, value);
     }
     
     private string _decompiledCode = string.Empty;
@@ -65,9 +74,10 @@ public class ReversingViewModel : ViewModelBase
 
     public IRootDock Layout { get; set; }
     public DockFactory DockFactory { get; }
+    public ControlFlowGraphToolViewModel? ControlFlowGraphTool { get; set; }
     
     private readonly ElfFile _file;
-    private readonly Dictionary<string, List<DisassemblyEntry>> _functionBodies;
+    private readonly Dictionary<ulong, List<InstructionEntry>> _functionBodies;
     private readonly Dictionary<string, string> _cachedDecompilations;
 
     private readonly LlmClient _llmClient;
@@ -78,6 +88,10 @@ public class ReversingViewModel : ViewModelBase
         _llmClient = llmClient;
 
         Functions = file.Functions.OrderBy(x => x.Name).ToList();
+        Sections = file.Sections
+            .Where(s => s.Header.Size != 0)
+            .OrderBy(s => s.Header.Address)
+            .ToList();
         LineEntries = GetEntries();
         _functionBodies = GetBodies();
 
@@ -96,7 +110,7 @@ public class ReversingViewModel : ViewModelBase
     {
         if (label?.Name == null) return;
         
-        if (!_functionBodies.TryGetValue(label.Name, out var body)) return;
+        if (!_functionBodies.TryGetValue(label.Address, out var body)) return;
         
          if (_cachedDecompilations.TryGetValue(label.Name, out var cached))
          {
@@ -105,7 +119,6 @@ public class ReversingViewModel : ViewModelBase
          }
 
         var instructions = body
-            .OfType<InstructionEntry>()
             .Select(i => i.Instruction)
             .ToList();
 
@@ -128,45 +141,66 @@ public class ReversingViewModel : ViewModelBase
         DecompiledCode = final;
         _cachedDecompilations[label.Name] = final;
     }
+
+    public bool IsGraphMode { get; set; }
+    
+    public void ResetLayoutCommand()
+    {
+        Layout = DockFactory.CreateLayout();
+        DockFactory.InitLayout(Layout);
+    }
+
+    public void OpenFileCommand()
+    {
+        
+    }
     
     private async Task OnFunctionSelected(ElfFunction function)
     {
-        // TODO
+        if (!_functionBodies.TryGetValue(function.Address, out var body))
+        {
+            ControlFlowGraphTool?.LoadFromBlocks([]);
+            return;
+        }
+
+        var instructions = body
+            .Select(e => e.Instruction)
+            .ToList();
+
+        var blocks = Core.Decompilation.ControlFlowGraphBuilder.Build(instructions);
+        ControlFlowGraphTool?.LoadFromBlocks(blocks);
     }
     
-    private Dictionary<string, List<DisassemblyEntry>> GetBodies()
+    private Dictionary<ulong, List<InstructionEntry>> GetBodies()
     {
-        var dict = new Dictionary<string, List<DisassemblyEntry>>();
-        
-        var function = string.Empty;
-        var current = new List<DisassemblyEntry>();
-        
-        foreach (var inst in LineEntries)
+        var dict = new Dictionary<ulong, List<InstructionEntry>>();
+
+        var functionsByAddress = _file.Functions
+            .OrderBy(f => f.Address)
+            .ToList();
+
+        var instructionEntries = LineEntries
+            .OfType<InstructionEntry>()
+            .OrderBy(e => e.Address)
+            .ToList();
+
+        for (var i = 0; i < functionsByAddress.Count; i++)
         {
-            switch (inst)
-            {
-                case LabelEntry label:
-                {
-                    if (label.Name != function)
-                    {
-                        if (!string.IsNullOrEmpty(function))
-                        {
-                            dict[function] = new List<DisassemblyEntry>(current);
-                            current.Clear();
-                        }
+            var func = functionsByAddress[i];
+            var start = func.Address;
+            var end = i + 1 < functionsByAddress.Count
+                ? functionsByAddress[i + 1].Address
+                : ulong.MaxValue;
 
-                        function = label.Name;
-                    }
+            var body = instructionEntries
+                .Where(e => e.Address >= start && e.Address < end)
+                .ToList();
 
-                    break;
-                }
-                case InstructionEntry entry:
-                    current.Add(entry);
-                    break;
-            }
+            if (body.Count > 0)
+                dict[start] = body;
         }
-        
-        return dict; 
+
+        return dict;
     }
 
     private ObservableCollection<DisassemblyEntry> GetEntries()
@@ -213,7 +247,14 @@ public class ReversingViewModel : ViewModelBase
                 if (section.Header.Address == 0 || section.Data.Length == 0)
                     continue;
 
-                displayList.Add(new CommentEntry { Value = $"{section.Name} (data)" });
+                var commentAddress = section.Header.Address > 0
+                    ? section.Header.Address - 1
+                    : section.Header.Address;
+                displayList.Add(new CommentEntry
+                {
+                    Address = commentAddress,
+                    Value = $"{section.Name} (data)"
+                });
 
                 foreach (var entry in BuildDataEntries(section))
                     displayList.Add(entry);
@@ -248,18 +289,8 @@ public class ReversingViewModel : ViewModelBase
             if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
             {
                 var consumed = text.Length + 1;
-                var merged = new StringBuilder();
-                merged.Append(text);
-
-                var nextOffset = offset + consumed;
-                while (BinaryUtils.TryReadString(data, (uint)nextOffset, out var nextText) && nextText.Length > 0)
-                {
-                    merged.Append('\0');
-                    merged.Append(nextText);
-                    nextOffset += nextText.Length + 1;
-                }
-
-                var escaped = EscapeStringLiteral(merged.ToString());
+                var escaped = EscapeStringLiteral(text);
+                
                 yield return new DataEntry
                 {
                     Address = baseAddress + (ulong)offset,
@@ -267,7 +298,7 @@ public class ReversingViewModel : ViewModelBase
                     IsString = true
                 };
 
-                offset = nextOffset;
+                offset += consumed;
                 continue;
             }
 

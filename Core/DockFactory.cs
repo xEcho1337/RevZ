@@ -11,11 +11,18 @@ namespace Revbrrr.Core;
 
 public class DockFactory(ReversingViewModel context) : Factory
 {
+    private ControlFlowGraphToolViewModel? _cfgTool;
+
     public override IRootDock CreateLayout()
     {
         var functionsTool = new FunctionsToolViewModel();
+        var sectionsTool = new SectionsToolViewModel();
         var disasmTool = new DisassemblyToolViewModel();
         var decompTool = new DecompilerToolViewModel();
+        var cfgTool = new ControlFlowGraphToolViewModel();
+
+        context.ControlFlowGraphTool = cfgTool;
+        _cfgTool = cfgTool;
 
         ToolDock CreateToolDock(Tool tool, double proportion)
         {
@@ -28,18 +35,34 @@ public class DockFactory(ReversingViewModel context) : Factory
             };
         }
 
-        var functionsDock = CreateToolDock(functionsTool, 0.2);
+        var functionsDock = CreateToolDock(functionsTool, 0.55);
+        var sectionsDock = CreateToolDock(sectionsTool, 0.45);
         var disasmDock = CreateToolDock(disasmTool, 0.4);
         var decompDock = CreateToolDock(decompTool, 0.4);
+
+        var splitter0 = new ProportionalDockSplitter();
         var splitter1 = new ProportionalDockSplitter();
         var splitter2 = new ProportionalDockSplitter();
+        var splitter3 = new ProportionalDockSplitter();
+
+        var leftSidebar = new ProportionalDock
+        {
+            Orientation = Orientation.Vertical,
+            VisibleDockables = CreateList<IDockable>(
+                functionsDock,
+                splitter0,
+                sectionsDock
+            ),
+            ActiveDockable = functionsDock,
+            DefaultDockable = functionsDock
+        };
 
         // default dock layout
         var mainLayout = new ProportionalDock
         {
             Orientation = Orientation.Horizontal,
             VisibleDockables = CreateList<IDockable>(
-                functionsDock,
+                leftSidebar,
                 splitter1,
                 disasmDock,
                 splitter2,
@@ -62,8 +85,10 @@ public class DockFactory(ReversingViewModel context) : Factory
         ContextLocator = new Dictionary<string, Func<object>>
         {
             [ "Functions" ] = () => context,
+            [ "Sections" ] = () => context,
             [ "Disassembly" ] = () => context,
             [ "Decompiler" ] = () => context,
+            [ "ControlFlowGraph" ] = () => _cfgTool ?? (object)context,
         }!;
         
         base.InitLayout(layout);

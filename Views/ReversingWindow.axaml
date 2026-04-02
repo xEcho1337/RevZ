@@ -12,6 +12,10 @@
         ExtendClientAreaToDecorationsHint="True">
     
     <Window.Resources>
+        <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#101010" />
+        <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="Blue" />
+        <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#1F1F1F" />
+        
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
             <TextBlock Text="{Binding Register}" Foreground="#4EC9B0"/>
         </DataTemplate>
@@ -19,10 +23,40 @@
             <TextBlock Text="{Binding Value}" Foreground="#B5CEA8"/>
         </DataTemplate>
     </Window.Resources>
+    
+    <Window.Styles>
+        <Style Selector="Menu">
+            <Setter Property="Background" Value="#101010"/>
+            <Setter Property="Height" Value="32"/>
+        </Style>
 
+        <Style Selector="MenuItem">
+            <Setter Property="Background" Value="#101010"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style Selector="MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="Background" Value="Transparent"/> <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style Selector="MenuItem /template/ Popup#PART_Popup > Border">
+            <Setter Property="Background" Value="#101010"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="0,4"/>
+            <Setter Property="CornerRadius" Value="0"/> </Style>
+
+        <Style Selector="MenuItem MenuItem">
+            <Setter Property="Background" Value="#101010"/>
+        </Style>
+
+    </Window.Styles>
+    
     <Window.DataTemplates>
         <DataTemplate DataType="{x:Type panels:FunctionsToolViewModel}">
             <panelViews:FunctionsToolView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type panels:SectionsToolViewModel}">
+            <panelViews:SectionsToolView/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type panels:DisassemblyToolViewModel}">
             <panelViews:DisassemblyToolView/>
@@ -30,13 +64,66 @@
         <DataTemplate DataType="{x:Type panels:DecompilerToolViewModel}">
             <panelViews:DecompilerToolView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type panels:ControlFlowGraphToolViewModel}">
+            <panelViews:ControlFlowGraphToolView/>
+        </DataTemplate>
     </Window.DataTemplates>
 
-    <Grid RowDefinitions="Auto,*">
-        <TextBlock Grid.Row="0" Grid.ColumnSpan="5"
-                   Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                   HorizontalAlignment="Center"
-                   Margin="0,7"/>
+    <Grid RowDefinitions="Auto,*" Background="Transparent" Margin="7">
+        <Panel Grid.Row="0" 
+               Background="Transparent" 
+               PointerPressed="Header_OnPointerPressed">
+    
+            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                       HorizontalAlignment="Center"
+                       Margin="0,7"
+                       IsHitTestVisible="False"/> 
+            
+            <Menu Background="Transparent" Foreground="White">
+                <MenuItem Header="_File">
+                    <MenuItem Header="_Open..." Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O">
+                        <!-- <MenuItem.Icon> -->
+                        <!--     <PathIcon Data="{StaticResource folder_open_regular}" Width="14" Height="14"/> -->
+                        <!-- </MenuItem.Icon> -->
+                    </MenuItem>
+            
+                    <Separator />
+            
+                    <!-- <MenuItem Header="_Recent Files" ItemsSource="{Binding RecentFiles}"> -->
+                    <!--     <MenuItem.ItemTemplate> -->
+                    <!--         ~1~ <DataTemplate> @1@ -->
+                    <!--         ~1~     <MenuItem Header="{Binding Path}" Command="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}" /> @1@ -->
+                    <!--         ~1~ </DataTemplate> @1@ -->
+                    <!--     </MenuItem.ItemTemplate> -->
+                    <!-- </MenuItem> -->
+                    <!-- <Separator /> -->
+                    <MenuItem Header="_Exit" InputGesture="Alt+F4" />
+                </MenuItem>
+            
+                <MenuItem Header="_Edit">
+                    <MenuItem Header="_Copy" InputGesture="Ctrl+C" />
+                    <MenuItem Header="_Find" InputGesture="Ctrl+F" />
+                    <Separator />
+                    <MenuItem Header="_Go to Address..." InputGesture="G" />
+                </MenuItem>
+            
+                <MenuItem Header="_View">
+                    <MenuItem Header="_Graph Mode" IsChecked="{Binding IsGraphMode}">
+                        <MenuItem.Icon>
+                            <CheckBox IsChecked="{Binding IsGraphMode}" BorderThickness="0" IsHitTestVisible="False"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="_Reset Layout" Command="{Binding ResetLayoutCommand}" />
+                </MenuItem>
+            
+                <MenuItem Header="_Help">
+                    <MenuItem Header="_About Revbrrr" />
+                    <MenuItem Header="Check for _Updates..." />
+                </MenuItem>
+            </Menu>
+        </Panel>
+
         <id:DockControl Grid.Row="1"
                         Factory="{Binding DockFactory}"
                         Layout="{Binding Layout}"

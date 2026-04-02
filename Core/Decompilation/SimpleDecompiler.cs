@@ -10,7 +10,7 @@ public static class SimpleDecompiler
 {
     public static string Decompile(ElfFile elf, IReadOnlyList<Instruction> instructions, string functionName)
     {
-        var blocks = SplitInBlocks(instructions);
+        var blocks = ControlFlowGraphBuilder.Build(instructions);
         var dataResolver = new DataResolver(elf);
         var writer = new CodeWriter();
         
@@ -55,78 +55,5 @@ public static class SimpleDecompiler
         return writer.Text;
     }
 
-    private static List<BasicBlock> SplitInBlocks(IReadOnlyList<Instruction> instructions)
-    {
-        if (instructions.Count == 0) return [];
-
-        var leaders = new SortedSet<ulong> { instructions[0].Address };
-        var jumpMnemonics = new HashSet<string> { 
-            "jmp", "je", "jz", "jne", "jnz", "jg", "jge", "jl", "jle", "ja", "jae", "jb", "jbe" 
-        };
-
-        // find the leaders (first address of each jmp)
-        for (var i = 0; i < instructions.Count; i++)
-        {
-            var instr = instructions[i];
-            if (!jumpMnemonics.Contains(instr.Mnemonic)) continue;
-            
-            if (instr.Operands.Count > 0 && instr.Operands[0] is ImmediateOperand imm)
-            {
-                leaders.Add((ulong)imm.Value);
-            }
-                
-            if (i + 1 < instructions.Count)
-            {
-                leaders.Add(instructions[i + 1].Address);
-            }
-        }
-
-        var blocks = new List<BasicBlock>();
-        BasicBlock? currentBlock = null;
-
-        // add instructions for each block
-        foreach (var instr in instructions)
-        {
-            if (leaders.Contains(instr.Address))
-            {
-                currentBlock = new BasicBlock { StartAddress = instr.Address };
-                blocks.Add(currentBlock);
-            }
-            
-            currentBlock?.Instructions.Add(instr);
-        }
-
-        ConnectBlocks(blocks, jumpMnemonics);
-
-        return blocks;
-    }
-
-    private static void ConnectBlocks(List<BasicBlock> blocks, HashSet<string> jumpMnemonics)
-    {
-        var blockMap = blocks.ToDictionary(b => b.StartAddress);
-
-        for (var i = 0; i < blocks.Count; i++)
-        {
-            var block = blocks[i];
-            var lastInstr = block.Instructions.LastOrDefault();
-            if (lastInstr == null) continue;
-
-            if (jumpMnemonics.Contains(lastInstr.Mnemonic))
-            {
-                if (lastInstr.Operands[0] is ImmediateOperand imm && blockMap.TryGetValue((ulong)imm.Value, out var targetBlock))
-                {
-                    block.Successors.Add(targetBlock);
-                }
-                
-                if (lastInstr.Mnemonic != "jmp" && i + 1 < blocks.Count)
-                {
-                    block.Successors.Add(blocks[i + 1]);
-                }
-            }
-            else if (lastInstr.Mnemonic != "ret" && i + 1 < blocks.Count)
-            {
-                block.Successors.Add(blocks[i + 1]);
-            }
-        }
-    }
+    // CFG logic moved to ControlFlowGraphBuilder to reuse for CFG visualization.
 }
