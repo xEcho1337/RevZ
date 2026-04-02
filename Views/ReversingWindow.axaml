@@ -1,345 +1,46 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Revbrrr.ViewModels"
+        xmlns:panels="using:Revbrrr.ViewModels.Panels"
+        xmlns:panelViews="using:Revbrrr.Views.Panels"
+        xmlns:id="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
         xmlns:core="clr-namespace:Revbrrr.Core"
-        xmlns:Ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
         x:Class="Revbrrr.Views.ReversingWindow"
         x:DataType="vm:ReversingViewModel"
-        Width="1400"
-        Height="900"
-        MinWidth="600"
-        MinHeight="350"
-        Background="#101010"
-        ExtendClientAreaToDecorationsHint="True"
-        WindowStartupLocation="CenterScreen"
-        Foreground="White">
+        Width="1400" Height="900"
+        Background="#101010" Foreground="White"
+        ExtendClientAreaToDecorationsHint="True">
     
     <Window.Resources>
-        <FontFamily x:Key="CodeFont">
-            avares://Revbrrr/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono
-        </FontFamily>
-        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
-        <SolidColorBrush x:Key="Surface" Color="#121212"/>
-        <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
-        <SolidColorBrush x:Key="Accent" Color="#007acc"/>
-        <SolidColorBrush x:Key="Comment" Color="#6A9955"></SolidColorBrush>
-        <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
-        
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
-            <TextBlock Text="{Binding Register}" 
-                       Foreground="#4EC9B0" 
-                       VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Register}" Foreground="#4EC9B0"/>
         </DataTemplate>
-    
         <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
-            <TextBlock Text="{Binding Value}" 
-                       Foreground="#B5CEA8" 
-                       VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Value}" Foreground="#B5CEA8"/>
         </DataTemplate>
-        
-        <SolidColorBrush x:Key="CodeType" Color="#569CD6"/>
-        <SolidColorBrush x:Key="CodeFunc" Color="#DCDCAA"/>
-        <SolidColorBrush x:Key="CodeBraces" Color="#FFD700"/>
-        <SolidColorBrush x:Key="CodeCall" Color="#C586C0"/>
     </Window.Resources>
-    
-    <Grid Margin="15,10"
-          RowDefinitions="Auto,*">
-        
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="50"/>
-            <ColumnDefinition Width="10"/>
-    
-            <ColumnDefinition Width="2*" MinWidth="50"/>
-            <ColumnDefinition Width="10"/>
-    
-            <ColumnDefinition Width="2*" MinWidth="50"/>
-        </Grid.ColumnDefinitions>
-        
-        <!-- Title -->
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="{x:Type panels:FunctionsToolViewModel}">
+            <panelViews:FunctionsToolView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type panels:DisassemblyToolViewModel}">
+            <panelViews:DisassemblyToolView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type panels:DecompilerToolViewModel}">
+            <panelViews:DecompilerToolView/>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Grid RowDefinitions="Auto,*">
         <TextBlock Grid.Row="0" Grid.ColumnSpan="5"
                    Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                    HorizontalAlignment="Center"
-                   Margin="0,0,0,10"/>
-
-        <!-- Functions -->
-       <Border Grid.Row="1" Grid.Column="0"
-                Background="{StaticResource Surface}"
-                CornerRadius="8"
-                BorderThickness="1"
-                BorderBrush="#44FFFFFF"
-                ClipToBounds="True">
-            <Grid RowDefinitions="Auto,*">
-                <Border Grid.Row="0" 
-                        CornerRadius="8,8,0,0"
-                        Background="#1e1e1e"
-                        Padding="12, 8">
-                    <TextBlock Text="Functions" FontWeight="SemiBold"/>
-                </Border>
-
-                <ListBox Grid.Row="1" 
-                         ItemsSource="{Binding Functions}"
-                         SelectedItem="{Binding SelectedFunction}"
-                         Background="Transparent"
-                         Margin="0,5"
-                         BorderThickness="0">
-                    
-                    <ListBox.Styles>
-                        <Style Selector="ListBoxItem">
-                            <Setter Property="Padding" Value="0"/>
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                        </Style>
-
-                        <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-                            <Setter Property="Background" Value="Transparent" />
-                        </Style>
-
-                        <Style Selector="ListBoxItem:pointerover Border#ItemBorder">
-                            <Setter Property="Background" Value="#2a2a2a"/>
-                        </Style>
-
-                        <Style Selector="ListBoxItem:selected Border#ItemBorder">
-                            <Setter Property="Background" Value="{StaticResource Accent}"/>
-                        </Style>
-    
-                        <Style Selector="ListBoxItem:selected TextBlock">
-                            <Setter Property="Foreground" Value="White"/>
-                        </Style>
-                    </ListBox.Styles>
-                    
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Border x:Name="ItemBorder"
-                                    Background="Transparent"
-                                    CornerRadius="6"
-                                    Padding="10,5"
-                                    Margin="6,2">
-                                <TextBlock Text="{Binding Name}" 
-                                           TextTrimming="CharacterEllipsis"/>
-                            </Border>
-                        </DataTemplate> 
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Border>
-
-        <!-- Splitter -->
-        <GridSplitter Grid.Row="1" Grid.Column="1"
-                      Width="10"
-                      Background="Transparent"
-                      ResizeDirection="Columns"/>
-
-        <!-- Disassembly -->
-        <Border Grid.Row="1" Grid.Column="2"
-                Background="{StaticResource Surface}"
-                CornerRadius="8"
-                BorderThickness="1"
-                BorderBrush="#44FFFFFF">
-            
-            <Grid RowDefinitions="Auto,*">
-                <!-- Header -->
-                <Border Grid.Row="0" Background="#1e1e1e"
-                        CornerRadius="8,8,0,0"
-                        Padding="12, 8">
-
-                    <TextBlock Text="Disassembly"
-                               FontWeight="SemiBold"/>
-                </Border>
-                
-                <!-- Instructions -->
-                <ListBox x:Name="DisassemblyList" 
-                         Grid.Row="1" 
-                         ItemsSource="{Binding LineEntries}"
-                         SelectionMode="Multiple"
-                         Background="Transparent"
-                         SelectedItem="{Binding SelectedEntry}"
-                         Padding="0, 8, 0, 0"
-                         BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         KeyDown="DisassemblyList_KeyDown">
-                    
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel Orientation="Vertical" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    
-                    <ListBox.Styles>
-                        <Style Selector="ListBoxItem">
-                            <Setter Property="Padding" Value="15,2"/>
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                        </Style>
-                    </ListBox.Styles>
-
-                    <ListBox.DataTemplates>
-                        <DataTemplate DataType="core:CommentEntry">
-                            <Grid ColumnDefinitions="100,*">
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Text="{Binding AddressFormatted}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#444"/>
-                                
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
-                                    <TextBlock Text="{Binding Value}" 
-                                               VerticalAlignment="Center"
-                                               Foreground="{StaticResource Comment}" 
-                                               FontWeight="Bold"
-                                               FontSize="14"
-                                               FontFamily="{StaticResource CodeFont}"/>
-                                    <TextBlock Text=":" Foreground="#DCDCAA" FontFamily="{StaticResource CodeFont}"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                        
-                        <DataTemplate DataType="core:LabelEntry">
-                            <Grid ColumnDefinitions="100,*">
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Text="{Binding AddressFormatted}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#444"/>
-                                
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
-                                    <TextBlock Text="{Binding Name}" 
-                                               VerticalAlignment="Center"
-                                               Foreground="#DCDCAA" 
-                                               FontWeight="Bold"
-                                               FontSize="14"
-                                               FontFamily="{StaticResource CodeFont}"/>
-                                    <TextBlock Text=":" Foreground="#DCDCAA" FontFamily="{StaticResource CodeFont}"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-
-                        <DataTemplate DataType="core:DataEntry">
-                            <Grid ColumnDefinitions="100,*">
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Text="{Binding AddressFormatted}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#888"/>
-
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Text}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#B5CEA8"/>
-                            </Grid>
-                        </DataTemplate>
-
-                        <DataTemplate DataType="core:InstructionEntry">
-                            <Grid ColumnDefinitions="100,100,*,Auto">
-                                <TextBlock Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           Text="{Binding AddressFormatted}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#888"/>
-
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Instruction.Mnemonic}"
-                                           FontFamily="{StaticResource CodeFont}"
-                                           Foreground="#569CD6"/>
-                                
-                                <ItemsControl Grid.Column="2" 
-                                              ItemsSource="{Binding Instruction.Operands}">
-                                    
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="8"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    
-                                    <ItemsControl.DataTemplates>
-                                        <DataTemplate DataType="core:RegisterOperand">
-                                            <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}"
-                                                       Foreground="#4EC9B0"/>
-                                        </DataTemplate>
-                                        
-                                        <DataTemplate DataType="core:ImmediateOperand">
-                                            <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#CE625F"/>
-                                        </DataTemplate>
-                                        
-                                        <DataTemplate DataType="core:MemoryOperand">
-                                            <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#B5CEA8"/>
-                                        </DataTemplate>
-                                        
-                                        <DataTemplate DataType="core:LabelOperand">
-                                            <TextBlock Text="{Binding Formatted}" 
-                                                       FontFamily="{StaticResource CodeFont}" 
-                                                       Foreground="#B5CEFF"/>
-                                        </DataTemplate>
-                                        
-                                        <!-- <DataTemplate DataType="core:MiddleCommentOperand"> -->
-                                        <!--     <TextBlock Text="{Binding Value}"  -->
-                                        <!--                FontFamily="{StaticResource CodeFont}" -->
-                                        <!--                Foreground="#999"/> -->
-                                        <!-- </DataTemplate> -->
-                                    </ItemsControl.DataTemplates>
-                                </ItemsControl>
-                                
-                                <StackPanel Grid.Column="3" 
-                                            Orientation="Horizontal" 
-                                            Margin="20,0,0,0" 
-                                            IsVisible="{Binding Instruction.HasComment}">
-                                    <TextBlock Text=";" 
-                                               Foreground="{StaticResource Comment}" 
-                                               FontFamily="{StaticResource CodeFont}"/>
-                                    <TextBlock Text="{Binding Instruction.Comment}" 
-                                               Foreground="{StaticResource Comment}" 
-                                               FontFamily="{StaticResource CodeFont}"
-                                               FontStyle="Italic" Margin="5,0,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.DataTemplates>
-                </ListBox>
-                
-                
-            </Grid>
-        </Border>
-
-        <!-- Splitter -->
-        <GridSplitter Grid.Row="1" Grid.Column="3"
-                      Width="10"
-                      Background="Transparent"
-                      ResizeDirection="Columns"/>
-
-        <!-- Decompilation -->
-        <Border Grid.Row="1" Grid.Column="4"
-                Background="{StaticResource Surface}"
-                CornerRadius="8"
-                BorderThickness="1"
-                BorderBrush="#44FFFFFF">
-
-            <Grid RowDefinitions="Auto,*"> 
-                <Border Grid.Row="0" Background="#1e1e1e"
-                        CornerRadius="8,8,0,0"
-                        Padding="12, 8">
-                    <TextBlock Text="Decompilation" FontWeight="SemiBold"/>
-                </Border>
-                
-                <Ae:TextEditor Grid.Row="1" Name="DecompilerEditor"
-                               Document="{Binding DecompiledCodeDocument}"
-                               Background="Transparent"
-                               Foreground="#d4d4d4"
-                               IsReadOnly="True"
-                               LineNumbersMargin="15,0,0,0"
-                               Padding="10,0,0,0"
-                               Text="/* Test decompilation */"
-                               FontFamily="{StaticResource CodeFont}"
-                               FontSize="16"
-                               HorizontalScrollBarVisibility="Auto"
-                               VerticalScrollBarVisibility="Visible">
-                </Ae:TextEditor>
-            </Grid>
-        </Border>
-
+                   Margin="0,7"/>
+        <id:DockControl Grid.Row="1"
+                        Factory="{Binding DockFactory}"
+                        Layout="{Binding Layout}"
+                        EnableManagedWindowLayer="True"
+                        Margin="10" />
     </Grid>
 </Window>

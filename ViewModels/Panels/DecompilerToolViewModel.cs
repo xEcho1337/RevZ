@@ -8,5 +8,7 @@ public class DecompilerToolViewModel : Tool
     {
         Id = "Decompiler";
         Title = "Decompiler";
+        CanFloat = true;
+        CanDrag = true;
     }
 }

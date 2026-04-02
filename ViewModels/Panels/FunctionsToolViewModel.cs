@@ -8,5 +8,7 @@ public class FunctionsToolViewModel : Tool
     {
         Id = "Functions";
         Title = "Functions";
+        CanFloat = true;
+        CanDrag = true;
     }
 }

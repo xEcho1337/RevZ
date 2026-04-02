@@ -1,4 +1,6 @@
-﻿namespace Revbrrr.Core;
+using System.Linq;
+
+namespace Revbrrr.Core;
 
 public abstract class DisassemblyEntry
 {
@@ -11,11 +13,16 @@ public class InstructionEntry : DisassemblyEntry
     public required Instruction Instruction { get; init; }
     public bool HasMultipleOperands => Instruction.Operands.Count > 1;
     public bool IsAssignment => Instruction.Mnemonic.ToLower().StartsWith("mov");
+    public string Mnemonic => Instruction.Mnemonic;
+    public string OperandsFormatted => string.Join(", ", Instruction.Operands.Select(Utils.OperandFormatter.Format));
+    public bool HasComment => Instruction.HasComment;
+    public string Comment => Instruction.Comment ?? string.Empty;
 }
 
 public class LabelEntry : DisassemblyEntry
 {
     public required string Name { get; set; }
+    public string DisplayName => $"{Name}:";
 }
 
 public class CommentEntry : DisassemblyEntry

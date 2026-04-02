@@ -8,5 +8,7 @@ public class DisassemblyToolViewModel : Tool
     {
         Id = "Disassembly";
         Title = "Disassembly";
+        CanFloat = true;
+        CanDrag = true;
     }
 }

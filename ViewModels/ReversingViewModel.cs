@@ -64,6 +64,7 @@ public class ReversingViewModel : ViewModelBase
     public TextDocument DecompiledCodeDocument { get; } = new();
 
     public IRootDock Layout { get; set; }
+    public DockFactory DockFactory { get; }
     
     private readonly ElfFile _file;
     private readonly Dictionary<string, List<DisassemblyEntry>> _functionBodies;
@@ -73,15 +74,6 @@ public class ReversingViewModel : ViewModelBase
 
     public ReversingViewModel(ElfFile file, LlmClient llmClient)
     {
-        var factory = new Factory();
-        
-        var functions  = new FunctionsToolViewModel();
-        var disasm = new DisassemblyToolViewModel();
-        var decomp = new DecompilerToolViewModel();
-        
-        Layout = factory.CreateLayout();
-        factory.InitLayout(Layout);
-        
         _file = file;
         _llmClient = llmClient;
 
@@ -90,6 +82,11 @@ public class ReversingViewModel : ViewModelBase
         _functionBodies = GetBodies();
 
         _cachedDecompilations = [];
+        
+        DockFactory = new DockFactory(this);
+        
+        Layout = DockFactory.CreateLayout();
+        DockFactory.InitLayout(Layout);
 
         SelectedFunction = Functions.FirstOrDefault();
         DecompiledCodeDocument.Text = "/* Decompiler */";

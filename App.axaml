@@ -1,16 +1,46 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dockThemes="clr-namespace:Dock.Avalonia.Themes.Fluent;assembly=Dock.Avalonia.Themes.Fluent"
              x:Class="Revbrrr.App"
              xmlns:local="using:Revbrrr"
+             xmlns:core="clr-namespace:Revbrrr.Core"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
-    <Application.DataTemplates>
+             <Application.Resources>
+                 <FontFamily x:Key="CodeFont">avares://Revbrrr/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                 <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
+                 <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
+                 <SolidColorBrush x:Key="Surface" Color="#121212"/>
+                 <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
+                 <SolidColorBrush x:Key="Accent" Color="#007acc"/>
+                 <SolidColorBrush x:Key="Comment" Color="#6A9955"></SolidColorBrush>
+                 <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
+    
+                 <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
+                     <TextBlock Text="{Binding Register}" 
+                                Foreground="#4EC9B0" 
+                                VerticalAlignment="Center"/>
+                 </DataTemplate>
+
+                 <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
+                     <TextBlock Text="{Binding Value}" 
+                                Foreground="#B5CEA8" 
+                                VerticalAlignment="Center"/>
+                 </DataTemplate>
+    
+                 <SolidColorBrush x:Key="CodeType" Color="#569CD6"/>
+                 <SolidColorBrush x:Key="CodeFunc" Color="#DCDCAA"/>
+                 <SolidColorBrush x:Key="CodeBraces" Color="#FFD700"/>
+                 <SolidColorBrush x:Key="CodeCall" Color="#C586C0"/>
+             </Application.Resources>
+             <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>
   
     <Application.Styles>
         <FluentTheme />
+        <dockThemes:DockFluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     </Application.Styles>
 </Application>
