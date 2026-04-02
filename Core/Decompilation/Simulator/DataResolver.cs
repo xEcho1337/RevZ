@@ -8,7 +8,6 @@ namespace Revbrrr.Core.Decompilation.Simulator;
 
 public class DataResolver(ElfFile elf)
 {
-    // Nel tuo DataResolver.cs
     public SymbolicValue ReadValueAt(ulong address, int sizeInBytes)
     {
         if (elf.Relocations.TryGetValue(address, out var symbolName))
