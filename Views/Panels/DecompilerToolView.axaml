@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Revbrrr.ViewModels"
+             xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+             x:Class="Revbrrr.Views.Panels.DecompilerToolView">
+    <Grid RowDefinitions="Auto,*">
+        <ae:TextEditor Grid.Row="1" Name="DecompilerEditor"
+                       AttachedToVisualTree="OnDecompilerEditorAttached"
+                       DetachedFromVisualTree="OnDecompilerEditorDetached"
+                       Document="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).DecompiledCodeDocument}"
+                       Background="Transparent"
+                       Foreground="#d4d4d4"
+                       IsReadOnly="True"
+                       LineNumbersMargin="15,0,0,0"
+                       Padding="10,0,0,0"
+                       Text="/* Test decompilation */"
+                       FontFamily="{StaticResource CodeFont}"
+                       FontSize="16"
+                       HorizontalScrollBarVisibility="Auto"
+                       VerticalScrollBarVisibility="Visible"/>
+    </Grid>
+</UserControl>

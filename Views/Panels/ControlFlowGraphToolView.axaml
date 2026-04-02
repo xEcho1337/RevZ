@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="using:Revbrrr.ViewModels.Panels"
+             xmlns:vm="using:Revbrrr.ViewModels"
+             x:Class="Revbrrr.Views.Panels.ControlFlowGraphToolView"
+             x:DataType="panels:ControlFlowGraphToolViewModel"
+             DataContext="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).ControlFlowGraphTool}">
+    <Grid RowDefinitions="Auto,*">
+        <Border Grid.Row="0" Background="#1e1e1e" Padding="12, 8">
+            <DockPanel LastChildFill="True">
+                <TextBlock Text="Control Flow Graph" FontWeight="SemiBold"/>
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding Nodes.Count, StringFormat=Nodes: {0}}"
+                           Foreground="#8a8a8a"/>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Background="#0f0f0f">
+            <ScrollViewer x:Name="GraphScroll"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto">
+                <Grid MinWidth="2000" MinHeight="2000">
+                <ItemsControl ItemsSource="{Binding Edges}"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Stretch">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="panels:GraphEdge">
+                            <Canvas>
+                                <Path Data="{Binding PathGeometry}"
+                                      Stroke="#4a4a4a"
+                                      StrokeThickness="2"/>
+                                <Path Data="{Binding ArrowGeometry}"
+                                      Fill="#4a4a4a"/>
+                            </Canvas>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding Nodes}"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Stretch">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="panels:GraphNode">
+                            <Border Width="{Binding Width}"
+                                    Height="{Binding Height}"
+                                    CornerRadius="8"
+                                    Background="#1c1c1c"
+                                    BorderBrush="#2f2f2f"
+                                    BorderThickness="1"
+                                    Canvas.Left="{Binding X}"
+                                    Canvas.Top="{Binding Y}">
+                                <TextBlock Text="{Binding Title}"
+                                           Foreground="#d4d4d4"
+                                           FontFamily="{StaticResource CodeFont}"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"/>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </Grid>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
