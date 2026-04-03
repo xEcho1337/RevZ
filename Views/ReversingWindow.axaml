@@ -80,7 +80,7 @@
                        IsHitTestVisible="False"/> 
             
             <Menu Background="Transparent" Foreground="White">
-                <MenuItem Header="_File">
+                <MenuItem Header="_File" CornerRadius="5">
                     <MenuItem Header="_Open..." Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O">
                         <!-- <MenuItem.Icon> -->
                         <!--     <PathIcon Data="{StaticResource folder_open_regular}" Width="14" Height="14"/> -->
@@ -100,14 +100,14 @@
                     <MenuItem Header="_Exit" InputGesture="Alt+F4" />
                 </MenuItem>
             
-                <MenuItem Header="_Edit">
+                <MenuItem Header="_Edit" CornerRadius="5">
                     <MenuItem Header="_Copy" InputGesture="Ctrl+C" />
                     <MenuItem Header="_Find" InputGesture="Ctrl+F" />
                     <Separator />
                     <MenuItem Header="_Go to Address..." InputGesture="G" />
                 </MenuItem>
             
-                <MenuItem Header="_View">
+                <MenuItem Header="_View" CornerRadius="5">
                     <MenuItem Header="_Graph Mode" IsChecked="{Binding IsGraphMode}">
                         <MenuItem.Icon>
                             <CheckBox IsChecked="{Binding IsGraphMode}" BorderThickness="0" IsHitTestVisible="False"/>
@@ -117,7 +117,7 @@
                     <MenuItem Header="_Reset Layout" Command="{Binding ResetLayoutCommand}" />
                 </MenuItem>
             
-                <MenuItem Header="_Help">
+                <MenuItem Header="_Help" CornerRadius="5">
                     <MenuItem Header="_About Revbrrr" />
                     <MenuItem Header="Check for _Updates..." />
                 </MenuItem>

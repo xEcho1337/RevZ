@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Revbrrr.Core.Decompilation.Simulator;
 
 namespace Revbrrr.Core.Decompilation.Model;
+
 public class BlockContext
 {
     private readonly Dictionary<string, SymbolicValue> _registers = new();

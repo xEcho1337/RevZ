@@ -11,15 +11,20 @@ public static class SimpleDecompiler
     public static string Decompile(ElfFile elf, IReadOnlyList<Instruction> instructions, string functionName)
     {
         var blocks = ControlFlowGraphBuilder.Build(instructions);
+        var addressSet = instructions.Select(i => i.Address).ToHashSet();
         var dataResolver = new DataResolver(elf);
         var writer = new CodeWriter();
         
         var incomingJumps = new Dictionary<ulong, int>();
-        foreach (var b in blocks)
+        foreach (var block in blocks)
         {
-            foreach (var succ in b.Successors)
+            var lastInstr = block.Instructions.LastOrDefault();
+            if (lastInstr == null) continue;
+            if (!IsJumpMnemonic(lastInstr)) continue;
+
+            if (TryGetJumpTarget(lastInstr, addressSet, out var target))
             {
-                incomingJumps[succ.StartAddress] = incomingJumps.GetValueOrDefault(succ.StartAddress, 0) + 1;
+                incomingJumps[target] = incomingJumps.GetValueOrDefault(target, 0) + 1;
             }
         }
 
@@ -55,5 +60,52 @@ public static class SimpleDecompiler
         return writer.Text;
     }
 
-    // CFG logic moved to ControlFlowGraphBuilder to reuse for CFG visualization.
+    private static bool IsJumpMnemonic(Instruction instr)
+    {
+        var mnemonic = instr.Mnemonic;
+        if (mnemonic == "jmp") return true;
+        if (mnemonic.StartsWith("j")) return true;
+
+        if (instr.Operands.Count > 0 && instr.Operands[0] is LabelOperand)
+        {
+            if (mnemonic.StartsWith("b")) return true;
+            if (mnemonic.StartsWith("cb")) return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryGetJumpTarget(Instruction instr, HashSet<ulong> knownTargets, out ulong target)
+    {
+        target = 0;
+        if (instr.Operands.Count == 0) return false;
+
+        switch (instr.Operands[0])
+        {
+            case ImmediateOperand imm:
+                var abs = (ulong)imm.Value;
+                if (knownTargets.Contains(abs))
+                {
+                    target = abs;
+                    return true;
+                }
+
+                var rel = (long)instr.Address + instr.Length + imm.Value;
+                if (rel >= 0 && knownTargets.Contains((ulong)rel))
+                {
+                    target = (ulong)rel;
+                    return true;
+                }
+
+                return false;
+            case LabelOperand label:
+                target = label.Address;
+                return true;
+            case MemoryOperand mem:
+                target = (ulong)mem.Displacement;
+                return mem.Displacement != 0 && knownTargets.Contains(target);
+            default:
+                return false;
+        }
+    }
 }

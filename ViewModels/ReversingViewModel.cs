@@ -167,7 +167,7 @@ public class ReversingViewModel : ViewModelBase
             .Select(e => e.Instruction)
             .ToList();
 
-        var blocks = Core.Decompilation.ControlFlowGraphBuilder.Build(instructions);
+        var blocks = ControlFlowGraphBuilder.Build(instructions);
         ControlFlowGraphTool?.LoadFromBlocks(blocks);
     }
     

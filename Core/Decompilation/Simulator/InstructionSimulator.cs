@@ -63,7 +63,12 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                     ImmediateOperand i => SymbolicValue.Constant((ulong)i.Value),
                     _ => null
                 };
-                if (val != null) context.WriteMemory(memDest, val);
+                
+                if (val == null) break;
+                Console.WriteLine("Moving " + val + " into " + memDest);
+                Console.WriteLine("Val Type: " + val.Type);
+                Console.WriteLine("Val Representation: " + val.Representation);
+                context.WriteMemory(memDest, val);
                 break;
             }
         }
@@ -187,19 +192,26 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     {
         var leftOperand = instr.Operands[0];
         var rightOperand = instr.Operands[1];
-        var left = leftOperand is ImmediateOperand immL
-            ? immL.Value.ToString() 
-            : context.GetRegister(leftOperand.Formatted).ToString();
-        
-        var right = rightOperand is ImmediateOperand immR 
-            ? immR.Value.ToString() 
-            : context.GetRegister(rightOperand.Formatted).ToString();
+        var left = ResolveOperandValue(leftOperand, instr);
+        var right = ResolveOperandValue(rightOperand, instr);
 
-        Console.WriteLine($"Left Operand: {leftOperand} -> {left}");
-        
+        Console.WriteLine($"Left Operand: {leftOperand} -> {left} | Right Operand: {rightOperand} -> {right}");
+
         context.LastComparisonLhs = left;
         context.LastComparisonRhs = right;
-        context.LastComparisonOp = "cmp"; 
+        context.LastComparisonOp = "cmp";
+    }
+
+    private string ResolveOperandValue(IOperand operand, Instruction instr)
+    {
+        return operand switch
+        {
+            ImmediateOperand imm => imm.Value.ToString(),
+            RegisterOperand reg => context.GetRegister(reg.Formatted).ToString(),
+            MemoryOperand mem => context.ReadMemory(dataResolver, mem, instr.Address, instr.Length).ToString(),
+            LabelOperand label => label.Address.ToString(),
+            _ => operand.Formatted
+        };
     }
 
     private void HandleTest(Instruction instr)
