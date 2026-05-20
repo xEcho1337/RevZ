@@ -1,4 +1,4 @@
-namespace Revbrrr.Core.Elf;
+namespace Revbro.Core.Elf;
 
 public class ElfFunction(string name, ulong address)
 {

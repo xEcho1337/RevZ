@@ -1,14 +1,14 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dockThemes="clr-namespace:Dock.Avalonia.Themes.Fluent;assembly=Dock.Avalonia.Themes.Fluent"
-             x:Class="Revbrrr.App"
-             xmlns:local="using:Revbrrr"
-             xmlns:core="clr-namespace:Revbrrr.Core"
+             x:Class="Revbro.App"
+             xmlns:local="using:Revbro"
+             xmlns:core="clr-namespace:Revbro.Core"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
              <Application.Resources>
-                 <FontFamily x:Key="CodeFont">avares://Revbrrr/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                 <FontFamily x:Key="CodeFont">avares://Revbro/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
                  <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
                  <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
                  <SolidColorBrush x:Key="Surface" Color="#121212"/>

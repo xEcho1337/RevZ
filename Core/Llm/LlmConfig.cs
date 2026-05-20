@@ -1,4 +1,4 @@
-﻿namespace Revbrrr.Core.LLM;
+﻿namespace Revbro.Core.LLM;
 
 public class LlmConfig
 {

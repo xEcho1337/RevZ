@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Revbrrr.Core.Utils;
+namespace Revbro.Core.Utils;
 
 using System.Text;
 

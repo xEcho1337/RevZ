@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Revbrrr.Core.Elf.Operations.Impl;
+namespace Revbro.Core.Elf.Operations.Impl;
 
 public class XorOperation : IOperation
 {

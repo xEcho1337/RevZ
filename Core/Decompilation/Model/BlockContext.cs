@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using Revbrrr.Core.Decompilation.Simulator;
+using Revbro.Core.Decompilation.Simulator;
 
-namespace Revbrrr.Core.Decompilation.Model;
+namespace Revbro.Core.Decompilation.Model;
 
 public class BlockContext
 {

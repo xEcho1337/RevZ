@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Revbrrr.ViewModels"
+             xmlns:vm="using:Revbro.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
-             x:Class="Revbrrr.Views.Panels.DecompilerToolView"
+             x:Class="Revbro.Views.Panels.DecompilerToolView"
              Background="#101010" Foreground="White">
     <Grid RowDefinitions="Auto,*">
         <ae:TextEditor Grid.Row="1" Name="DecompilerEditor"

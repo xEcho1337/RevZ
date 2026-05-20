@@ -1,11 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Revbrrr.ViewModels"
-        xmlns:panels="using:Revbrrr.ViewModels.Panels"
-        xmlns:panelViews="using:Revbrrr.Views.Panels"
+        xmlns:vm="using:Revbro.ViewModels"
+        xmlns:panels="using:Revbro.ViewModels.Panels"
+        xmlns:panelViews="using:Revbro.Views.Panels"
         xmlns:id="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
-        xmlns:core="clr-namespace:Revbrrr.Core"
-        x:Class="Revbrrr.Views.ReversingWindow"
+        xmlns:core="clr-namespace:Revbro.Core"
+        x:Class="Revbro.Views.ReversingWindow"
         x:DataType="vm:ReversingViewModel"
         Width="1400" Height="900"
         Background="#101010" Foreground="White"
@@ -38,7 +38,7 @@
             
             <NativeMenuItem Header="Help" IsEnabled="True">
                 <NativeMenu>
-                    <NativeMenuItem Header="About Revbrrr" />
+                    <NativeMenuItem Header="About Revbro" />
                     <NativeMenuItem Header="Check for Updates..." />
                 </NativeMenu>
             </NativeMenuItem>
@@ -134,7 +134,7 @@
                 </MenuItem>
             
                 <MenuItem Header="_Help" CornerRadius="5">
-                    <MenuItem Header="_About Revbrrr" />
+                    <MenuItem Header="_About Revbro" />
                     <MenuItem Header="Check for _Updates..." />
                 </MenuItem>
             </Menu>

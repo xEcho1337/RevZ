@@ -1,4 +1,4 @@
-namespace Revbrrr.Theme;
+namespace Revbro.Theme;
 
 public struct Themes
 {

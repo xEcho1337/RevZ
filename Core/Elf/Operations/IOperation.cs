@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Revbrrr.Core.Elf.Operations;
+namespace Revbro.Core.Elf.Operations;
 
 public interface IOperation
 {

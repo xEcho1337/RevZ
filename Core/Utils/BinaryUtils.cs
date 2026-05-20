@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using static System.Text.Rune;
 
-namespace Revbrrr.Core.Utils;
+namespace Revbro.Core.Utils;
 
 public static class BinaryUtils
 {

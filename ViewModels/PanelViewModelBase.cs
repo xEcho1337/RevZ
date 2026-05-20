@@ -1,4 +1,4 @@
-namespace Revbrrr.ViewModels;
+namespace Revbro.ViewModels;
 
 public abstract class PanelViewModelBase : ViewModelBase
 {

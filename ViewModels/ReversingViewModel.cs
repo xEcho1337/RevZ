@@ -8,15 +8,15 @@ using AvaloniaEdit.Document;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm;
-using Revbrrr.Core;
-using Revbrrr.Core.Elf;
-using Revbrrr.Core.Elf.Section;
-using Revbrrr.Core.Elf.Symbol;
-using Revbrrr.Core.Utils;
-using Revbrrr.Core.Decompilation;
-using Revbrrr.ViewModels.Panels;
+using Revbro.Core;
+using Revbro.Core.Elf;
+using Revbro.Core.Elf.Section;
+using Revbro.Core.Elf.Symbol;
+using Revbro.Core.Utils;
+using Revbro.Core.Decompilation;
+using Revbro.ViewModels.Panels;
 
-namespace Revbrrr.ViewModels;
+namespace Revbro.ViewModels;
 
 public class ReversingViewModel : ViewModelBase
 {

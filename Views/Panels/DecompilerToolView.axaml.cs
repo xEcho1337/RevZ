@@ -8,9 +8,9 @@ using Avalonia.Interactivity;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
-using Revbrrr.Theme;
+using Revbro.Theme;
 
-namespace Revbrrr.Views.Panels;
+namespace Revbro.Views.Panels;
 
 public partial class DecompilerToolView : UserControl
 {

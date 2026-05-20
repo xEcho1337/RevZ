@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using Revbrrr.Core.Decompilation.Model;
-using Revbrrr.Core.Decompilation.Simulator;
-using Revbrrr.Core.Elf;
+using Revbro.Core.Decompilation.Model;
+using Revbro.Core.Decompilation.Simulator;
+using Revbro.Core.Elf;
 
-namespace Revbrrr.Core.Decompilation;
+namespace Revbro.Core.Decompilation;
 
 public static class SimpleDecompiler
 {

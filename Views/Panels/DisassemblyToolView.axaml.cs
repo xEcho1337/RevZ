@@ -6,15 +6,15 @@ using Avalonia.VisualTree;
 using System;
 using System.Linq;
 using System.Text;
-using Revbrrr.Core.Utils;
-using Revbrrr.Core;
+using Revbro.Core.Utils;
+using Revbro.Core;
 
-namespace Revbrrr.Views.Panels;
+namespace Revbro.Views.Panels;
 
 public partial class DisassemblyToolView : UserControl
 {
     private ListBox? _disassemblyList;
-    private Revbrrr.ViewModels.ReversingViewModel? _viewModel;
+    private Revbro.ViewModels.ReversingViewModel? _viewModel;
     private Control? _rootControl;
 
     public DisassemblyToolView()
@@ -50,7 +50,7 @@ public partial class DisassemblyToolView : UserControl
     private void HookViewModel()
     {
         var rootVm = (_rootControl ?? TopLevel.GetTopLevel(this) as Control)?.DataContext
-            as Revbrrr.ViewModels.ReversingViewModel;
+            as Revbro.ViewModels.ReversingViewModel;
 
         if (ReferenceEquals(_viewModel, rootVm))
             return;
@@ -75,13 +75,13 @@ public partial class DisassemblyToolView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Revbrrr.ViewModels.ReversingViewModel.SelectedFunction))
+        if (e.PropertyName == nameof(Revbro.ViewModels.ReversingViewModel.SelectedFunction))
         {
             ScrollToSelectedFunction();
             return;
         }
 
-        if (e.PropertyName == nameof(Revbrrr.ViewModels.ReversingViewModel.SelectedSection))
+        if (e.PropertyName == nameof(Revbro.ViewModels.ReversingViewModel.SelectedSection))
         {
             ScrollToSelectedSection();
         }

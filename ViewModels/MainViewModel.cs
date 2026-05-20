@@ -3,12 +3,12 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Revbrrr.Core.Decompilation.Function;
-using Revbrrr.Core.Elf;
-using Revbrrr.Core.Utils;
-using Revbrrr.Utils;
+using Revbro.Core.Decompilation.Function;
+using Revbro.Core.Elf;
+using Revbro.Core.Utils;
+using Revbro.Utils;
 
-namespace Revbrrr.ViewModels;
+namespace Revbro.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {

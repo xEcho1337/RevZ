@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Revbrrr.ViewModels"
-             xmlns:core="clr-namespace:Revbrrr.Core.Elf.Section"
-             x:Class="Revbrrr.Views.Panels.SectionsToolView">
+             xmlns:vm="using:Revbro.ViewModels"
+             xmlns:core="clr-namespace:Revbro.Core.Elf.Section"
+             x:Class="Revbro.Views.Panels.SectionsToolView">
     <Grid RowDefinitions="Auto,*">
         <ListBox Grid.Row="1"
                  ItemsSource="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).Sections}"

@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using Revbrrr.Core.Elf.Section;
+using Revbro.Core.Elf.Section;
 
-namespace Revbrrr.Core.Elf.Revbrrr;
+namespace Revbro.Core.Elf.Revbro;
 
 public interface IDisassembler
 {

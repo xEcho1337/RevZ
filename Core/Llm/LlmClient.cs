@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Threading.Tasks;
-using Revbrrr.Core.LLM;
+using Revbro.Core.LLM;
 
-namespace Revbrrr.Core;
+namespace Revbro.Core;
 
 using System.Net.Http;
 using System.Net.Http.Json;

@@ -3,10 +3,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
 using System.Linq;
 using Avalonia.Markup.Xaml;
-using Revbrrr.ViewModels;
-using Revbrrr.Views;
+using Revbro.ViewModels;
+using Revbro.Views;
 
-namespace Revbrrr;
+namespace Revbro;
 
 public class App : Application
 {

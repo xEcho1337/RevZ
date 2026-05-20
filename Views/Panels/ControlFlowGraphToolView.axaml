@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:panels="using:Revbrrr.ViewModels.Panels"
-             xmlns:vm="using:Revbrrr.ViewModels"
-             x:Class="Revbrrr.Views.Panels.ControlFlowGraphToolView"
+             xmlns:panels="using:Revbro.ViewModels.Panels"
+             xmlns:vm="using:Revbro.ViewModels"
+             x:Class="Revbro.Views.Panels.ControlFlowGraphToolView"
              x:DataType="panels:ControlFlowGraphToolViewModel"
              DataContext="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).ControlFlowGraphTool}">
     <Grid RowDefinitions="Auto,*">

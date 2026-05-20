@@ -2,9 +2,9 @@ using System;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Revbrrr.ViewModels;
+using Revbro.ViewModels;
 
-namespace Revbrrr.Views;
+namespace Revbro.Views;
 
 public partial class ReversingWindow : Window
 {

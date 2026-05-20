@@ -1,6 +1,6 @@
 ﻿using Dock.Model.Mvvm.Controls;
 
-namespace Revbrrr.ViewModels.Panels;
+namespace Revbro.ViewModels.Panels;
 
 public class DecompilerToolViewModel : Tool
 {

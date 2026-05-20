@@ -1,6 +1,6 @@
-using Revbrrr.Core.Utils;
+using Revbro.Core.Utils;
 
-namespace Revbrrr.Core;
+namespace Revbro.Core;
 
 public interface IOperand
 {

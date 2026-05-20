@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
-using Revbrrr.Core.Elf.Parser.Impl;
+using Revbro.Core.Elf.Parser.Impl;
 
-namespace Revbrrr.Core.Elf.Parser;
+namespace Revbro.Core.Elf.Parser;
 
 public class ElfParser(ElfFile file, BinaryReader binaryReader)
 {

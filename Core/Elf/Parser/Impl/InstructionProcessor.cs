@@ -1,9 +1,9 @@
 ﻿using System.IO;
 using System.Linq;
-using Revbrrr.Core.Elf.Disassembler.Impl;
-using Revbrrr.Core.Elf.Revbrrr.Impl;
+using Revbro.Core.Elf.Disassembler.Impl;
+using Revbro.Core.Elf.Revbro.Impl;
 
-namespace Revbrrr.Core.Elf.Parser.Impl;
+namespace Revbro.Core.Elf.Parser.Impl;
 
 public class InstructionProcessor : IProcessor
 {

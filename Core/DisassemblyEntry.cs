@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace Revbrrr.Core;
+namespace Revbro.Core;
 
 public abstract class DisassemblyEntry
 {

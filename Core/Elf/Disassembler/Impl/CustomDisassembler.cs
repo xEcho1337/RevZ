@@ -1,11 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using Revbrrr.Core.Elf.Operations;
-using Revbrrr.Core.Elf.Operations.Impl;
-using Revbrrr.Core.Elf.Section;
+using Revbro.Core.Elf.Operations;
+using Revbro.Core.Elf.Operations.Impl;
+using Revbro.Core.Elf.Section;
 
-namespace Revbrrr.Core.Elf.Revbrrr.Impl;
+namespace Revbro.Core.Elf.Revbro.Impl;
 
 // WIP
 public class CustomDisassembler : IDisassembler

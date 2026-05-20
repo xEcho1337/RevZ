@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using System;
 
-namespace Revbrrr;
+namespace Revbro;
 
 sealed class Program
 {

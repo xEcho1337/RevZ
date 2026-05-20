@@ -1,7 +1,7 @@
-using Revbrrr.Core.Elf;
-using Revbrrr.Utils;
+using Revbro.Core.Elf;
+using Revbro.Utils;
 
-namespace Revbrrr.Core.Utils;
+namespace Revbro.Core.Utils;
 
 public class RecentFile(string path, ElfFile file)
 {

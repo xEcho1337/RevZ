@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Revbrrr.Core.Elf.Section;
+using Revbro.Core.Elf.Section;
 
-namespace Revbrrr.Core;
+namespace Revbro.Core;
 
 public class Instruction(ElfSection? section, ulong address, int length, string mnemonic, List<IOperand> operands)
 {

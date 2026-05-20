@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace Revbrrr.Core.Elf.Parser;
+namespace Revbro.Core.Elf.Parser;
 
 public interface IProcessor
 {

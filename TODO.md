@@ -1,6 +1,6 @@
-﻿# Revbrrr
+﻿# Revbro
 
-Minimalistic, modern, fast decompiler and Revbrrr for x86 ASM.
+Minimalistic, modern, fast decompiler and Revbro for x86 ASM.
 
 ## TODO
 - [ ] If/else support with Gotos

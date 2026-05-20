@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
-namespace Revbrrr.Utils;
+namespace Revbro.Utils;
 
 public static class DialogUtils
 {

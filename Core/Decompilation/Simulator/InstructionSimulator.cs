@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using Revbrrr.Core.Decompilation.Function;
-using Revbrrr.Core.Decompilation.Model;
+using Revbro.Core.Decompilation.Function;
+using Revbro.Core.Decompilation.Model;
 
-namespace Revbrrr.Core.Decompilation.Simulator;
+namespace Revbro.Core.Decompilation.Simulator;
 
 public class InstructionSimulator(BlockContext context, DataResolver dataResolver, CodeWriter writer)
 {

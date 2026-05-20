@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace Revbrrr.Core.Decompilation.Model;
+namespace Revbro.Core.Decompilation.Model;
 
 public class BasicBlock
 {

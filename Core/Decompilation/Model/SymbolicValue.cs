@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Revbrrr.Core.Decompilation.Model;
+namespace Revbro.Core.Decompilation.Model;
 
 public enum SymbolicType { Constant, StackPointer, StackValue, GlobalPointer, Register, String }
 

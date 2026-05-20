@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace Revbrrr.Views.Panels;
+namespace Revbro.Views.Panels;
 
 public partial class SectionsToolView : UserControl
 {

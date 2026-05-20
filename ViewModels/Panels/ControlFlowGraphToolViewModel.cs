@@ -5,9 +5,9 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Media;
 using Dock.Model.Mvvm.Controls;
-using Revbrrr.Core.Decompilation.Model;
+using Revbro.Core.Decompilation.Model;
 
-namespace Revbrrr.ViewModels.Panels;
+namespace Revbro.ViewModels.Panels;
 
 public class ControlFlowGraphToolViewModel : Tool
 {

@@ -1,4 +1,4 @@
-﻿namespace Revbrrr.Core.Elf.Section;
+﻿namespace Revbro.Core.Elf.Section;
 
 public class ElfSection(ElfSectionHeader header, string name, byte[] data)
 {

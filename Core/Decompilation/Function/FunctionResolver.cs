@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using Avalonia.Platform;
-using Revbrrr.Core.Decompilation.Model;
-using Revbrrr.Core.Decompilation.Simulator;
+using Revbro.Core.Decompilation.Model;
+using Revbro.Core.Decompilation.Simulator;
 
-namespace Revbrrr.Core.Decompilation.Function;
+namespace Revbro.Core.Decompilation.Function;
 
 public static class FunctionResolver
 {
@@ -24,7 +24,7 @@ public static class FunctionResolver
 
     public static void ReadSignatures()
     {
-        var uri = new Uri("avares://Revbrrr/Assets/musl-signatures.txt");
+        var uri = new Uri("avares://Revbro/Assets/musl-signatures.txt");
         using var stream = AssetLoader.Open(uri);
         using var reader = new StreamReader(stream);
 

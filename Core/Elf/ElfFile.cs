@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using Revbrrr.Core.Elf.Section;
-using Revbrrr.Core.Elf.Symbol;
+using Revbro.Core.Elf.Section;
+using Revbro.Core.Elf.Symbol;
 
-namespace Revbrrr.Core.Elf;
+namespace Revbro.Core.Elf;
 
 public class ElfFile
 {

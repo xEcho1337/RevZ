@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using Revbrrr.Core.Elf.Section;
-using Revbrrr.Core.Utils;
+using Revbro.Core.Elf.Section;
+using Revbro.Core.Utils;
 
-namespace Revbrrr.Core.Elf.Parser.Impl;
+namespace Revbro.Core.Elf.Parser.Impl;
 
 public class RelocationProcessor : IProcessor
 {

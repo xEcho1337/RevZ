@@ -4,10 +4,10 @@ using Dock.Model.Controls;
 using Dock.Model.Core;
 using Dock.Model.Mvvm;
 using Dock.Model.Mvvm.Controls;
-using Revbrrr.ViewModels;
-using Revbrrr.ViewModels.Panels;
+using Revbro.ViewModels;
+using Revbro.ViewModels.Panels;
 
-namespace Revbrrr.Core;
+namespace Revbro.Core;
 
 public class DockFactory(ReversingViewModel context) : Factory
 {

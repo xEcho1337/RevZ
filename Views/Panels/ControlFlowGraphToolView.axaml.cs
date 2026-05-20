@@ -3,10 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Revbrrr.ViewModels;
-using Revbrrr.ViewModels.Panels;
+using Revbro.ViewModels;
+using Revbro.ViewModels.Panels;
 
-namespace Revbrrr.Views.Panels;
+namespace Revbro.Views.Panels;
 
 public partial class ControlFlowGraphToolView : UserControl
 {

@@ -1,9 +1,9 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Revbrrr.ViewModels;
+using Revbro.ViewModels;
 
-namespace Revbrrr;
+namespace Revbro;
 
 public class ViewLocator : IDataTemplate
 {

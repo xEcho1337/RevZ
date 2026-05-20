@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Revbrrr.Core;
-using Revbrrr.Core.Elf;
-using Revbrrr.Core.LLM;
-using Revbrrr.ViewModels;
-using Revbrrr.Views;
+using Revbro.Core;
+using Revbro.Core.Elf;
+using Revbro.Core.LLM;
+using Revbro.ViewModels;
+using Revbro.Views;
 
-namespace Revbrrr.Utils;
+namespace Revbro.Utils;
 
 public static class WindowUtils
 {
@@ -31,7 +31,7 @@ public static class WindowUtils
         
         var window = new ReversingWindow
         {
-            Title = $"Revbrrr – {filePath}",
+            Title = $"Revbro – {filePath}",
             DataContext = new ReversingViewModel(file, new LlmClient(config))
         };
 

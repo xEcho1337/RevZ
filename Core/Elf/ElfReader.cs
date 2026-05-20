@@ -1,9 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using Revbrrr.Core.Elf.Parser;
+using Revbro.Core.Elf.Parser;
 
-namespace Revbrrr.Core.Elf;
+namespace Revbro.Core.Elf;
 
 public static class ElfReader
 {

@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Revbrrr.ViewModels"
-             xmlns:core="clr-namespace:Revbrrr.Core"
-             x:Class="Revbrrr.Views.Panels.DisassemblyToolView">
+             xmlns:vm="using:Revbro.ViewModels"
+             xmlns:core="clr-namespace:Revbro.Core"
+             x:Class="Revbro.Views.Panels.DisassemblyToolView">
     
     <Grid RowDefinitions="Auto,*">
         <ListBox Grid.Row="1"
