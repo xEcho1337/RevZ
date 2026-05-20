@@ -144,6 +144,6 @@
                         Factory="{Binding DockFactory}"
                         Layout="{Binding Layout}"
                         EnableManagedWindowLayer="True"
-                        CornerRadius="10"/>
+                        Margin="10" />
     </Grid>
 </Window>
