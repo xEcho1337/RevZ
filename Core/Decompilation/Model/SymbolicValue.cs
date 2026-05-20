@@ -30,6 +30,12 @@ public class SymbolicValue(string defaultRep)
         Type = SymbolicType.GlobalPointer,
         NumericValue = address
     };
+    
+    public static SymbolicValue Stack(string name, ulong address) => new(name)
+    {
+        Type = SymbolicType.StackPointer,
+        NumericValue = address
+    };
 
     public override string ToString() => Type switch
     {

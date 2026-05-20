@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Revbrrr.Core.Decompilation.Simulator;
 
 namespace Revbrrr.Core.Decompilation.Model;
@@ -78,7 +77,20 @@ public class BlockContext
                 return resolver.ResolveAddress(targetAddr);
             }
             case RegisterId.RBP or RegisterId.RSP:
-                return GetOrCreateStackSlot(mem.Displacement, mem.Size).StoredValueSymbol();
+                {
+                    // if memory address uses an index register (e.g., [rbp + rax - 0x210]) -> produce a symbolic expression
+                    if (mem.Index == null) 
+                        return GetOrCreateStackSlot(mem.Displacement, mem.Size).StoredValueSymbol();
+                    
+                    var idxName = mem.Index.Value.ToString().ToLower();
+                    
+                    var idxVal = GetRegister(idxName);
+                    var slot = GetOrCreateStackSlot(mem.Displacement, mem.Size);
+                    
+                    var name = $"*({slot.AddressSymbol().Representation} + {idxVal.Representation})";
+                    return SymbolicValue.Stack(name, 0);
+
+                }
             default:
                 return new SymbolicValue($"mem_{mem.Base}_{mem.Displacement:X}");
         }

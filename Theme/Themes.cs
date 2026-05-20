@@ -35,7 +35,7 @@ public struct Themes
     
     public static readonly DecompilerTheme Ocean = new()
     {
-        Default = "#ffffff",
+        Default = "#b8deff",
         FunctionCalls = "#5acca6",
         Signatures = "#5acca6",
 

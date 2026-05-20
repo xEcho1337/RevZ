@@ -11,14 +11,15 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     {
         switch (instr.Mnemonic)
         {
-            // common operations
-            case "mov":  HandleMov(instr, lastInstr); break;
+            // common operations.
+            case "mov": case "movzx":
+                HandleMov(instr, lastInstr); break;
             case "lea":  HandleLea(instr); break;
-            case "add":  
-            case "sub":  HandleArithmetic(instr); break;
-            case "xor":  HandleXor(instr); break;
+            case "add": case "sub": 
+                HandleArithmetic(instr); break;
+            case "xor": HandleXor(instr); break;
             case "call": HandleCall(instr); break;
-            case "ret":  writer.WriteLine("return;"); break;
+            case "ret": writer.WriteLine("return;"); break;
             case "cmp": HandleCmp(instr); break;
             case "test": HandleTest(instr); break;
             case "jmp": HandleJmp(instr); break;
@@ -46,6 +47,9 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                 context.SetRegister(regDest.Formatted, valueFromMemory);
                 break;
             case RegisterOperand regDest when src is MemoryOperand mem:
+                // examples:
+                // movzx   eax, [rbp + rax - 0x210]
+                // movzx   eax, [rbp - 0x210]
                 var val = context.ReadMemory(dataResolver, mem, instr.Address, instr.Length);
                 context.SetRegister(regDest.Formatted, val);
                 break;
@@ -107,16 +111,58 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
 
     private void HandleArithmetic(Instruction instr)
     {
-        if (instr.Operands[0] is not RegisterOperand reg || instr.Operands[1] is not ImmediateOperand imm) return;
-        
-        var old = context.GetRegister(reg.Formatted);
+        if (instr.Operands[0] is not RegisterOperand reg) return;
         var isAdd = instr.Mnemonic == "add";
-            
-        context.SetRegister(reg.Formatted, new SymbolicValue {
-            Type = old.Type,
-            NumericValue = isAdd ? old.NumericValue + (ulong)imm.Value : old.NumericValue - (ulong)imm.Value,
-            Representation = $"({old.Representation} {(isAdd ? "+" : "-")} {imm.Value})"
-        });
+        var old = context.GetRegister(reg.Formatted);
+        
+        ulong numeric = 0;
+
+        switch (instr.Operands[1])
+        {
+            case ImmediateOperand imm:
+                context.SetRegister(reg.Formatted, new SymbolicValue {
+                    Type = old.Type,
+                    NumericValue = isAdd ? old.NumericValue + (ulong)imm.Value : old.NumericValue - (ulong)imm.Value,
+                    Representation = $"({old.Representation} {(isAdd ? "+" : "-")} {imm.Value})"
+                });
+                break;
+
+            case RegisterOperand regSrc:
+                var src = context.GetRegister(regSrc.Formatted);
+                if (old.Type == SymbolicType.Constant && src.Type == SymbolicType.Constant)
+                    numeric = isAdd ? old.NumericValue + src.NumericValue : old.NumericValue - src.NumericValue;
+
+                context.SetRegister(reg.Formatted, new SymbolicValue {
+                    Type = old.Type,
+                    NumericValue = numeric,
+                    Representation = $"({old.Representation} {(isAdd ? "+" : "-")} {src.Representation})"
+                });
+
+                // If arithmetic is used to set flags (e.g., sub reg, imm/mem followed by je), record comparison
+                if (!isAdd)
+                    context.SetComparison(old.Representation, src.Representation, "cmp");
+
+                break;
+
+            case MemoryOperand mem:
+                var right = context.ReadMemory(dataResolver, mem, instr.Address, instr.Length);
+
+                if (old.Type == SymbolicType.Constant && right.Type == SymbolicType.Constant)
+                    numeric = isAdd ? old.NumericValue + right.NumericValue : old.NumericValue - right.NumericValue;
+
+                context.SetRegister(reg.Formatted, new SymbolicValue {
+                    Type = old.Type,
+                    NumericValue = numeric,
+                    Representation = $"({old.Representation} {(isAdd ? "+" : "-")} {right.Representation})"
+                });
+
+                // record comparison so a following conditional jump (je/jne/etc.) uses this subtraction
+                context.SetComparison(old.Representation, right.Representation, "cmp");
+                break;
+
+            default:
+                return;
+        }
     }
 
     private void HandleXor(Instruction instr)

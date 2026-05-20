@@ -18,28 +18,32 @@ public static class SimpleDecompiler
         
         var incomingJumps = new Dictionary<ulong, int>();
         var predecessors = new Dictionary<ulong, List<ulong>>();
+        
+        // this piece of code iterates over all blocks, and adds for each other block
+        // where jumps to that block happen, if there are any. If block A jumps to B,
+        // then block B will have the jump address of A in the predecessors list
         foreach (var block in blocks)
         {
             var lastInstr = block.Instructions.LastOrDefault();
             if (lastInstr == null) continue;
             if (!IsJumpMnemonic(lastInstr)) continue;
 
-            if (TryGetJumpTarget(lastInstr, addressSet, out var target))
+            if (!TryGetJumpTarget(lastInstr, addressSet, out var target)) continue;
+            
+            incomingJumps[target] = incomingJumps.GetValueOrDefault(target, 0) + 1;
+            
+            if (!predecessors.TryGetValue(target, out var list))
             {
-                incomingJumps[target] = incomingJumps.GetValueOrDefault(target, 0) + 1;
-                if (!predecessors.TryGetValue(target, out var list))
-                {
-                    list = new List<ulong>();
-                    predecessors[target] = list;
-                }
-
-                list.Add(block.StartAddress);
+                list = [];
+                predecessors[target] = list;
             }
+
+            list.Add(block.StartAddress);
         }
 
         var inlinableTargets = incomingJumps.Where(kv => kv.Value == 1).Select(kv => kv.Key).ToHashSet();
 
-        writer.WriteLine($"void {functionName}()");
+        writer.WriteLine($"undefined {functionName}()");
         writer.OpenBracket();
         
         var context = new BlockContext();
@@ -47,9 +51,8 @@ public static class SimpleDecompiler
         var blockMap = blocks.ToDictionary(b => b.StartAddress);
         var emittedBlocks = new HashSet<ulong>();
 
-        for (int i = 0; i < blocks.Count; i++)
+        foreach (var block in blocks)
         {
-            var block = blocks[i];
             if (block.Instructions.Count == 0) continue;
             if (emittedBlocks.Contains(block.StartAddress)) continue;
 
@@ -62,11 +65,13 @@ public static class SimpleDecompiler
             }
 
             Instruction? lastInstr = null;
-            for (int j = 0; j < block.Instructions.Count; j++)
+            for (var j = 0; j < block.Instructions.Count; j++)
             {
                 var instr = block.Instructions[j];
 
-                if (IsJumpMnemonic(instr) && TryGetJumpTarget(instr, addressSet, out var target) && instr.Mnemonic == "jmp" && j == block.Instructions.Count - 1 && inlinableTargets.Contains(target) && !emittedBlocks.Contains(target))
+                if (IsJumpMnemonic(instr) && TryGetJumpTarget(instr, addressSet, out var target) 
+                                          && instr.Mnemonic == "jmp" && j == block.Instructions.Count - 1 
+                                          && inlinableTargets.Contains(target) && !emittedBlocks.Contains(target))
                 {
                     // Only inline simple unconditional jumps at end-of-block where target is single-predecessor
                     if (blockMap.TryGetValue(target, out var targetBlock) && targetBlock.Instructions.All(ti => !IsJumpMnemonic(ti)))

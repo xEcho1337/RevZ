@@ -11,7 +11,7 @@
                        Document="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).DecompiledCodeDocument}"
                        Background="Transparent"
                        Foreground="#d4d4d4"
-                       IsReadOnly="True"
+                       IsReadOnly="False"
                        LineNumbersMargin="15,0,0,0"
                        Padding="10,0,0,0"
                        Text="/* Test decompilation */"
