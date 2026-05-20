@@ -7,11 +7,11 @@ namespace Revbrrr.Core.Decompilation.Model;
 public class BlockContext
 {
     private readonly Dictionary<string, SymbolicValue> _registers = new();
-    private readonly Dictionary<long, SymbolicValue> _stack = new();
+    private readonly Dictionary<long, StackSlot> _stackSlots = new();
     
-    public string LastComparisonLhs { get; set; }
-    public string LastComparisonRhs { get; set; }
-    public string LastComparisonOp { get; set; }
+    public string LastComparisonLhs { get; private set; } = string.Empty;
+    public string LastComparisonRhs { get; private set; } = string.Empty;
+    public string LastComparisonOp { get; private set; } = string.Empty;
 
     private static string Normalize(string name)
     {
@@ -48,11 +48,24 @@ public class BlockContext
     public void WriteMemory(MemoryOperand mem, SymbolicValue val)
     {
         if (mem.Base is RegisterId.RBP or RegisterId.RSP)
-            _stack[mem.Displacement] = val;
+        {
+            GetOrCreateStackSlot(mem.Displacement, mem.Size).Write(val, mem.Size);
+        }
+    }
+
+    public void SetComparison(string lhs, string rhs, string op)
+    {
+        LastComparisonLhs = lhs;
+        LastComparisonRhs = rhs;
+        LastComparisonOp = op;
     }
 
     public SymbolicValue ReadMemory(DataResolver resolver, MemoryOperand mem, ulong instrAddr, int instrLen)
     {
+        // FS/GS segmented memory
+        if (mem.Segment == RegisterId.FS) return ResolveFsMemory(mem);
+        // if (mem.Segment == RegisterId.GS) return ResolveGsMemory(mem);
+        
         switch (mem.Base)
         {
             case null:
@@ -65,13 +78,36 @@ public class BlockContext
                 return resolver.ResolveAddress(targetAddr);
             }
             case RegisterId.RBP or RegisterId.RSP:
-                if (_stack.TryGetValue(mem.Displacement, out var val))
-                    return val;
-    
-                // [rbp - 0x218] -> local_218
-                return new SymbolicValue($"local_{Math.Abs(mem.Displacement):X}");
+                return GetOrCreateStackSlot(mem.Displacement, mem.Size).StoredValueSymbol();
             default:
-                return new SymbolicValue($"mem_{mem.Displacement:X}");
+                return new SymbolicValue($"mem_{mem.Base}_{mem.Displacement:X}");
         }
+    }
+
+    public SymbolicValue GetStackAddress(long offset, int sizeInBits)
+    {
+        return GetOrCreateStackSlot(offset, sizeInBits).AddressSymbol();
+    }
+
+    public SymbolicValue GetStackValue(long offset, int sizeInBits)
+    {
+        return GetOrCreateStackSlot(offset, sizeInBits).ValueSymbol();
+    }
+
+    public StackSlot GetOrCreateStackSlot(long offset, int sizeInBits)
+    {
+        if (_stackSlots.TryGetValue(offset, out var slot))
+        {
+            return slot;
+        }
+
+        slot = new StackSlot(offset, sizeInBits);
+        _stackSlots[offset] = slot;
+        return slot;
+    }
+    
+    private SymbolicValue ResolveFsMemory(MemoryOperand mem)
+    {
+        return new SymbolicValue($"*(long *)(fs + 0x{mem.Displacement:X})");
     }
 }

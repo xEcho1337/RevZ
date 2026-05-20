@@ -7,12 +7,12 @@ namespace Revbrrr.Core.Decompilation.Simulator;
 
 public class InstructionSimulator(BlockContext context, DataResolver dataResolver, CodeWriter writer)
 {
-    public void Simulate(Instruction instr)
+    public void Simulate(Instruction instr, Instruction? lastInstr)
     {
         switch (instr.Mnemonic)
         {
             // common operations
-            case "mov":  HandleMov(instr); break;
+            case "mov":  HandleMov(instr, lastInstr); break;
             case "lea":  HandleLea(instr); break;
             case "add":  
             case "sub":  HandleArithmetic(instr); break;
@@ -28,7 +28,7 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
         }
     }
 
-    private void HandleMov(Instruction instr)
+    private void HandleMov(Instruction instr, Instruction? lastInstr)
     {
         var dest = instr.Operands[0];
         var src = instr.Operands[1];
@@ -45,32 +45,26 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                 var valueFromMemory = dataResolver.ReadValueAt(labSrc.Address, regDest.Size / 8);
                 context.SetRegister(regDest.Formatted, valueFromMemory);
                 break;
-            case RegisterOperand regDest:
-            {
-                if (src is MemoryOperand mem)
-                {
-                    var val = context.ReadMemory(dataResolver, mem, instr.Address, instr.Length);
-                    context.SetRegister(regDest.Formatted, val);
-                }
+            case RegisterOperand regDest when src is MemoryOperand mem:
+                var val = context.ReadMemory(dataResolver, mem, instr.Address, instr.Length);
+                context.SetRegister(regDest.Formatted, val);
                 break;
-            }
             case MemoryOperand memDest:
-            {
-                // Store to stack/memory
-                var val = src switch
-                {
-                    RegisterOperand rs => context.GetRegister(rs.Formatted),
-                    ImmediateOperand i => SymbolicValue.Constant((ulong)i.Value),
-                    _ => null
-                };
+                var assignedValue = TryResolveAssignedValue(src);
+                if (assignedValue == null) break;
+
+                context.WriteMemory(memDest, assignedValue);
                 
-                if (val == null) break;
-                Console.WriteLine("Moving " + val + " into " + memDest);
-                Console.WriteLine("Val Type: " + val.Type);
-                Console.WriteLine("Val Representation: " + val.Representation);
-                context.WriteMemory(memDest, val);
+                // if (ShouldEmitStackAssignment(lastInstr, memDest))
+                {
+                    var slot = context.GetOrCreateStackSlot(memDest.Displacement, memDest.Size);
+                    var target = context.GetStackValue(memDest.Displacement, memDest.Size);
+                    
+                    writer.WriteLine($"{memDest.SizeAsCode} {target} = {assignedValue};");
+                    slot.Write(slot.ValueSymbol(), memDest.Size);
+                }
+                
                 break;
-            }
         }
     }
 
@@ -93,7 +87,7 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                         targetAddr = (ulong)mem.Displacement;
                         break;
                     case RegisterId.RBP:
-                        context.SetRegister(reg.Formatted, SymbolicValue.StackVar(mem.Displacement));
+                        context.SetRegister(reg.Formatted, context.GetStackAddress(mem.Displacement, mem.Size));
                         return;
                     default:
                         return;
@@ -144,34 +138,38 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
             return;
         }
 
-        var args = FunctionResolver.ResolveArguments(funcName, context);
-        writer.WriteLine($"{funcName}({string.Join(", ", args)});");
-        
-        context.SetRegister("rax", new SymbolicValue($"{funcName}_result") 
-        { 
-            Type = SymbolicType.GlobalPointer
-        });
+        var (retType, args) = FunctionResolver.ResolveArguments(funcName, context);
+        var callExpr = BuildCallExpression(funcName, args);
+        var hasReturnValue = HasReturnValue(retType);
+
+        if (hasReturnValue)
+        {
+            context.SetRegister("rax", new SymbolicValue(callExpr));
+        }
+
+        // After any call, caller-saved registers become undefined. Clear them so subsequent
+        // argument/resolution logic doesn't reuse stale values (prevents e.g. reusing
+        // previous printf args as arguments to __stack_chk_fail).
+        foreach (var reg in new[] { "rdi", "rsi", "rdx", "rcx", "r8", "r9", "r10", "r11" })
+        {
+            context.SetRegister(reg, new SymbolicValue(reg));
+        }
+
+        if (!hasReturnValue || ReturnsValueAndHasMeaningfulSideEffects(funcName))
+        {
+            writer.WriteLine($"{callExpr};");
+        }
+    }
+
+    private static bool ReturnsValueAndHasMeaningfulSideEffects(string funcName)
+    {
+        return funcName is "printf" or "fprintf" or "sprintf" or "snprintf" or "puts" or "fgets" or "memset";
     }
     
     private void HandleJcc(Instruction instr)
     {
-        var condition = instr.Mnemonic switch
-        {
-            "je" or "jz"   => "==",
-            "jne" or "jnz" => "!=",
-            "jg"           => ">",
-            "jl"           => "<",
-            "jge"          => ">=",
-            "jle"          => "<=",
-            _              => "?"
-        };
-
-        var target = instr.Operands[0] switch
-        {
-            LabelOperand label => label.Address,
-            ImmediateOperand imm => (ulong) imm.Value,
-            _ => 0u
-        };
+        var condition = GetConditionOperator(instr.Mnemonic);
+        var target = GetJumpTarget(instr);
 
         var ifText = $"if ({context.LastComparisonLhs} {condition} {context.LastComparisonRhs}) goto LABEL_{target:X};";
         writer.WriteLine(ifText);
@@ -179,12 +177,7 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
 
     private void HandleJmp(Instruction instr)
     {
-        var target = instr.Operands[0] switch
-        {
-            LabelOperand label => label.Address,
-            ImmediateOperand imm => (ulong) imm.Value,
-            _ => 0u
-        };
+        var target = GetJumpTarget(instr);
         writer.WriteLine($"goto LABEL_{target:X};");
     }
     
@@ -195,11 +188,7 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
         var left = ResolveOperandValue(leftOperand, instr);
         var right = ResolveOperandValue(rightOperand, instr);
 
-        Console.WriteLine($"Left Operand: {leftOperand} -> {left} | Right Operand: {rightOperand} -> {right}");
-
-        context.LastComparisonLhs = left;
-        context.LastComparisonRhs = right;
-        context.LastComparisonOp = "cmp";
+        context.SetComparison(left, right, "cmp");
     }
 
     private string ResolveOperandValue(IOperand operand, Instruction instr)
@@ -217,8 +206,53 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     private void HandleTest(Instruction instr)
     {
         var op = context.GetRegister(instr.Operands[0].Formatted).Representation;
-        context.LastComparisonLhs = op;
-        context.LastComparisonRhs = "0";
-        context.LastComparisonOp = "test";
+        context.SetComparison(op, "0", "test");
+    }
+
+    private SymbolicValue? TryResolveAssignedValue(IOperand operand) => operand switch 
+    {
+        RegisterOperand register => context.GetRegister(register.Formatted),
+        ImmediateOperand immediate => SymbolicValue.Constant((ulong)immediate.Value),
+        _ => null
+    };
+
+    private static bool ShouldEmitStackAssignment(Instruction? lastInstr, MemoryOperand memDest)
+    {
+        return lastInstr is { Mnemonic: "call" } && memDest.Base is RegisterId.RBP or RegisterId.RSP;
+    }
+
+    private static string BuildCallExpression(string funcName, List<string> args)
+    {
+        return $"{funcName}({string.Join(", ", args)})";
+    }
+
+    private static bool HasReturnValue(string retType)
+    {
+        return !string.IsNullOrWhiteSpace(retType) &&
+               !string.Equals(retType, "void", StringComparison.Ordinal);
+    }
+
+    private static string GetConditionOperator(string mnemonic)
+    {
+        return mnemonic switch
+        {
+            "je" or "jz"   => "==",
+            "jne" or "jnz" => "!=",
+            "jg"           => ">",
+            "jl"           => "<",
+            "jge"          => ">=",
+            "jle"          => "<=",
+            _              => "?"
+        };
+    }
+
+    private static ulong GetJumpTarget(Instruction instr)
+    {
+        return instr.Operands[0] switch
+        {
+            LabelOperand label => label.Address,
+            ImmediateOperand imm => (ulong)imm.Value,
+            _ => 0u
+        };
     }
 }

@@ -1,21 +1,24 @@
 ﻿using System;
+using System.Text;
 
 namespace Revbrrr.Core.Decompilation;
 
 public class CodeWriter
 {
     private int _indent = 0;
-    private string _text = string.Empty;
-    public string Text => _text;
+    private readonly StringBuilder _buffer = new();
+    public string Text => _buffer.ToString();
     
     public void WriteLine(string line)
     {
         Write(line + Environment.NewLine);
     }
-
+    
     public void Write(string text)
     {
-        _text += new string(' ', _indent * 4) + text;
+        var tab = new string(' ', _indent * 4);
+        _buffer.Append(tab);
+        _buffer.Append(text);
     }
     
     public void OpenBracket()

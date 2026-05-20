@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Revbrrr.Core.Decompilation;
+using Revbrrr.Theme;
 
 namespace Revbrrr.Views.Panels;
 

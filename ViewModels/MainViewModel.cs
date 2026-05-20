@@ -3,9 +3,10 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Revbrrr.Core.Decompilation.Function;
 using Revbrrr.Core.Elf;
 using Revbrrr.Core.Utils;
-using Revbrrr.Services;
+using Revbrrr.Utils;
 
 namespace Revbrrr.ViewModels;
 
@@ -19,6 +20,7 @@ public class MainViewModel : ViewModelBase
     public MainViewModel()
     {
         OpenFileCommand = new AsyncRelayCommand(OpenFileAsync);
+        FunctionResolver.ReadSignatures();
 
         RecentFiles.CollectionChanged += (_, __) =>
         {
@@ -28,7 +30,7 @@ public class MainViewModel : ViewModelBase
 
     private async Task OpenFileAsync()
     {
-        var path = await FilePicker.OpenFileAsync();
+        var path = await FileUtils.OpenFileAsync();
         if (string.IsNullOrWhiteSpace(path))
         {
             return;
@@ -36,7 +38,7 @@ public class MainViewModel : ViewModelBase
 
         if (!BinaryUtils.IsElf(path))
         {
-            await DialogService.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
+            await DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;
         }
 

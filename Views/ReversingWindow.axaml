@@ -11,11 +11,41 @@
         Background="#101010" Foreground="White"
         ExtendClientAreaToDecorationsHint="True">
     
+    <NativeMenu.Menu>
+        <NativeMenu>
+            <NativeMenuItem Header="File" IsEnabled="true">
+                <NativeMenu>                    
+                    <NativeMenuItem Header="Open…" Gesture="Meta+O" />
+                </NativeMenu>
+            </NativeMenuItem>
+            
+            <NativeMenuItem Header="Edit" IsEnabled="true">
+                <NativeMenu>
+                    <NativeMenuItem Header="Copy" Gesture="Meta+C" />
+                    <NativeMenuItem Header="Find" Gesture="Meta+F" />
+                    <NativeMenuItemSeparator />
+                    <NativeMenuItem Header="Go to Address..." Gesture="Meta+G" />
+                </NativeMenu>
+            </NativeMenuItem>
+            
+            <NativeMenuItem Header="View" IsEnabled="True">
+                <NativeMenu>
+                    <NativeMenuItem Header="Graph Mode" IsChecked="{Binding IsGraphMode}"/>
+                    <NativeMenuItemSeparator />
+                    <NativeMenuItem Header="Reset Layout" Command="{Binding ResetLayoutCommand}" />
+                </NativeMenu>
+            </NativeMenuItem>
+            
+            <NativeMenuItem Header="Help" IsEnabled="True">
+                <NativeMenu>
+                    <NativeMenuItem Header="About Revbrrr" />
+                    <NativeMenuItem Header="Check for Updates..." />
+                </NativeMenu>
+            </NativeMenuItem>
+        </NativeMenu>
+    </NativeMenu.Menu>
+    
     <Window.Resources>
-        <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#101010" />
-        <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="Blue" />
-        <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#1F1F1F" />
-        
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
             <TextBlock Text="{Binding Register}" Foreground="#4EC9B0"/>
         </DataTemplate>
@@ -69,7 +99,7 @@
         </DataTemplate>
     </Window.DataTemplates>
 
-    <Grid RowDefinitions="Auto,*" Background="Transparent" Margin="7">
+    <Grid RowDefinitions="Auto,*" Background="Transparent" Margin="0, 5, 0, 0">
         <Panel Grid.Row="0" 
                Background="Transparent" 
                PointerPressed="Header_OnPointerPressed">
@@ -79,24 +109,10 @@
                        Margin="0,7"
                        IsHitTestVisible="False"/> 
             
-            <Menu Background="Transparent" Foreground="White">
+            <Menu x:Name="AppMenu" Background="Transparent" Foreground="White">
                 <MenuItem Header="_File" CornerRadius="5">
-                    <MenuItem Header="_Open..." Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O">
-                        <!-- <MenuItem.Icon> -->
-                        <!--     <PathIcon Data="{StaticResource folder_open_regular}" Width="14" Height="14"/> -->
-                        <!-- </MenuItem.Icon> -->
-                    </MenuItem>
-            
+                    <MenuItem Header="_Open..." Command="{Binding OpenFileCommand}" InputGesture="Ctrl+O" />
                     <Separator />
-            
-                    <!-- <MenuItem Header="_Recent Files" ItemsSource="{Binding RecentFiles}"> -->
-                    <!--     <MenuItem.ItemTemplate> -->
-                    <!--         ~1~ <DataTemplate> @1@ -->
-                    <!--         ~1~     <MenuItem Header="{Binding Path}" Command="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}" /> @1@ -->
-                    <!--         ~1~ </DataTemplate> @1@ -->
-                    <!--     </MenuItem.ItemTemplate> -->
-                    <!-- </MenuItem> -->
-                    <!-- <Separator /> -->
                     <MenuItem Header="_Exit" InputGesture="Alt+F4" />
                 </MenuItem>
             
@@ -128,6 +144,6 @@
                         Factory="{Binding DockFactory}"
                         Layout="{Binding Layout}"
                         EnableManagedWindowLayer="True"
-                        Margin="10" />
+                        CornerRadius="10"/>
     </Grid>
 </Window>

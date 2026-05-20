@@ -95,7 +95,7 @@ public partial class DisassemblyToolView : UserControl
 
         foreach (var item in _disassemblyList.Items)
         {
-            if (item is not LabelEntry label || label.Name != function.Name)
+            if (item is not FunctionEntry label || label.Name != function.Name)
                 continue;
 
             _disassemblyList.ScrollIntoView(item);
@@ -183,7 +183,7 @@ public partial class DisassemblyToolView : UserControl
                     sb.AppendLine();
                     break;
                 }
-                case LabelEntry label:
+                case FunctionEntry label:
                     sb.AppendLine($"{label.AddressFormatted.PadRight(12)}{label.Name}:");
                     break;
                 case DataEntry data:

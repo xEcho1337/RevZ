@@ -19,12 +19,15 @@ public class InstructionEntry : DisassemblyEntry
     public string Comment => Instruction.Comment ?? string.Empty;
 }
 
+public class FunctionEntry : DisassemblyEntry
+{
+    public required string Name { get; set; }
+}
+
 public class LabelEntry : DisassemblyEntry
 {
     public required string Name { get; set; }
-    public string DisplayName => $"{Name}:";
 }
-
 public class CommentEntry : DisassemblyEntry
 {
     private string _value = "";
@@ -34,6 +37,9 @@ public class CommentEntry : DisassemblyEntry
         set => _value = value ?? "";
     }
 }
+
+public class PaddingEntry : DisassemblyEntry;
+
 
 public class DataEntry : DisassemblyEntry
 {

@@ -6,9 +6,9 @@ using Revbrrr.Core.LLM;
 using Revbrrr.ViewModels;
 using Revbrrr.Views;
 
-namespace Revbrrr.Services;
+namespace Revbrrr.Utils;
 
-public static class WindowService
+public static class WindowUtils
 {
     public static void Show(ElfFile? file, string filePath)
     {
@@ -19,7 +19,7 @@ public static class WindowService
 
         if (file == null)
         {
-            DialogService.ShowErrorAsync("Invalid file", "The chosen file is not valid");
+            DialogUtils.ShowErrorAsync("Invalid file", "The chosen file is not valid");
             return;
         }
 

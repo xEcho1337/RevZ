@@ -12,10 +12,12 @@ public static class SimpleDecompiler
     {
         var blocks = ControlFlowGraphBuilder.Build(instructions);
         var addressSet = instructions.Select(i => i.Address).ToHashSet();
+        
         var dataResolver = new DataResolver(elf);
         var writer = new CodeWriter();
         
         var incomingJumps = new Dictionary<ulong, int>();
+        var predecessors = new Dictionary<ulong, List<ulong>>();
         foreach (var block in blocks)
         {
             var lastInstr = block.Instructions.LastOrDefault();
@@ -25,30 +27,67 @@ public static class SimpleDecompiler
             if (TryGetJumpTarget(lastInstr, addressSet, out var target))
             {
                 incomingJumps[target] = incomingJumps.GetValueOrDefault(target, 0) + 1;
+                if (!predecessors.TryGetValue(target, out var list))
+                {
+                    list = new List<ulong>();
+                    predecessors[target] = list;
+                }
+
+                list.Add(block.StartAddress);
             }
         }
 
+        var inlinableTargets = incomingJumps.Where(kv => kv.Value == 1).Select(kv => kv.Key).ToHashSet();
+
         writer.WriteLine($"void {functionName}()");
         writer.OpenBracket();
-        writer.WriteLine($"// {blocks.Count} blocks found");
         
         var context = new BlockContext();
         var simulator = new InstructionSimulator(context, dataResolver, writer);
+        var blockMap = blocks.ToDictionary(b => b.StartAddress);
+        var emittedBlocks = new HashSet<ulong>();
 
-        foreach (var block in blocks)
+        for (int i = 0; i < blocks.Count; i++)
         {
+            var block = blocks[i];
             if (block.Instructions.Count == 0) continue;
+            if (emittedBlocks.Contains(block.StartAddress)) continue;
 
             var jumpCount = incomingJumps.GetValueOrDefault(block.StartAddress, 0);
-            
+
             if (jumpCount > 0)
             {
                 writer.WriteLine($"LABEL_{block.StartAddress:X}:");
                 writer.Indent();
             }
 
-            foreach (var instr in block.Instructions)
-                simulator.Simulate(instr);
+            Instruction? lastInstr = null;
+            for (int j = 0; j < block.Instructions.Count; j++)
+            {
+                var instr = block.Instructions[j];
+
+                if (IsJumpMnemonic(instr) && TryGetJumpTarget(instr, addressSet, out var target) && instr.Mnemonic == "jmp" && j == block.Instructions.Count - 1 && inlinableTargets.Contains(target) && !emittedBlocks.Contains(target))
+                {
+                    // Only inline simple unconditional jumps at end-of-block where target is single-predecessor
+                    if (blockMap.TryGetValue(target, out var targetBlock) && targetBlock.Instructions.All(ti => !IsJumpMnemonic(ti)))
+                    {
+                        emittedBlocks.Add(target);
+                        // simulate target block instructions inline
+                        Instruction? innerLast = null;
+                        foreach (var tInstr in targetBlock.Instructions)
+                        {
+                            simulator.Simulate(tInstr, innerLast);
+                            innerLast = tInstr;
+                        }
+                        lastInstr = innerLast ?? lastInstr;
+
+                        continue; // skip emitting the jmp itself
+                    }
+                }
+
+                simulator.Simulate(instr, lastInstr);
+                lastInstr = instr;
+            }
             
             writer.WriteLine(""); // empty line for readability
             
@@ -60,22 +99,26 @@ public static class SimpleDecompiler
         return writer.Text;
     }
 
-    private static bool IsJumpMnemonic(Instruction instr)
+    private static string GetConditionOperator(string mnemonic)
     {
-        var mnemonic = instr.Mnemonic;
-        if (mnemonic == "jmp") return true;
-        if (mnemonic.StartsWith("j")) return true;
-
-        if (instr.Operands.Count > 0 && instr.Operands[0] is LabelOperand)
+        return mnemonic switch
         {
-            if (mnemonic.StartsWith("b")) return true;
-            if (mnemonic.StartsWith("cb")) return true;
-        }
-
-        return false;
+            "je" or "jz"   => "==",
+            "jne" or "jnz" => "!=",
+            "jg"           => ">",
+            "jl"           => "<",
+            "jge"          => ">=",
+            "jle"          => "<=",
+            _              => "?"
+        };
     }
 
-    private static bool TryGetJumpTarget(Instruction instr, HashSet<ulong> knownTargets, out ulong target)
+    public static bool IsJumpMnemonic(Instruction instr)
+    {
+        return instr.Mnemonic.StartsWith('j');
+    }
+
+    public static bool TryGetJumpTarget(Instruction instr, HashSet<ulong> knownTargets, out ulong target)
     {
         target = 0;
         if (instr.Operands.Count == 0) return false;
@@ -106,6 +149,6 @@ public static class SimpleDecompiler
                 return mem.Displacement != 0 && knownTargets.Contains(target);
             default:
                 return false;
-        }
+        } 
     }
 }

@@ -62,7 +62,7 @@ public class ReversingViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedEntry, value))
             {
-                if (value is LabelEntry label)
+                if (value is FunctionEntry label)
                 {
                     _ = OnLabelClicked(label);
                 }
@@ -79,6 +79,7 @@ public class ReversingViewModel : ViewModelBase
     private readonly ElfFile _file;
     private readonly Dictionary<ulong, List<InstructionEntry>> _functionBodies;
     private readonly Dictionary<string, string> _cachedDecompilations;
+    private int _decompileVersion;
 
     private readonly LlmClient _llmClient;
 
@@ -106,40 +107,10 @@ public class ReversingViewModel : ViewModelBase
         DecompiledCodeDocument.Text = "/* Decompiler */";
     }
     
-    private async Task OnLabelClicked(LabelEntry? label)
+    private async Task OnLabelClicked(FunctionEntry? label)
     {
         if (label?.Name == null) return;
-        
-        if (!_functionBodies.TryGetValue(label.Address, out var body)) return;
-        
-         if (_cachedDecompilations.TryGetValue(label.Name, out var cached))
-         {
-             DecompiledCode = cached;
-             return;
-         }
-
-        var instructions = body
-            .Select(i => i.Instruction)
-            .ToList();
-
-        var raw = SimpleDecompiler.Decompile(_file, instructions, label.Name);
-        var final = raw;
-
-        if (_llmClient is { IsConfigured: true, IsEnabled: true })
-        {
-            try
-            {
-                DecompiledCode = "Refining...";
-                final = await _llmClient.RefinePseudoCode(raw);
-            }
-            catch
-            {
-                final = raw;
-            }
-        }
-
-        DecompiledCode = final;
-        _cachedDecompilations[label.Name] = final;
+        await DecompileFunctionAsync(label.Address, label.Name);
     }
 
     public bool IsGraphMode { get; set; }
@@ -160,6 +131,7 @@ public class ReversingViewModel : ViewModelBase
         if (!_functionBodies.TryGetValue(function.Address, out var body))
         {
             ControlFlowGraphTool?.LoadFromBlocks([]);
+            DecompiledCode = $"/* No instructions found for {function.Name} at 0x{function.Address:X} */";
             return;
         }
 
@@ -169,6 +141,80 @@ public class ReversingViewModel : ViewModelBase
 
         var blocks = ControlFlowGraphBuilder.Build(instructions);
         ControlFlowGraphTool?.LoadFromBlocks(blocks);
+        await DecompileFunctionAsync(function.Address, function.Name);
+    }
+
+    private async Task DecompileFunctionAsync(ulong address, string functionName)
+    {
+        var version = ++_decompileVersion;
+
+        try
+        {
+            if (!_functionBodies.TryGetValue(address, out var body))
+            {
+                DecompiledCode = $"/* No disassembly body found for {functionName} at 0x{address:X} */";
+                return;
+            }
+
+            if (_cachedDecompilations.TryGetValue(functionName, out var cached))
+            {
+                DecompiledCode = cached;
+                return;
+            }
+
+            var instructions = body
+                .Select(i => i.Instruction)
+                .ToList();
+
+            if (instructions.Count == 0)
+            {
+                DecompiledCode = $"/* No instructions found for {functionName} at 0x{address:X} */";
+                return;
+            }
+
+            DecompiledCode = $"/* Decompiling {functionName}... */";
+
+            var raw = SimpleDecompiler.Decompile(_file, instructions, functionName);
+            var final = raw;
+
+            if (_llmClient is { IsConfigured: true, IsEnabled: true })
+            {
+                try
+                {
+                    DecompiledCode = $"/* Refining {functionName}... */";
+                    final = await _llmClient.RefinePseudoCode(raw);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"LLM refinement failed for {functionName} @ 0x{address:X}");
+                    Console.Error.WriteLine(ex);
+                    final = raw;
+                }
+            }
+
+            if (version != _decompileVersion)
+            {
+                return;
+            }
+
+            DecompiledCode = final;
+            _cachedDecompilations[functionName] = final;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Decompilation failed for {functionName} @ 0x{address:X}");
+            Console.Error.WriteLine(ex);
+
+            if (version != _decompileVersion)
+            {
+                return;
+            }
+
+            DecompiledCode =
+                $"/* Decompilation error for {functionName} @ 0x{address:X}\n" +
+                $"{ex}\n" +
+                "*/";
+        }
     }
     
     private Dictionary<ulong, List<InstructionEntry>> GetBodies()
@@ -221,6 +267,7 @@ public class ReversingViewModel : ViewModelBase
         foreach (var section in sections)
         {
             var isExec = (section.Header.Flags & 0x4) != 0;
+            
             if (isExec)
             {
                 var instructions = _file.Instructions
@@ -228,13 +275,26 @@ public class ReversingViewModel : ViewModelBase
                     .OrderBy(i => i.Address)
                     .ToList();
 
+                
                 if (instructions.Count == 0)
                     continue;
 
-                displayList.Add(new CommentEntry { Address = section.Header.Address-1, Value = section.Name });
+                displayList.Add(new CommentEntry { Address = section.Header.Address - 1, Value = section.Name });
 
+                var addressSet = instructions.Select(i => i.Address).ToHashSet();
+                var jumpedAddresses = GetJumpsDestinations(instructions, addressSet);
+                
                 foreach (var inst in instructions)
                 {
+                    if (jumpedAddresses.Contains(inst.Address))
+                    {
+                        displayList.Add(new LabelEntry
+                        {
+                            Address = inst.Address,
+                            Name = $"LABEL_{inst.Address:X}"
+                        });
+                    }
+                    
                     displayList.Add(new InstructionEntry
                     {
                         Address = inst.Address,
@@ -263,7 +323,7 @@ public class ReversingViewModel : ViewModelBase
 
         foreach (var func in _file.Functions)
         {
-            displayList.Add(new LabelEntry
+            displayList.Add(new FunctionEntry
             {
                 Address = func.Address,
                 Name = func.Name
@@ -272,10 +332,25 @@ public class ReversingViewModel : ViewModelBase
         
         var sortedList = displayList
             .OrderBy(e => e.Address)
-            .ThenBy(e => e is LabelEntry ? 0 : 1) 
+            .ThenBy(e => e is FunctionEntry ? 0 : 1) 
             .ToList();
 
         return new ObservableCollection<DisassemblyEntry>(sortedList);
+    }
+
+    private List<ulong> GetJumpsDestinations(List<Instruction> instructions, HashSet<ulong> addressSet)
+    {
+        var addresses = new List<ulong>();
+        
+        foreach (var instruction in instructions)
+        {
+            if (!SimpleDecompiler.IsJumpMnemonic(instruction)) continue;
+            if (!SimpleDecompiler.TryGetJumpTarget(instruction, addressSet, out var target)) continue;
+            
+            addresses.Add(target);
+        }
+        
+        return addresses;
     }
 
     private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)

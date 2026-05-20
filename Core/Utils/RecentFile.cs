@@ -1,5 +1,5 @@
 using Revbrrr.Core.Elf;
-using Revbrrr.Services;
+using Revbrrr.Utils;
 
 namespace Revbrrr.Core.Utils;
 
@@ -11,6 +11,6 @@ public class RecentFile(string path, ElfFile file)
 
     public void Show()
     {
-        WindowService.Show(File, Path);
+        WindowUtils.Show(File, Path);
     }
 }

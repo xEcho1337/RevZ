@@ -4,9 +4,9 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 
-namespace Revbrrr.Services;
+namespace Revbrrr.Utils;
 
-public static class FilePicker
+public static class FileUtils
 {
     public static async Task<string?> OpenFileAsync()
     {

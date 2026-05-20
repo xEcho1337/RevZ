@@ -2,7 +2,7 @@
 
 namespace Revbrrr.Core.Decompilation.Model;
 
-public enum SymbolicType { Constant, StackPointer, GlobalPointer, Register, String }
+public enum SymbolicType { Constant, StackPointer, StackValue, GlobalPointer, Register, String }
 
 public class SymbolicValue(string defaultRep)
 {
@@ -14,20 +14,12 @@ public class SymbolicValue(string defaultRep)
     {
     }
 
-    // Factory for constants
     public static SymbolicValue Constant(ulong value) => new(value.ToString()) 
     { 
         Type = SymbolicType.Constant, 
         NumericValue = value 
     };
 
-    // Factory for stack variables
-    public static SymbolicValue StackVar(long offset) => new($"local_{Math.Abs(offset):X}")
-    {
-        Type = SymbolicType.StackPointer,
-        NumericValue = (ulong) Math.Abs(offset)
-    };
-    
     public static SymbolicValue String(string content) => new($"\"{content}\"")
     {
         Type = SymbolicType.String
@@ -42,7 +34,6 @@ public class SymbolicValue(string defaultRep)
     public override string ToString() => Type switch
     {
         SymbolicType.Constant => NumericValue.ToString(),
-        SymbolicType.StackPointer => $"&local_{NumericValue:X}",
         _ => Representation
     };
 }

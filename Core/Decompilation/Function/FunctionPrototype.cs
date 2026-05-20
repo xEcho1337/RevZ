@@ -4,7 +4,26 @@ using Revbrrr.Core.Decompilation.Model;
 
 namespace Revbrrr.Core.Decompilation.Function;
 
-public enum DataType { String, Integer, Pointer, FileStream }
+public enum Primitives { Void, Long, Integer, Short, Char, Double, Float, Boolean }
+
+public record DataType(Primitives primitive, bool pointer)
+{
+    public string GetDataString()
+    {
+        return primitive switch
+        {
+            Primitives.Void => "void",
+            Primitives.Long => "long",
+            Primitives.Integer => "int",
+            Primitives.Short => "short",
+            Primitives.Char => "char",
+            Primitives.Double => "double",
+            Primitives.Float => "float",
+            Primitives.Boolean => "bool",
+            _ => throw new ArgumentOutOfRangeException()
+        } + (pointer ? "*" : "");
+    }
+}
 
 public class FunctionPrototype
 {

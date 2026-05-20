@@ -32,7 +32,7 @@
             
             <ListBox.DataTemplates>
                 <DataTemplate DataType="core:CommentEntry">
-                    <Grid ColumnDefinitions="100,*">
+                    <Grid ColumnDefinitions="100,*" Margin="0, 10, 0, 5">
                         <TextBlock Grid.Column="0"
                                    VerticalAlignment="Center"
                                    Text="{Binding AddressFormatted}"
@@ -51,7 +51,7 @@
                     </Grid>
                 </DataTemplate>
                 
-                <DataTemplate DataType="core:LabelEntry">
+                <DataTemplate DataType="core:FunctionEntry">
                     <Grid ColumnDefinitions="100,*">
                         <TextBlock Grid.Column="0"
                                    VerticalAlignment="Center"
@@ -66,9 +66,32 @@
                                        FontWeight="Bold"
                                        FontSize="14"
                                        FontFamily="{StaticResource CodeFont}"/>
-                            <TextBlock Text=":" Foreground="#DCDCAA" FontFamily="{StaticResource CodeFont}"/>
                         </StackPanel>
                     </Grid>
+                </DataTemplate>
+                
+                <DataTemplate DataType="core:LabelEntry">
+                    <Grid ColumnDefinitions="100,*" Margin="0, 15, 0, 5">
+                        <TextBlock Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding AddressFormatted}"
+                                   FontFamily="{StaticResource CodeFont}"
+                                   Foreground="#444"/>
+                        
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
+                            <TextBlock Text="{Binding Name}" 
+                                       VerticalAlignment="Center"
+                                       Foreground="#aad2dc" 
+                                       FontWeight="Bold"
+                                       FontSize="14"
+                                       FontFamily="{StaticResource CodeFont}"/>
+                            <TextBlock Text=":" Foreground="#aad2dc" FontFamily="{StaticResource CodeFont}"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+                
+                <DataTemplate DataType="core:PaddingEntry">
+                    <Grid ColumnDefinitions="100,*" Margin="0, 10, 0, 5" />
                 </DataTemplate>
 
                 <DataTemplate DataType="core:DataEntry">
@@ -132,12 +155,6 @@
                                                FontFamily="{StaticResource CodeFont}" 
                                                Foreground="#B5CEFF"/>
                                 </DataTemplate>
-                                
-                                <!-- <DataTemplate DataType="core:MiddleCommentOperand"> -->
-                                <!--     <TextBlock Text="{Binding Value}"  -->
-                                <!--                FontFamily="{StaticResource CodeFont}" -->
-                                <!--                Foreground="#999"/> -->
-                                <!-- </DataTemplate> -->
                             </ItemsControl.DataTemplates>
                         </ItemsControl>
                         

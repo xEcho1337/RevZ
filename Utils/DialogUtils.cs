@@ -2,9 +2,9 @@ using System.Threading.Tasks;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
-namespace Revbrrr.Services;
+namespace Revbrrr.Utils;
 
-public static class DialogService
+public static class DialogUtils
 {
     public static async Task ShowErrorAsync(string title, string message)
     {

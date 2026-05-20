@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Revbrrr.ViewModels;
@@ -13,9 +14,17 @@ public partial class ReversingWindow : Window
     {
         InitializeComponent();
 
+        // Hide in-window menu on macOS (use native menu bar instead)
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            var appMenu = this.FindControl<Menu>("AppMenu");
+            if (appMenu != null)
+                appMenu.IsVisible = false;
+        }
+        
         DataContextChanged += OnDataContextChanged;
     }
-
+    
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         _viewModel = DataContext as ReversingViewModel;

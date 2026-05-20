@@ -5,7 +5,6 @@ using System.Linq;
 using Avalonia.Markup.Xaml;
 using Revbrrr.ViewModels;
 using Revbrrr.Views;
-using Revbrrr.Services;
 
 namespace Revbrrr;
 

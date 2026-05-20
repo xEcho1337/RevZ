@@ -64,13 +64,28 @@ public class MemoryOperand(RegisterId? @base, RegisterId? index, RegisterId? seg
         get
         {
             var sizeLabel = Size switch {
-                8 => "byte ptr ",
-                16 => "word ptr ",
-                32 => "dword ptr ",
-                64 => "qword ptr ",
+                8 => "byte ptr",
+                16 => "word ptr",
+                32 => "dword ptr",
+                64 => "qword ptr",
                 _ => ""
             };
-            return $"{sizeLabel}{OperandFormatter.Format(this)}";
+            return $"{sizeLabel} {OperandFormatter.Format(this)}";
+        }
+    }
+
+    public string SizeAsCode
+    {
+        get
+        {
+            var sizeLabel = Size switch {
+                8 => "char",
+                16 => "short",
+                32 => "int",
+                64 => "long",
+                _ => "undefined"
+            };
+            return $"{sizeLabel}";
         }
     }
 }
