@@ -41,31 +41,22 @@ public static class SimpleDecompiler
             list.Add(block.StartAddress);
         }
 
-        var inlinableTargets = incomingJumps.Where(kv => kv.Value == 1).Select(kv => kv.Key).ToHashSet();
-
         writer.OpenBracket($"undefined {functionName}()");
         
         var context = new BlockContext();
         var simulator = new InstructionSimulator(context, dataResolver, writer);
-        var blockMap = blocks.ToDictionary(b => b.StartAddress);
-        var emittedBlocks = new HashSet<ulong>();
 
         foreach (var block in blocks)
         {
             if (block.Instructions.Count == 0) continue;
-            if (emittedBlocks.Contains(block.StartAddress)) continue;
-
+            
             var jumpCount = incomingJumps.GetValueOrDefault(block.StartAddress, 0);
 
             if (jumpCount > 0)
                 writer.OpenBracket($"LABEL_{block.StartAddress:X}");
 
-            Instruction? lastInstr = null;
             foreach (var instr in block.Instructions)
-            {
                 simulator.Simulate(instr);
-                lastInstr = instr;
-            }
             
             if (jumpCount > 0)
                 writer.CloseBracket();
