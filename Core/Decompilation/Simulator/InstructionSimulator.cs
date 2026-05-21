@@ -7,13 +7,13 @@ namespace Revbro.Core.Decompilation.Simulator;
 
 public class InstructionSimulator(BlockContext context, DataResolver dataResolver, CodeWriter writer)
 {
-    public void Simulate(Instruction instr, Instruction? lastInstr)
+    public void Simulate(Instruction instr)
     {
         switch (instr.Mnemonic)
         {
             // common operations.
             case "mov": case "movzx":
-                HandleMov(instr, lastInstr); break;
+                HandleMov(instr); break;
             case "lea":  HandleLea(instr); break;
             case "add": case "sub": 
                 HandleArithmetic(instr); break;
@@ -25,11 +25,12 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
             case "jmp": HandleJmp(instr); break;
             case "je": case "jz": case "jne": case "jnz":
             case "jg": case "jl": case "jge": case "jle":
+            case "jbe": case "jna":
                 HandleJcc(instr); break;
         }
     }
 
-    private void HandleMov(Instruction instr, Instruction? lastInstr)
+    private void HandleMov(Instruction instr)
     {
         var dest = instr.Operands[0];
         var src = instr.Operands[1];
@@ -48,8 +49,8 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
                 break;
             case RegisterOperand regDest when src is MemoryOperand mem:
                 // examples:
-                // movzx   eax, [rbp + rax - 0x210]
-                // movzx   eax, [rbp - 0x210]
+                // mov  eax, [rbp + rax - 0x210]
+                // mov  eax, [rbp - 0x210]
                 var val = context.ReadMemory(dataResolver, mem, instr.Address, instr.Length);
                 context.SetRegister(regDest.Formatted, val);
                 break;
@@ -59,13 +60,21 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
 
                 context.WriteMemory(memDest, assignedValue);
                 
-                // if (ShouldEmitStackAssignment(lastInstr, memDest))
+                var slot = context.GetOrCreateStackSlot(memDest.Displacement, memDest.Size);
+                var target = context.GetStackValue(memDest.Displacement, memDest.Size);
+                
+                slot.Write(slot.ValueSymbol(), memDest.Size);
+                
+                var symbolic = context.ReadMemory(dataResolver, memDest, instr.Address, instr.Length);
+                
+                switch (src)
                 {
-                    var slot = context.GetOrCreateStackSlot(memDest.Displacement, memDest.Size);
-                    var target = context.GetStackValue(memDest.Displacement, memDest.Size);
-                    
-                    writer.WriteLine($"{memDest.SizeAsCode} {target} = {assignedValue};");
-                    slot.Write(slot.ValueSymbol(), memDest.Size);
+                    case ImmediateOperand:
+                        writer.WriteLine($"{symbolic} = {src.Formatted};");
+                        break;
+                    case RegisterOperand:
+                        writer.WriteLine($"{memDest.SizeAsCode} {target} = {assignedValue};");
+                        break;
                 }
                 
                 break;
@@ -262,11 +271,6 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
         _ => null
     };
 
-    private static bool ShouldEmitStackAssignment(Instruction? lastInstr, MemoryOperand memDest)
-    {
-        return lastInstr is { Mnemonic: "call" } && memDest.Base is RegisterId.RBP or RegisterId.RSP;
-    }
-
     private static string BuildCallExpression(string funcName, List<string> args)
     {
         return $"{funcName}({string.Join(", ", args)})";
@@ -284,14 +288,23 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
         {
             "je" or "jz"   => "==",
             "jne" or "jnz" => "!=",
-            "jg"           => ">",
-            "jl"           => "<",
-            "jge"          => ">=",
-            "jle"          => "<=",
-            _              => "?"
+
+            // signed
+            "jg"  => ">",
+            "jl"  => "<",
+            "jge" => ">=",
+            "jle" => "<=",
+
+            // unsigned
+            "ja"  => "> (unsigned)",
+            "jb"  => "< (unsigned)",
+            "jae" => ">= (unsigned)",
+            "jbe" or "jna" => "<= (unsigned)",
+
+            _ => "?"
         };
     }
-
+    
     private static ulong GetJumpTarget(Instruction instr)
     {
         return instr.Operands[0] switch

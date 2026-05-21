@@ -166,12 +166,11 @@ public class SimpleCommand : ICommand
     {
         try
         {
-            Console.WriteLine($"[SimpleCommand] Executing menu action at {DateTime.Now}");
             _action();
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[SimpleCommand] Exception: {ex}");
+            Console.Error.WriteLine($"Exception: {ex}");
             throw;
         }
     }

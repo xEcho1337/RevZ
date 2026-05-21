@@ -63,7 +63,7 @@ public static class SimpleDecompiler
             Instruction? lastInstr = null;
             foreach (var instr in block.Instructions)
             {
-                simulator.Simulate(instr, lastInstr);
+                simulator.Simulate(instr);
                 lastInstr = instr;
             }
             
@@ -76,20 +76,6 @@ public static class SimpleDecompiler
         writer.CloseBracket();
         
         return writer.Text;
-    }
-
-    private static string GetConditionOperator(string mnemonic)
-    {
-        return mnemonic switch
-        {
-            "je" or "jz"   => "==",
-            "jne" or "jnz" => "!=",
-            "jg"           => ">",
-            "jl"           => "<",
-            "jge"          => ">=",
-            "jle"          => "<=",
-            _              => "?"
-        };
     }
 
     public static bool IsJumpMnemonic(Instruction instr)
