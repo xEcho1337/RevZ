@@ -14,7 +14,7 @@ namespace Revbro.Views.Panels;
 public partial class DisassemblyToolView : UserControl
 {
     private ListBox? _disassemblyList;
-    private Revbro.ViewModels.ReversingViewModel? _viewModel;
+    private ViewModels.ReversingViewModel? _viewModel;
     private Control? _rootControl;
 
     public DisassemblyToolView()
@@ -50,7 +50,7 @@ public partial class DisassemblyToolView : UserControl
     private void HookViewModel()
     {
         var rootVm = (_rootControl ?? TopLevel.GetTopLevel(this) as Control)?.DataContext
-            as Revbro.ViewModels.ReversingViewModel;
+            as ViewModels.ReversingViewModel;
 
         if (ReferenceEquals(_viewModel, rootVm))
             return;
@@ -58,11 +58,9 @@ public partial class DisassemblyToolView : UserControl
         UnhookViewModel();
         _viewModel = rootVm;
 
-        if (_viewModel != null)
-        {
-            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-            ScrollToSelectedFunction();
-        }
+        if (_viewModel == null) return;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ScrollToSelectedFunction();
     }
 
     private void UnhookViewModel()
@@ -75,15 +73,14 @@ public partial class DisassemblyToolView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Revbro.ViewModels.ReversingViewModel.SelectedFunction))
+        switch (e.PropertyName)
         {
-            ScrollToSelectedFunction();
-            return;
-        }
-
-        if (e.PropertyName == nameof(Revbro.ViewModels.ReversingViewModel.SelectedSection))
-        {
-            ScrollToSelectedSection();
+            case nameof(ViewModels.ReversingViewModel.SelectedFunction):
+                ScrollToSelectedFunction();
+                return;
+            case nameof(ViewModels.ReversingViewModel.SelectedSection):
+                ScrollToSelectedSection();
+                break;
         }
     }
 

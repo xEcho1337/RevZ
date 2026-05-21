@@ -5,16 +5,14 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using AvaloniaEdit.Document;
-using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
-using Dock.Model.Mvvm;
 using Revbro.Core;
 using Revbro.Core.Elf;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
 using Revbro.Core.Utils;
 using Revbro.Core.Decompilation;
-using Revbro.ViewModels.Panels;
+using Revbro.Theme;
 
 namespace Revbro.ViewModels;
 
@@ -74,12 +72,55 @@ public class ReversingViewModel : ViewModelBase
 
     public IRootDock Layout { get; set; }
     public DockFactory DockFactory { get; }
-    public ControlFlowGraphToolViewModel? ControlFlowGraphTool { get; set; }
     
     private readonly ElfFile _file;
     private readonly Dictionary<ulong, List<InstructionEntry>> _functionBodies;
     private readonly Dictionary<string, string> _cachedDecompilations;
     private int _decompileVersion;
+
+    public bool IsGraphMode { get; set; }
+
+    private DecompilerTheme _currentTheme = ThemeManager.Current;
+    public DecompilerTheme CurrentTheme
+    {
+        get => _currentTheme;
+        set
+        {
+            if (ReferenceEquals(_currentTheme, value)) return;
+
+            _currentTheme = value;
+            OnPropertyChanged(nameof(CurrentTheme));
+            OnPropertyChanged(nameof(IsOceanTheme));
+            OnPropertyChanged(nameof(IsGithubDarkTheme));
+            OnPropertyChanged(nameof(IsHelloKittyTheme));
+
+            if (!ReferenceEquals(ThemeManager.Current, value))
+                ThemeManager.Current = value;
+        }
+    }
+
+    public bool IsOceanTheme
+    {
+        get => ReferenceEquals(CurrentTheme, Themes.Ocean);
+        set { if (value) CurrentTheme = Themes.Ocean; }
+    }
+
+    public bool IsGithubDarkTheme
+    {
+        get => ReferenceEquals(CurrentTheme, Themes.GitHubDark);
+        set { if (value) CurrentTheme = Themes.GitHubDark; }
+    }
+
+    public bool IsHelloKittyTheme
+    {
+        get => ReferenceEquals(CurrentTheme, Themes.VsCodeDark);
+        set { if (value) CurrentTheme = Themes.VsCodeDark; }
+    }
+
+    // Commands for in-window menu fallback
+    public System.Windows.Input.ICommand SetOceanThemeCommand { get; }
+    public System.Windows.Input.ICommand SetGithubDarkThemeCommand { get; }
+    public System.Windows.Input.ICommand SetHelloKittyThemeCommand { get; }
 
     private readonly LlmClient _llmClient;
 
@@ -96,8 +137,17 @@ public class ReversingViewModel : ViewModelBase
         LineEntries = GetEntries();
         _functionBodies = GetBodies();
 
-        _cachedDecompilations = [];
+        _cachedDecompilations = new Dictionary<string, string>();
         
+        // Initialize commands
+        SetOceanThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.Ocean);
+        SetGithubDarkThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.GitHubDark);
+        SetHelloKittyThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.VsCodeDark);
+
+        // Sync initial theme with global manager
+        _currentTheme = ThemeManager.Current;
+        ThemeManager.ThemeChanged += OnThemeManagerChanged;
+
         DockFactory = new DockFactory(this);
         
         Layout = DockFactory.CreateLayout();
@@ -113,7 +163,16 @@ public class ReversingViewModel : ViewModelBase
         await DecompileFunctionAsync(label.Address, label.Name);
     }
 
-    public bool IsGraphMode { get; set; }
+    private void OnThemeManagerChanged()
+    {
+        var t = ThemeManager.Current;
+        if (ReferenceEquals(_currentTheme, t)) return;
+        _currentTheme = t;
+        OnPropertyChanged(nameof(CurrentTheme));
+        OnPropertyChanged(nameof(IsOceanTheme));
+        OnPropertyChanged(nameof(IsGithubDarkTheme));
+        OnPropertyChanged(nameof(IsHelloKittyTheme));
+    }
     
     public void ResetLayoutCommand()
     {
@@ -130,7 +189,6 @@ public class ReversingViewModel : ViewModelBase
     {
         if (!_functionBodies.TryGetValue(function.Address, out var body))
         {
-            ControlFlowGraphTool?.LoadFromBlocks([]);
             DecompiledCode = $"/* No instructions found for {function.Name} at 0x{function.Address:X} */";
             return;
         }
@@ -140,7 +198,6 @@ public class ReversingViewModel : ViewModelBase
             .ToList();
 
         var blocks = ControlFlowGraphBuilder.Build(instructions);
-        ControlFlowGraphTool?.LoadFromBlocks(blocks);
         await DecompileFunctionAsync(function.Address, function.Name);
     }
 

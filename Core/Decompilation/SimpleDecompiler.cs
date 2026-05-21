@@ -43,8 +43,7 @@ public static class SimpleDecompiler
 
         var inlinableTargets = incomingJumps.Where(kv => kv.Value == 1).Select(kv => kv.Key).ToHashSet();
 
-        writer.WriteLine($"undefined {functionName}()");
-        writer.OpenBracket();
+        writer.OpenBracket($"undefined {functionName}()");
         
         var context = new BlockContext();
         var simulator = new InstructionSimulator(context, dataResolver, writer);
@@ -59,44 +58,19 @@ public static class SimpleDecompiler
             var jumpCount = incomingJumps.GetValueOrDefault(block.StartAddress, 0);
 
             if (jumpCount > 0)
-            {
-                writer.WriteLine($"LABEL_{block.StartAddress:X}:");
-                writer.Indent();
-            }
+                writer.OpenBracket($"LABEL_{block.StartAddress:X}");
 
             Instruction? lastInstr = null;
-            for (var j = 0; j < block.Instructions.Count; j++)
+            foreach (var instr in block.Instructions)
             {
-                var instr = block.Instructions[j];
-
-                if (IsJumpMnemonic(instr) && TryGetJumpTarget(instr, addressSet, out var target) 
-                                          && instr.Mnemonic == "jmp" && j == block.Instructions.Count - 1 
-                                          && inlinableTargets.Contains(target) && !emittedBlocks.Contains(target))
-                {
-                    // Only inline simple unconditional jumps at end-of-block where target is single-predecessor
-                    if (blockMap.TryGetValue(target, out var targetBlock) && targetBlock.Instructions.All(ti => !IsJumpMnemonic(ti)))
-                    {
-                        emittedBlocks.Add(target);
-                        // simulate target block instructions inline
-                        Instruction? innerLast = null;
-                        foreach (var tInstr in targetBlock.Instructions)
-                        {
-                            simulator.Simulate(tInstr, innerLast);
-                            innerLast = tInstr;
-                        }
-                        lastInstr = innerLast ?? lastInstr;
-
-                        continue; // skip emitting the jmp itself
-                    }
-                }
-
                 simulator.Simulate(instr, lastInstr);
                 lastInstr = instr;
             }
             
-            writer.WriteLine(""); // empty line for readability
+            if (jumpCount > 0)
+                writer.CloseBracket();
             
-            if (jumpCount > 0) writer.Unindent();
+            writer.WriteLine("");
         }
         
         writer.CloseBracket();

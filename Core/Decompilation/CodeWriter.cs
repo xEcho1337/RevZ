@@ -21,6 +21,12 @@ public class CodeWriter
         _buffer.Append(text);
     }
     
+    public void OpenBracket(string preText)
+    {
+        WriteLine(preText + " {");
+        Indent();
+    }
+
     public void OpenBracket()
     {
         WriteLine("{");

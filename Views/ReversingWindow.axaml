@@ -11,39 +11,6 @@
         Background="#101010" Foreground="White"
         ExtendClientAreaToDecorationsHint="True">
     
-    <NativeMenu.Menu>
-        <NativeMenu>
-            <NativeMenuItem Header="File" IsEnabled="true">
-                <NativeMenu>                    
-                    <NativeMenuItem Header="Open…" Gesture="Meta+O" />
-                </NativeMenu>
-            </NativeMenuItem>
-            
-            <NativeMenuItem Header="Edit" IsEnabled="true">
-                <NativeMenu>
-                    <NativeMenuItem Header="Copy" Gesture="Meta+C" />
-                    <NativeMenuItem Header="Find" Gesture="Meta+F" />
-                    <NativeMenuItemSeparator />
-                    <NativeMenuItem Header="Go to Address..." Gesture="Meta+G" />
-                </NativeMenu>
-            </NativeMenuItem>
-            
-            <NativeMenuItem Header="View" IsEnabled="True">
-                <NativeMenu>
-                    <NativeMenuItem Header="Graph Mode" IsChecked="{Binding IsGraphMode}"/>
-                    <NativeMenuItemSeparator />
-                    <NativeMenuItem Header="Reset Layout" Command="{Binding ResetLayoutCommand}" />
-                </NativeMenu>
-            </NativeMenuItem>
-            
-            <NativeMenuItem Header="Help" IsEnabled="True">
-                <NativeMenu>
-                    <NativeMenuItem Header="About Revbro" />
-                    <NativeMenuItem Header="Check for Updates..." />
-                </NativeMenu>
-            </NativeMenuItem>
-        </NativeMenu>
-    </NativeMenu.Menu>
     
     <Window.Resources>
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
@@ -94,9 +61,6 @@
         <DataTemplate DataType="{x:Type panels:DecompilerToolViewModel}">
             <panelViews:DecompilerToolView/>
         </DataTemplate>
-        <DataTemplate DataType="{x:Type panels:ControlFlowGraphToolViewModel}">
-            <panelViews:ControlFlowGraphToolView/>
-        </DataTemplate>
     </Window.DataTemplates>
 
     <Grid RowDefinitions="Auto,*" Background="Transparent" Margin="0, 5, 0, 0">
@@ -124,6 +88,7 @@
                 </MenuItem>
             
                 <MenuItem Header="_View" CornerRadius="5">
+                    <MenuItem Header="_Themes" x:Name="ThemesSubMenuPlaceholder" />
                     <MenuItem Header="_Graph Mode" IsChecked="{Binding IsGraphMode}">
                         <MenuItem.Icon>
                             <CheckBox IsChecked="{Binding IsGraphMode}" BorderThickness="0" IsHitTestVisible="False"/>

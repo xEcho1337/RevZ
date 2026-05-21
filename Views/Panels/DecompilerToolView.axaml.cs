@@ -43,6 +43,10 @@ public partial class DecompilerToolView : UserControl
         editor.TextArea.ReadOnlySectionProvider = new SmartWhitespaceSectionProvider(editor.Document);
         editor.TextArea.TextEntering += TextArea_TextEntering;
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
+
+        // live update when theme changes
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        ThemeManager.ThemeChanged += OnThemeChanged;
         
         _editorConfigured = true;
     }
@@ -50,8 +54,13 @@ public partial class DecompilerToolView : UserControl
     private void OnDecompilerEditorDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         if (_editor == null) return;
+        
         _editor.TextArea.TextEntering -= TextArea_TextEntering;
         _editor.TextArea.RemoveHandler(KeyDownEvent, TextArea_KeyDown);
+
+        // unsubscribe theme updates
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+
         _editor = null;
     }
 
@@ -69,6 +78,23 @@ public partial class DecompilerToolView : UserControl
         if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
         {
             e.Handled = true;
+        }
+    }
+
+    private void OnThemeChanged()
+    {
+        // Force the editor to re-colorize using the new ThemeManager.Current
+        try
+        {
+            if (_editor == null) return;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _editor.TextArea.TextView.Redraw();
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[DecompilerToolView] Theme change handling failed: {ex}");
         }
     }
 

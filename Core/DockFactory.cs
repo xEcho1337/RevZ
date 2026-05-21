@@ -11,19 +11,13 @@ namespace Revbro.Core;
 
 public class DockFactory(ReversingViewModel context) : Factory
 {
-    private ControlFlowGraphToolViewModel? _cfgTool;
-
     public override IRootDock CreateLayout()
     {
         var functionsTool = new FunctionsToolViewModel();
         var sectionsTool = new SectionsToolViewModel();
         var disasmTool = new DisassemblyToolViewModel();
         var decompTool = new DecompilerToolViewModel();
-        var cfgTool = new ControlFlowGraphToolViewModel();
-
-        context.ControlFlowGraphTool = cfgTool;
-        _cfgTool = cfgTool;
-
+        
         ToolDock CreateToolDock(Tool tool, double proportion)
         {
             return new ToolDock
@@ -43,7 +37,6 @@ public class DockFactory(ReversingViewModel context) : Factory
         var splitter0 = new ProportionalDockSplitter();
         var splitter1 = new ProportionalDockSplitter();
         var splitter2 = new ProportionalDockSplitter();
-        var splitter3 = new ProportionalDockSplitter();
 
         var leftSidebar = new ProportionalDock
         {
@@ -87,8 +80,7 @@ public class DockFactory(ReversingViewModel context) : Factory
             [ "Functions" ] = () => context,
             [ "Sections" ] = () => context,
             [ "Disassembly" ] = () => context,
-            [ "Decompiler" ] = () => context,
-            [ "ControlFlowGraph" ] = () => _cfgTool ?? (object)context,
+            [ "Decompiler" ] = () => context
         }!;
         
         base.InitLayout(layout);

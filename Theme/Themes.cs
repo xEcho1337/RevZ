@@ -12,11 +12,11 @@ public struct Themes
         Numbers = "#79C0FF",
         Strings = "#A5D6FF",
         Comments = "#8B949E",
-        Labels = "#E3B341",
-        Variables = "#FFA657",
+        Labels = "#ffe8ab",
+        Variables = "#E6EDF3",
         Segments = "#ffb8f8"
     };
-    
+
     public static readonly DecompilerTheme VsCodeDark = new()
     {
         Default = "#d4d4d4",

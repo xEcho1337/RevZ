@@ -7,77 +7,75 @@ using System.Text.RegularExpressions;
 
 public class DecompilerColorizer : DocumentColorizingTransformer
 {
-    private readonly DecompilerTheme _theme = Themes.Ocean;
+    private DecompilerTheme Theme => ThemeManager.Current;
     
     protected override void ColorizeLine(DocumentLine line)
     {
         var lineStart = line.Offset;
-        var lineEnd = line.EndOffset;
-
         var text = CurrentContext.Document.GetText(line);
 
         // Default foreground
         Match(lineStart, text,
             "([a-zA-Z0-9_]*)",
-            _theme.Default);
+            Theme.Default);
         // Comments
         Match(lineStart, text,
             @"//.*|/\*[\s\S]*?\*/",
-            _theme.Comments);
+            Theme.Comments);
 
         // Strings / chars
         Match(lineStart, text,
             @"""(\\""|[^""])*""|'(\\'|[^'])*'",
-            _theme.Strings);
+            Theme.Strings);
         
         // Segments
         Match(lineStart, text,
             "(fs|gs|cs|ss|ds|es)",
-            _theme.Segments,
+            Theme.Segments,
             groupIndex: 0);
         
         // Keywords
         Match(lineStart, text,
             @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
-            _theme.Keywords);
+            Theme.Keywords);
 
         // Primitive types
         Match(lineStart, text,
             @"\b(undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\b",
-            _theme.Types);
+            Theme.Types);
         
         // Variable declarations
         Match(lineStart, text,
             @"\b(?:undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b",
-            _theme.Variables,
+            Theme.Variables,
             groupIndex: 1);
         
         // Variable assignments
         Match(lineStart, text,
             @"\b([a-zA-Z_][a-zA-Z0-9_]*)\b\s*=",
-            _theme.Variables,
+            Theme.Variables,
             groupIndex: 1);
 
         // Numbers
         Match(lineStart, text,
             @"\b(0x[0-9a-fA-F]+|\d+)\b",
-            _theme.Numbers);
+            Theme.Numbers);
 
         // Labels
         Match(lineStart, text,
             @"\b(LABEL_[a-zA-Z0-9_]+)\b",
-            _theme.Labels);
+            Theme.Labels);
 
         // Function signatures
         Match(lineStart, text,
             @"^\s*[a-zA-Z_][a-zA-Z0-9_\s\*]*\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)",
-            _theme.Signatures,
+            Theme.Signatures,
             groupIndex: 1);
 
         // Function calls
         Match(lineStart, text,
             @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?=\()",
-            _theme.FunctionCalls,
+            Theme.FunctionCalls,
             groupIndex: 1);
     }
     
