@@ -193,9 +193,11 @@ public partial class DisassemblyToolView : UserControl
 
         if (!string.IsNullOrEmpty(textToCopy))
         {
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.CreateText(textToCopy));
             TopLevel.GetTopLevel(this)?
                 .Clipboard?
-                .SetTextAsync(textToCopy);
+                .SetDataAsync(data);
         }
     }
 
