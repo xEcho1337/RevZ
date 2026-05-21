@@ -80,7 +80,7 @@ public class ReversingViewModel : ViewModelBase
 
     public bool IsGraphMode { get; set; }
 
-    private DecompilerTheme _currentTheme = ThemeManager.Current;
+    private DecompilerTheme _currentTheme;
     public DecompilerTheme CurrentTheme
     {
         get => _currentTheme;
@@ -89,7 +89,7 @@ public class ReversingViewModel : ViewModelBase
             if (ReferenceEquals(_currentTheme, value)) return;
 
             _currentTheme = value;
-            OnPropertyChanged(nameof(CurrentTheme));
+            OnPropertyChanged();
             OnPropertyChanged(nameof(IsOceanTheme));
             OnPropertyChanged(nameof(IsGithubDarkTheme));
             OnPropertyChanged(nameof(IsHelloKittyTheme));
@@ -113,8 +113,8 @@ public class ReversingViewModel : ViewModelBase
 
     public bool IsHelloKittyTheme
     {
-        get => ReferenceEquals(CurrentTheme, Themes.VsCodeDark);
-        set { if (value) CurrentTheme = Themes.VsCodeDark; }
+        get => ReferenceEquals(CurrentTheme, Themes.HelloKitty);
+        set { if (value) CurrentTheme = Themes.HelloKitty; }
     }
 
     // Commands for in-window menu fallback
@@ -142,7 +142,7 @@ public class ReversingViewModel : ViewModelBase
         // Initialize commands
         SetOceanThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.Ocean);
         SetGithubDarkThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.GitHubDark);
-        SetHelloKittyThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.VsCodeDark);
+        SetHelloKittyThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.HelloKitty);
 
         // Sync initial theme with global manager
         _currentTheme = ThemeManager.Current;

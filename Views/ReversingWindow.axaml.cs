@@ -98,28 +98,37 @@ public partial class ReversingWindow : Window
         try
         {
             var appMenu = this.FindControl<Menu>("AppMenu");
-            if (appMenu != null)
+            var themesPlaceholder = appMenu?.FindControl<MenuItem>("ThemesSubMenuPlaceholder");
+            
+            if (themesPlaceholder == null) return;
+            
+            // Ensure Items collection
+            themesPlaceholder.Items.Clear();
+
+            var ocean = new MenuItem { Header = "_Ocean", Command = _viewModel.SetOceanThemeCommand };
+            ocean.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsOceanTheme))
             {
-                var themesPlaceholder = appMenu.FindControl<MenuItem>("ThemesSubMenuPlaceholder");
-                if (themesPlaceholder != null)
-                {
-                    // Ensure Items collection
-                    themesPlaceholder.Items.Clear();
+                Source = _viewModel, 
+                Mode = Avalonia.Data.BindingMode.TwoWay
+            });
 
-                    var ocean = new MenuItem { Header = "_Ocean", Command = _viewModel.SetOceanThemeCommand };
-                    ocean.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsOceanTheme)) { Source = _viewModel, Mode = Avalonia.Data.BindingMode.TwoWay });
+            var github = new MenuItem { Header = "_Github Dark", Command = _viewModel.SetGithubDarkThemeCommand };
+            github.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsGithubDarkTheme))
+            {
+                Source = _viewModel, 
+                Mode = Avalonia.Data.BindingMode.TwoWay
+            });
 
-                    var github = new MenuItem { Header = "_Github Dark", Command = _viewModel.SetGithubDarkThemeCommand };
-                    github.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsGithubDarkTheme)) { Source = _viewModel, Mode = Avalonia.Data.BindingMode.TwoWay });
+            var hello = new MenuItem { Header = "_Hello Kitty", Command = _viewModel.SetHelloKittyThemeCommand };
+            hello.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsHelloKittyTheme))
+            {
+                Source = _viewModel, 
+                Mode = Avalonia.Data.BindingMode.TwoWay
+            });
 
-                    var hello = new MenuItem { Header = "_Hello Kitty", Command = _viewModel.SetHelloKittyThemeCommand };
-                    hello.Bind(MenuItem.IsCheckedProperty, new Avalonia.Data.Binding(nameof(ReversingViewModel.IsHelloKittyTheme)) { Source = _viewModel, Mode = Avalonia.Data.BindingMode.TwoWay });
-
-                    themesPlaceholder.Items.Add(ocean);
-                    themesPlaceholder.Items.Add(github);
-                    themesPlaceholder.Items.Add(hello);
-                }
-            }
+            themesPlaceholder.Items.Add(ocean);
+            themesPlaceholder.Items.Add(github);
+            themesPlaceholder.Items.Add(hello);
         }
         catch (Exception ex)
         {
@@ -140,7 +149,7 @@ public partial class ReversingWindow : Window
         var cur = ThemeManager.Current;
         if (_oceanItem != null) _oceanItem.IsChecked = ReferenceEquals(cur, Themes.Ocean);
         if (_githubItem != null) _githubItem.IsChecked = ReferenceEquals(cur, Themes.GitHubDark);
-        if (_helloItem != null) _helloItem.IsChecked = ReferenceEquals(cur, Themes.VsCodeDark);
+        if (_helloItem != null) _helloItem.IsChecked = ReferenceEquals(cur, Themes.HelloKitty);
     }
 }
 

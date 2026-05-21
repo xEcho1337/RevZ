@@ -4,33 +4,33 @@ public struct Themes
 {
     public static readonly DecompilerTheme GitHubDark = new()
     {
-        Default = "#E6EDF3",
-        FunctionCalls = "#D2A8FF",
-        Signatures = "#D2A8FF",
-        Keywords = "#FF7B72",
-        Types = "#79C0FF",
-        Numbers = "#79C0FF",
-        Strings = "#A5D6FF",
-        Comments = "#8B949E",
+        Default = "#e6edf3",
+        FunctionCalls = "#d2a8ff",
+        Signatures = "#d2a8ff",
+        Keywords = "#ff7b72",
+        Types = "#79c0ff",
+        Numbers = "#79c0ff",
+        Strings = "#a5d6ff",
+        Comments = "#7d8590",
         Labels = "#ffe8ab",
-        Variables = "#E6EDF3",
+        Variables = "#e6edf3",
         Segments = "#ffb8f8"
     };
 
-    public static readonly DecompilerTheme VsCodeDark = new()
+    public static readonly DecompilerTheme HelloKitty = new()
     {
-        Default = "#d4d4d4",
-        FunctionCalls = "#dcdcaa",
-        Signatures = "#dcdcaa",
+        Default = "#ffffff",
+        FunctionCalls = "#ff69b4",
+        Signatures = "#ff69b4",
 
-        Keywords = "#569cd6",
-        Types = "#4ec9b0",
-        Numbers = "#b5cea8",
-        Strings = "#ce9178",
-        Comments = "#6a9955",
-        Labels = "#c586c0",
-        Variables = "#9CDCFE",
-        Segments = "#ffb8f8"
+        Keywords = "#ffe8ab",
+        Types = "#ffa8f1",
+        Numbers = "#ffa8f1",
+        Strings = "#ffa5cb",
+        Comments = "#7d8590",
+        Labels = "#d569ff",
+        Variables = "#ffffff",
+        Segments = "#ff7b72"
     };
     
     public static readonly DecompilerTheme Ocean = new()
