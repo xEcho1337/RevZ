@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:panelsvm="using:Revbro.ViewModels.Panels"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="600"
+             x:Class="Revbro.Views.Panels.ChatToolView"
+             x:DataType="chat:ChatToolViewModel"
+             xmlns:local="using:Revbro.Views.Panels"
+             xmlns:chat="clr-namespace:Revbro.ViewModels.Panels.Chat"
+             Background="Transparent">
+    <UserControl.Resources>
+        <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+        <local:BoolToAlignmentConverter x:Key="BoolToAlignmentConverter" />
+    </UserControl.Resources>
+    <Grid RowDefinitions="*, Auto" Margin="8">
+        <ScrollViewer Name="MessagesScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl Name="MessagesPanel" ItemsSource="{Binding ViewModel.Messages}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type chat:ChatMessage}">
+                        <Border Padding="10" 
+                                CornerRadius="8" 
+                                Margin="6" 
+                                Background="{Binding IsUser, Converter={StaticResource BoolToBrushConverter}}" 
+                                HorizontalAlignment="{Binding IsUser, Converter={StaticResource BoolToAlignmentConverter}}" 
+                                MaxWidth="320">
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="White"/>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBox x:Name="InputBox" 
+                 Grid.Row="1" 
+                 Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                 AcceptsReturn="False" 
+                 HorizontalAlignment="Stretch" 
+                 VerticalAlignment="Center" 
+                 MinHeight="28" 
+                 KeyDown="InputBox_OnKeyDown" />
+    </Grid>
+</UserControl>

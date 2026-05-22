@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using AvaloniaEdit.Document;
+using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Revbro.Core;
 using Revbro.Core.Elf;
@@ -12,11 +13,12 @@ using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
 using Revbro.Core.Utils;
 using Revbro.Core.Decompilation;
+using Revbro.Core.Llm;
 using Revbro.Theme;
 
 namespace Revbro.ViewModels;
 
-public class ReversingViewModel : ViewModelBase
+public partial class ReversingViewModel : ViewModelBase
 {
     public List<ElfFunction> Functions { get; }
     public List<ElfSection> Sections { get; }
@@ -123,6 +125,7 @@ public class ReversingViewModel : ViewModelBase
     public System.Windows.Input.ICommand SetHelloKittyThemeCommand { get; }
 
     private readonly LlmClient _llmClient;
+    public LlmClient LlmClient => _llmClient;
 
     public ReversingViewModel(ElfFile file, LlmClient llmClient)
     {
@@ -140,9 +143,9 @@ public class ReversingViewModel : ViewModelBase
         _cachedDecompilations = new Dictionary<string, string>();
         
         // Initialize commands
-        SetOceanThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.Ocean);
-        SetGithubDarkThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.GitHubDark);
-        SetHelloKittyThemeCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CurrentTheme = Themes.HelloKitty);
+        SetOceanThemeCommand = new RelayCommand(() => CurrentTheme = Themes.Ocean);
+        SetGithubDarkThemeCommand = new RelayCommand(() => CurrentTheme = Themes.GitHubDark);
+        SetHelloKittyThemeCommand = new RelayCommand(() => CurrentTheme = Themes.HelloKitty);
 
         // Sync initial theme with global manager
         _currentTheme = ThemeManager.Current;
@@ -174,15 +177,47 @@ public class ReversingViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsHelloKittyTheme));
     }
     
-    public void ResetLayoutCommand()
+    [RelayCommand]
+    public void ResetLayout()
     {
         Layout = DockFactory.CreateLayout();
         DockFactory.InitLayout(Layout);
     }
 
-    public void OpenFileCommand()
+    [RelayCommand]
+    private void OpenFile()
     {
-        
+        // TODO
+    }
+
+    [RelayCommand]
+    private void ToggleFunctionsDock()
+    {
+        DockFactory.FunctionsTool.IsOpen = !DockFactory.FunctionsTool.IsOpen;
+    }
+    
+    [RelayCommand]
+    private void ToggleSectionsDock()
+    {
+        DockFactory.SectionsTool.IsOpen = !DockFactory.SectionsTool.IsOpen;
+    }
+    
+    [RelayCommand]
+    private void ToggleCodeDock()
+    {
+        DockFactory.DecompTool.IsOpen = !DockFactory.DecompTool.IsOpen;
+    }
+    
+    [RelayCommand]
+    private void ToggleAsmDock()
+    {
+        DockFactory.DisasmTool.IsOpen = !DockFactory.DisasmTool.IsOpen;
+    }
+    
+    [RelayCommand]
+    private void ToggleChatDock()
+    {
+        DockFactory.ChatTool.IsOpen = !DockFactory.ChatTool.IsOpen;
     }
     
     private async Task OnFunctionSelected(ElfFunction function)
@@ -232,40 +267,18 @@ public class ReversingViewModel : ViewModelBase
             DecompiledCode = $"/* Decompiling {functionName}... */";
 
             var raw = SimpleDecompiler.Decompile(_file, instructions, functionName);
-            var final = raw;
 
-            if (_llmClient is { IsConfigured: true, IsEnabled: true })
-            {
-                try
-                {
-                    DecompiledCode = $"/* Refining {functionName}... */";
-                    final = await _llmClient.RefinePseudoCode(raw);
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"LLM refinement failed for {functionName} @ 0x{address:X}");
-                    Console.Error.WriteLine(ex);
-                    final = raw;
-                }
-            }
+            if (version != _decompileVersion) return;
 
-            if (version != _decompileVersion)
-            {
-                return;
-            }
-
-            DecompiledCode = final;
-            _cachedDecompilations[functionName] = final;
+            DecompiledCode = raw;
+            _cachedDecompilations[functionName] = raw;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Decompilation failed for {functionName} @ 0x{address:X}");
             Console.Error.WriteLine(ex);
 
-            if (version != _decompileVersion)
-            {
-                return;
-            }
+            if (version != _decompileVersion) return;
 
             DecompiledCode =
                 $"/* Decompilation error for {functionName} @ 0x{address:X}\n" +

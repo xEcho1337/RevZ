@@ -76,7 +76,7 @@ public partial class ReversingWindow : Window
         viewSub.Add(graphItem);
 
         var resetLayout = new NativeMenuItem("Reset Layout") { IsEnabled = true };
-        resetLayout.Command = new SimpleCommand(() => { _viewModel.ResetLayoutCommand(); });
+        resetLayout.Command = new SimpleCommand(() => { _viewModel.ResetLayout(); });
         viewSub.Add(new NativeMenuItemSeparator());
         viewSub.Add(resetLayout);
 

@@ -1,12 +1,13 @@
-﻿using System;
-using System.Threading.Tasks;
-using Revbro.Core.LLM;
-
-namespace Revbro.Core;
-
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading.Tasks;
+using Revbro.Core.LLM;
+
+namespace Revbro.Core.Llm;
 
 public class LlmClient
 {
@@ -32,42 +33,39 @@ public class LlmClient
         !string.IsNullOrWhiteSpace(_config.BaseUrl) &&
         !string.IsNullOrWhiteSpace(_config.Model);
 
-    public bool IsEnabled { get; set; } = false;
+    public bool IsEnabled { get; set; } = true;
 
-    public async Task<string> RefinePseudoCode(string pseudoCode)
+    public async Task<string> Chat(IEnumerable<(string role, string content)> conversation)
     {
-        const string system = """
-                              Refine the following C-like pseudo-code into cleaner, more readable C-like code.
-                              
-                              Rules:
-                              - Preserve semantics exactly
-                              - Output ONLY code (no explanations, no comments)
-                              - Replace gotos with structured control flow when safe
-                              - Keep identifiers stable unless you can improve readability safely
-                              - Do not invent new behavior
-                              - Do not truncate
-                              """;
+        var list = conversation
+            .Where(p => !string.IsNullOrWhiteSpace(p.content))
+            .Select(p => new { role = p.role.ToLowerInvariant(), content = p.content })
+            .ToList<object>();
 
-        return await SendPrompt(system, pseudoCode);
+        // ensure system prompt exists
+        if (list.All(m => ((dynamic)m).role != "system"))
+            list.Insert(0, new { role = "system", content = "You are a helpful assistant. Answer concisely." });
+        
+
+        const int maxMessages = 41;
+        
+        if (list.Count <= maxMessages)
+            return await SendMessagesAsync(list);
+        
+        var trimmed = new List<object> { list[0] };
+        trimmed.AddRange(list.GetRange(list.Count - (maxMessages - 1), maxMessages - 1));
+        list = trimmed;
+
+        return await SendMessagesAsync(list);
     }
 
-    private async Task<string> SendPrompt(string system, string prompt)
+    private async Task<string> SendMessagesAsync(IEnumerable<object> messages)
     {
         var request = new
         {
             model = _config.Model,
-            messages = new[]
-            {
-                new {
-                    role = "system",
-                    content = system
-                },
-                new {
-                    role = "user",
-                    content = prompt
-                }
-            },
-            temperature = 0.1 // less creativity = less wrong shit
+            messages = messages.ToArray(),
+            temperature = 0.1
         };
 
         using var response = await _http.PostAsJsonAsync("/v1/chat/completions", request);
@@ -81,15 +79,15 @@ public class LlmClient
                 .GetProperty("choices")[0]
                 .GetProperty("message")
                 .GetProperty("content")
-                .GetString() ?? "";
+                .GetString() ?? string.Empty;
 
             var startIdx = output.IndexOf("```c", StringComparison.Ordinal);
             if (startIdx == -1) startIdx = output.IndexOf("```", StringComparison.Ordinal);
             if (startIdx == -1) startIdx = 0;
-            
+
             return output[startIdx..].Replace("```c", "").Replace("```", "");
         }
-        catch(Exception e)
+        catch (Exception e)
         {
             Console.WriteLine(e);
             return $"[LLM ERROR]\n{json}";

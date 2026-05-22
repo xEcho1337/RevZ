@@ -6,17 +6,25 @@ using Dock.Model.Mvvm;
 using Dock.Model.Mvvm.Controls;
 using Revbro.ViewModels;
 using Revbro.ViewModels.Panels;
+using Revbro.ViewModels.Panels.Chat;
 
 namespace Revbro.Core;
 
 public class DockFactory(ReversingViewModel context) : Factory
 {
+    public Tool FunctionsTool;
+    public Tool SectionsTool;
+    public Tool DisasmTool;
+    public Tool DecompTool;
+    public Tool ChatTool;
+    
     public override IRootDock CreateLayout()
     {
-        var functionsTool = new FunctionsToolViewModel();
-        var sectionsTool = new SectionsToolViewModel();
-        var disasmTool = new DisassemblyToolViewModel();
-        var decompTool = new DecompilerToolViewModel();
+        FunctionsTool = new FunctionsToolViewModel();
+        SectionsTool = new SectionsToolViewModel();
+        DisasmTool = new DisassemblyToolViewModel();
+        DecompTool = new DecompilerToolViewModel();
+        ChatTool = new ChatToolViewModel(context.LlmClient);
         
         ToolDock CreateToolDock(Tool tool, double proportion)
         {
@@ -29,14 +37,16 @@ public class DockFactory(ReversingViewModel context) : Factory
             };
         }
 
-        var functionsDock = CreateToolDock(functionsTool, 0.55);
-        var sectionsDock = CreateToolDock(sectionsTool, 0.45);
-        var disasmDock = CreateToolDock(disasmTool, 0.4);
-        var decompDock = CreateToolDock(decompTool, 0.4);
+        var functionsDock = CreateToolDock(FunctionsTool, 0.55);
+        var sectionsDock = CreateToolDock(SectionsTool, 0.45);
+        var disasmDock = CreateToolDock(DisasmTool, 0.4);
+        var decompDock = CreateToolDock(DecompTool, 0.4);
+        var chatDock = CreateToolDock(ChatTool, 0.5);
 
         var splitter0 = new ProportionalDockSplitter();
         var splitter1 = new ProportionalDockSplitter();
         var splitter2 = new ProportionalDockSplitter();
+        var splitter3 = new ProportionalDockSplitter();
 
         var leftSidebar = new ProportionalDock
         {
@@ -50,6 +60,17 @@ public class DockFactory(ReversingViewModel context) : Factory
             DefaultDockable = functionsDock
         };
 
+        var rightSidebar = new ProportionalDock
+        {
+            Orientation = Orientation.Vertical,
+            // Keep chat dock present but closed by default so ToggleChatDock can open it
+            VisibleDockables = CreateList<IDockable>(
+                chatDock
+            ),
+            ActiveDockable = chatDock,
+            DefaultDockable = chatDock
+        };
+
         // default dock layout
         var mainLayout = new ProportionalDock
         {
@@ -59,7 +80,9 @@ public class DockFactory(ReversingViewModel context) : Factory
                 splitter1,
                 disasmDock,
                 splitter2,
-                decompDock
+                decompDock,
+                splitter3,
+                rightSidebar
             ),
             ActiveDockable = functionsDock,
             DefaultDockable = functionsDock
@@ -80,7 +103,8 @@ public class DockFactory(ReversingViewModel context) : Factory
             [ "Functions" ] = () => context,
             [ "Sections" ] = () => context,
             [ "Disassembly" ] = () => context,
-            [ "Decompiler" ] = () => context
+            [ "Decompiler" ] = () => context,
+            [ "Chat" ] = () => context
         }!;
         
         base.InitLayout(layout);

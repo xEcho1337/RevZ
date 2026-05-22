@@ -1,0 +1,36 @@
+using System;
+using Avalonia.Data.Converters;
+using Avalonia.Media;
+using System.Globalization;
+using Avalonia.Layout;
+
+namespace Revbro.Views.Panels
+{
+    public class BoolToBrushConverter : IValueConverter
+    {
+        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            var isUser = value as bool? ?? false;
+            return isUser ? new SolidColorBrush(Color.Parse("#3B82F6")) : new SolidColorBrush(Color.Parse("#2D2D2D"));
+        }
+
+        public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    public class BoolToAlignmentConverter : IValueConverter
+    {
+        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            var isUser = value as bool? ?? false;
+            return isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        }
+
+        public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+}

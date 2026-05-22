@@ -18,6 +18,27 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             "([a-zA-Z0-9_]*)",
             Theme.Default);
+        // Comments
+        Match(lineStart, text,
+            @"//.*|/\*[\s\S]*?\*/",
+            Theme.Comments);
+
+        // Strings / chars
+        Match(lineStart, text,
+            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
+            Theme.Strings);
+        
+        // Segments
+        Match(lineStart, text,
+            "(fs|gs|cs|ss|ds|es)",
+            Theme.Segments,
+            groupIndex: 0);
+
+        // Variable declarations
+        Match(lineStart, text,
+            @"\b(?:undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b",
+            Theme.Variables,
+            groupIndex: 1);
         
         // Variable assignments
         Match(lineStart, text,
@@ -47,37 +68,16 @@ public class DecompilerColorizer : DocumentColorizingTransformer
             Theme.FunctionCalls,
             groupIndex: 1);
         
-        // Comments
-        Match(lineStart, text,
-            @"//.*|/\*[\s\S]*?\*/",
-            Theme.Comments);
-
-        // Strings / chars
-        Match(lineStart, text,
-            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
-            Theme.Strings);
         
-        // Segments
-        Match(lineStart, text,
-            "(fs|gs|cs|ss|ds|es)",
-            Theme.Segments,
-            groupIndex: 0);
-        
-        // Keywords
-        Match(lineStart, text,
-            @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
-            Theme.Keywords);
-
         // Primitive types
         Match(lineStart, text,
             @"\b(undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\b",
             Theme.Types);
         
-        // Variable declarations
+        // Keywords
         Match(lineStart, text,
-            @"\b(?:undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b",
-            Theme.Variables,
-            groupIndex: 1);
+            @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
+            Theme.Keywords);
     }
     
     private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0) 

@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Revbro.Core;
 using Revbro.Core.Elf;
+using Revbro.Core.Llm;
 using Revbro.Core.LLM;
 using Revbro.ViewModels;
 using Revbro.Views;
@@ -26,7 +26,7 @@ public static class WindowUtils
         var config = new LlmConfig
         {
             BaseUrl = "http://localhost:11434",
-            Model = "llama3:latest"
+            Model = "gemma4:31b-cloud"// "llama3:latest"
         };
         
         var window = new ReversingWindow
