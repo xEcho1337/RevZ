@@ -18,6 +18,35 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             "([a-zA-Z0-9_]*)",
             Theme.Default);
+        
+        // Variable assignments
+        Match(lineStart, text,
+            @"\b([a-zA-Z_][a-zA-Z0-9_]*)\b\s*=",
+            Theme.Variables,
+            groupIndex: 1);
+
+        // Numbers
+        Match(lineStart, text,
+            @"\b(0x[0-9a-fA-F]+|\d+)\b",
+            Theme.Numbers);
+
+        // Labels
+        Match(lineStart, text,
+            @"\b(LABEL_[a-zA-Z0-9_]+)\b",
+            Theme.Labels);
+
+        // Function signatures
+        Match(lineStart, text,
+            @"^\s*[a-zA-Z_][a-zA-Z0-9_\s\*]*\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)",
+            Theme.Signatures,
+            groupIndex: 1);
+
+        // Function calls
+        Match(lineStart, text,
+            @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?=\()",
+            Theme.FunctionCalls,
+            groupIndex: 1);
+        
         // Comments
         Match(lineStart, text,
             @"//.*|/\*[\s\S]*?\*/",
@@ -48,34 +77,6 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             @"\b(?:undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b",
             Theme.Variables,
-            groupIndex: 1);
-        
-        // Variable assignments
-        Match(lineStart, text,
-            @"\b([a-zA-Z_][a-zA-Z0-9_]*)\b\s*=",
-            Theme.Variables,
-            groupIndex: 1);
-
-        // Numbers
-        Match(lineStart, text,
-            @"\b(0x[0-9a-fA-F]+|\d+)\b",
-            Theme.Numbers);
-
-        // Labels
-        Match(lineStart, text,
-            @"\b(LABEL_[a-zA-Z0-9_]+)\b",
-            Theme.Labels);
-
-        // Function signatures
-        Match(lineStart, text,
-            @"^\s*[a-zA-Z_][a-zA-Z0-9_\s\*]*\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)",
-            Theme.Signatures,
-            groupIndex: 1);
-
-        // Function calls
-        Match(lineStart, text,
-            @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?=\()",
-            Theme.FunctionCalls,
             groupIndex: 1);
     }
     

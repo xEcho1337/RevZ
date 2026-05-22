@@ -2,18 +2,11 @@ using Revbro.Core.Decompilation.Function;
 
 namespace Revbro.Core.Decompilation.Model;
 
-public sealed class StackSlot
+public sealed class StackSlot(long offset, int sizeInBits)
 {
-    public StackSlot(long offset, int sizeInBits)
-    {
-        Offset = offset;
-        SizeInBits = sizeInBits;
-        Name = $"local_{System.Math.Abs(offset):X}";
-    }
-
-    public long Offset { get; }
-    public string Name { get; }
-    public int SizeInBits { get; private set; }
+    public long Offset { get; } = offset;
+    public string Name { get; } = $"local_{System.Math.Abs(offset):X}";
+    public int SizeInBits { get; private set; } = sizeInBits;
     public DataType? DataType { get; private set; }
     public bool IsAddressTaken { get; private set; }
     public SymbolicValue? CurrentValue { get; private set; }
