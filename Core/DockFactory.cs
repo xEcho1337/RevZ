@@ -37,8 +37,8 @@ public class DockFactory(ReversingViewModel context) : Factory
             };
         }
 
-        var functionsDock = CreateToolDock(FunctionsTool, 0.55);
-        var sectionsDock = CreateToolDock(SectionsTool, 0.45);
+        var functionsDock = CreateToolDock(FunctionsTool, 0.3);
+        var sectionsDock = CreateToolDock(SectionsTool, 0.3);
         var disasmDock = CreateToolDock(DisasmTool, 0.4);
         var decompDock = CreateToolDock(DecompTool, 0.4);
         var chatDock = CreateToolDock(ChatTool, 0.5);

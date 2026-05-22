@@ -4,22 +4,29 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Revbro.Core;
 using Revbro.Core.Llm;
 
 namespace Revbro.ViewModels.Panels.Chat;
 
 public partial class ChatSessionViewModel : ObservableObject
 {
+    public ObservableCollection<ChatMessage> Messages { get; } = [];
+    public IRelayCommand SendCommand { get; }
+    public ObservableCollection<string> Models { get; } =
+    [
+        "gemma4:31b-cloud",
+        "llama:latest",
+        "nemotron-3-super:cloud"
+    ];
+    
     private readonly LlmClient _llm;
-    private bool _waitingForResponse = false;
+    private bool _waitingForResponse;
 
-    public ObservableCollection<ChatMessage> Messages { get; } = new ObservableCollection<ChatMessage>();
 
     [ObservableProperty]
     private string _inputText = string.Empty;
-
-    public IRelayCommand SendCommand { get; }
+    [ObservableProperty]
+    private string? _selectedModel = "gemma4:31b-cloud";
 
     public ChatSessionViewModel(LlmClient llm)
     {

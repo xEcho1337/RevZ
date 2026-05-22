@@ -143,7 +143,7 @@
                     <Viewbox Width="30"
                              Height="30"
                              Stretch="Uniform">
-                        <svg:Svg Path="/Assets/Icons/functions.svg"/>
+                        <Svg Path="/Assets/Icons/functions.svg"/>
                     </Viewbox>
 
                     <TextBlock Text="Functions"
@@ -171,7 +171,7 @@
                     <Viewbox Width="30"
                              Height="30"
                              Stretch="Uniform">
-                        <svg:Svg Path="/Assets/Icons/sections.svg"/>
+                        <Svg Path="/Assets/Icons/sections.svg"/>
                     </Viewbox>
 
                     <TextBlock Text="Sections"
@@ -199,7 +199,7 @@
                     <Viewbox Width="30"
                              Height="30"
                              Stretch="Uniform">
-                        <svg:Svg Path="/Assets/Icons/code.svg"/>
+                        <Svg Path="/Assets/Icons/code.svg"/>
                     </Viewbox>
 
                     <TextBlock Text="Code"
@@ -227,7 +227,7 @@
                     <Viewbox Width="30"
                              Height="30"
                              Stretch="Uniform">
-                        <svg:Svg Path="/Assets/Icons/asm.svg"/>
+                        <Svg Path="/Assets/Icons/asm.svg"/>
                     </Viewbox>
 
                     <TextBlock Text="ASM"
@@ -253,7 +253,7 @@
                     <Viewbox Width="30"
                              Height="30"
                              Stretch="Uniform">
-                        <svg:Svg Path="/Assets/Icons/chat.svg"/>
+                        <Svg Path="/Assets/Icons/chat.svg"/>
                     </Viewbox>
 
                     <TextBlock Text="AI Chat"

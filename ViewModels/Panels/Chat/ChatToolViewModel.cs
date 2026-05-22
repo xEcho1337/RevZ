@@ -1,5 +1,4 @@
 using Dock.Model.Mvvm.Controls;
-using Revbro.Core;
 using Revbro.Core.Llm;
 
 namespace Revbro.ViewModels.Panels.Chat;

@@ -35,14 +35,69 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </ScrollViewer>
-
+        
         <TextBox x:Name="InputBox" 
                  Grid.Row="1" 
                  Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                  AcceptsReturn="False" 
-                 HorizontalAlignment="Stretch" 
+                 HorizontalAlignment="Stretch"
+                 BorderBrush="LightGray"
+                 Background="Transparent"
+                 PlaceholderText="Type your task..."
                  VerticalAlignment="Center" 
-                 MinHeight="28" 
+                 CornerRadius="10"
+                 MinHeight="80" 
                  KeyDown="InputBox_OnKeyDown" />
+        
+        <Border Grid.Row="1"
+                Margin="0,40,0,0"
+                Padding="6"
+                HorizontalAlignment="Right"
+                CornerRadius="8"
+                Background="Transparent">
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8">
+
+                <ComboBox Width="140"
+                          Cursor="Hand"
+                          Background="Transparent"
+                          BorderBrush="Transparent"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          BorderThickness="0"
+                          SelectedItem="{Binding ViewModel.SelectedModel}"
+                          ItemsSource="{Binding ViewModel.Models}">
+
+                    <ComboBox.Styles>
+
+                        <Style Selector="ComboBox,
+                      ComboBox:pointerover,
+                      ComboBox:focus,
+                      ComboBox:pressed">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderBrush" Value="Transparent"/>
+                        </Style>
+
+                        <Style Selector="ComboBox /template/ ToggleButton,
+                      ComboBox /template/ ToggleButton:pointerover,
+                      ComboBox /template/ ToggleButton:pressed,
+                      ComboBox /template/ ToggleButton:focus">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderBrush" Value="Transparent"/>
+                        </Style>
+
+                    </ComboBox.Styles>
+
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}"
+                                       Foreground="White"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

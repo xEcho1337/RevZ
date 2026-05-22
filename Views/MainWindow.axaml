@@ -118,11 +118,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
             </ScrollViewer>
-
         </Grid>
-
     </Grid>
-
 </Window>
