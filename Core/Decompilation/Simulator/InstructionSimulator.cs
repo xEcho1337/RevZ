@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using Revbro.Core.Decompilation.Function;
 using Revbro.Core.Decompilation.Model;
+using Revbro.Data;
 
 namespace Revbro.Core.Decompilation.Simulator;
 
@@ -27,6 +28,12 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
             case "jg": case "jl": case "jge": case "jle":
             case "jbe": case "jna":
                 HandleJcc(instr); break;
+
+            case "int":
+                if (instr.Operands[0] is not ImmediateOperand { Value: 0x80 })
+                    break;
+                goto case "syscall";
+            case "sysenter": case "syscall": HandleSyscall(); break;
         }
     }
 
@@ -314,6 +321,30 @@ public class InstructionSimulator(BlockContext context, DataResolver dataResolve
     {
         var op = context.GetRegister(instr.Operands[0].Formatted).Representation;
         context.SetComparison(op, "0", "test");
+    }
+
+    private void HandleSyscall()
+    {
+        var rax = context.GetRegister("rax").NumericValue;
+        var syscall = rax > (ulong)SyscallTable.syscalls.Length ? null : SyscallTable.syscalls[rax];
+
+        if (syscall == null)
+        {
+            writer.WriteLine($"__syscall({rax}, ...); // unknown");
+        }
+        else
+        {
+            writer.Write($"__{syscall.Name}(");
+
+            string[] argRegs = ["rdi", "rsi", "rdx", "rcx", "r10", "r8", "r9"];
+            for (byte i = 0; i < syscall.NumberOfParams; i++)
+            {
+                var reg = context.GetRegister(argRegs[i]);
+                writer.WriteRaw($"{reg.NumericValue}{(i < (syscall.NumberOfParams - 1) ? ", " : "")}");
+            }
+
+            writer.WriteRaw($"{(syscall.Deprecated ? "...); // DEPRECATED" : ");")}\n");
+        }
     }
 
     private SymbolicValue? TryResolveAssignedValue(IOperand operand) => operand switch 

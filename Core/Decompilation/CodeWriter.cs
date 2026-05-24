@@ -20,7 +20,12 @@ public class CodeWriter
         _buffer.Append(tab);
         _buffer.Append(text);
     }
-    
+
+    public void WriteRaw(string text)
+    {
+        _buffer.Append(text);
+    }
+
     public void OpenBracket(string preText)
     {
         WriteLine(preText + " {");
