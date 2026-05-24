@@ -87,7 +87,7 @@ public class BlockContext
                     var idxVal = GetRegister(idxName);
                     var slot = GetOrCreateStackSlot(mem.Displacement, mem.Size);
                     
-                    var name = $"*({slot.AddressSymbol().Representation} + {idxVal.Representation})";
+                    var name = $"{slot.Name}[{idxVal.Representation}]";
                     return SymbolicValue.Stack(name, 0);
 
                 }
