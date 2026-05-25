@@ -1,7 +1,9 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.Linq;
-using Revbro.Core.Elf.Disassembler.Impl;
-using Revbro.Core.Elf.Revbro.Impl;
+using Gee.External.Capstone;
+using Gee.External.Capstone.X86;
+using Revbro.Core.Decompilation.SSA;
 
 namespace Revbro.Core.Elf.Parser.Impl;
 
@@ -9,8 +11,35 @@ public class InstructionProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
+        {
+            var execSections = file.Sections
+                .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
+                .OrderBy(s => s.Header.Address);
+
+            //
+
+            const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
+            using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
+
+            disassembler.EnableInstructionDetails = true;
+            disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
+
+            foreach (var section in execSections) {
+                var x86Instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
+
+                SSABuilder ssa = new();
+                var instructions = ssa.Build(x86Instructions);
+
+                foreach (var instr in instructions)
+                    Console.WriteLine($"0x{instr.Item2:X8}: {instr.Item1}");
+            }
+
+            Environment.Exit(67);
+        }
+
+/*
         file.Instructions.Clear();
-        
+
         var execSections = file.Sections
             .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
             .OrderBy(s => s.Header.Address);
@@ -19,12 +48,13 @@ public class InstructionProcessor : IProcessor
 
         foreach (var section in execSections)
         {
-            var instructions = disassembler.Disassemble(file.Architecture, section, (long) section.Header.Address);
+            var instructions = disassembler.Disassemble(file.Architecture, section, (long)section.Header.Address);
 
             if (instructions.Count <= 0) continue;
-            
+
             instructions[0].Comment = $"Section {section.Name}";
             file.Instructions.AddRange(instructions);
         }
+*/
     }
 }
