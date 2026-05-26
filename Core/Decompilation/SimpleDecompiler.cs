@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Revbro.Core.Decompilation.Model;
@@ -10,6 +11,8 @@ public static class SimpleDecompiler
 {
     public static string Decompile(ElfFile elf, IReadOnlyList<Instruction> instructions, string functionName)
     {
+        throw new NotImplementedException();
+        /*
         var blocks = ControlFlowGraphBuilder.Build(instructions);
         var addressSet = instructions.Select(i => i.Address).ToHashSet();
         
@@ -67,6 +70,7 @@ public static class SimpleDecompiler
         writer.CloseBracket();
         
         return writer.Text;
+        */
     }
 
     public static bool IsJumpMnemonic(Instruction instr)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Revbro.Core.Decompilation.Model;
@@ -14,6 +15,8 @@ public static class ControlFlowGraphBuilder
 
     public static List<BasicBlock> Build(IReadOnlyList<Instruction> instructions)
     {
+        throw new NotImplementedException();
+        /*
         if (instructions.Count == 0) return [];
 
         var addressSet = instructions.Select(i => i.Address).ToHashSet();
@@ -52,10 +55,12 @@ public static class ControlFlowGraphBuilder
         ConnectBlocks(blocks);
 
         return blocks;
+        */
     }
 
     private static void ConnectBlocks(List<BasicBlock> blocks)
     {
+        /*
         var blockMap = blocks.ToDictionary(b => b.StartAddress);
 
         for (var i = 0; i < blocks.Count; i++)
@@ -82,6 +87,7 @@ public static class ControlFlowGraphBuilder
                 block.Successors.Add(blocks[i + 1]);
             }
         }
+        */
     }
 
     private static bool TryGetJumpTarget(Instruction instr, IEnumerable<ulong> knownTargets, out ulong target)

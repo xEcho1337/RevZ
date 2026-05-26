@@ -24,37 +24,45 @@ public class InstructionProcessor : IProcessor
             disassembler.EnableInstructionDetails = true;
             disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-            foreach (var section in execSections) {
+            foreach (var section in execSections)
+            {
                 var x86Instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
 
-                SSABuilder ssa = new();
-                var instructions = ssa.Build(x86Instructions);
+                var ssa = new SSABuilder().Build(x86Instructions);
 
-                foreach (var instr in instructions)
-                    Console.WriteLine($"0x{instr.Item2:X8}: {instr.Item1}");
+                Console.WriteLine($"--# SECTION {section.Name} #--\n");
+                for (int i = 0; i < ssa.Blocks.Count; i++)
+                {
+                    var block = ssa.Blocks[i];
+
+                    Console.WriteLine($"  START OF BLOCK {i}:");
+                    foreach (var instr in block.Instructions)
+                        Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
+                    Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");
+                }
             }
 
             Environment.Exit(67);
         }
 
-/*
-        file.Instructions.Clear();
+        /*
+                file.Instructions.Clear();
 
-        var execSections = file.Sections
-            .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
-            .OrderBy(s => s.Header.Address);
+                var execSections = file.Sections
+                    .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
+                    .OrderBy(s => s.Header.Address);
 
-        var disassembler = new CapstoneNetDisassembler();
+                var disassembler = new CapstoneNetDisassembler();
 
-        foreach (var section in execSections)
-        {
-            var instructions = disassembler.Disassemble(file.Architecture, section, (long)section.Header.Address);
+                foreach (var section in execSections)
+                {
+                    var instructions = disassembler.Disassemble(file.Architecture, section, (long)section.Header.Address);
 
-            if (instructions.Count <= 0) continue;
+                    if (instructions.Count <= 0) continue;
 
-            instructions[0].Comment = $"Section {section.Name}";
-            file.Instructions.AddRange(instructions);
-        }
-*/
+                    instructions[0].Comment = $"Section {section.Name}";
+                    file.Instructions.AddRange(instructions);
+                }
+        */
     }
 }

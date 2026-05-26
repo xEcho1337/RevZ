@@ -1,51 +1,67 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Linq;
 using Gee.External.Capstone.X86;
-
+using Revbro.Core.Decompilation.Model;
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
-
-namespace Revbro.Core.Decompilation.SSA;
 
 // Address of where the assembly instruction lives
 using SourceInfo = nuint;
 
-public class InvalidEncodingException : Exception
-{
-    public X86Instruction Instruction { get; init; }
+namespace Revbro.Core.Decompilation.SSA;
 
-    public InvalidEncodingException(X86Instruction instr)
-        : base($"Invalid encoding for instruction {instr.Id}")
-    {
-        Instruction = instr;
-    }
+public class InvalidEncodingException(X86Instruction Instruction)
+    : Exception($"Invalid encoding for instruction {Instruction.Id}")
+{ }
+
+public class SSA(List<BasicBlock> blocks)
+{
+    public List<BasicBlock> Blocks { get; } = blocks;
 }
 
 public class SSABuilder()
 {
-    private Dictionary<Registers.X86Register, Value> regState = new();
-    private string name = "x";
-    private uint version = 0;
+    private List<BasicBlock> blocks = [];
 
-    private Value GetRegister(ref List<(Instruction, SourceInfo)> ssa, Registers.X86Register reg, nuint address)
+    // Current block
+    private List<(Instruction, SourceInfo)> block = [];
+
+    private readonly Dictionary<Registers.X86Register, Value> regState = [];
+    private readonly string name = "x";
+    private uint version;
+
+    // Dictionary<Jcc instructions, (Condition operator, signed)>
+    public static readonly FrozenDictionary<X86InstructionId, (CBranch.Operator, bool)> JccInfo =
+        new Dictionary<X86InstructionId, (CBranch.Operator, bool)>()
+        {
+            [X86InstructionId.X86_INS_JE] = (CBranch.Operator.Equal, false),
+        }.ToFrozenDictionary();
+
+    private void AddBlock((Instruction, SourceInfo) terminator)
+    {
+        blocks.Add(new(block, terminator));
+        block = [];
+    }
+
+    private Value GetRegister(Registers.X86Register reg, nuint address)
     {
         if (regState.TryGetValue(reg, out var v))
             return v;
 
         Value val = new(name, version++, new UnknownType(Registers.GetSize(reg)));
-        ssa.Add((new Input(val, reg), address));
+        block.Add((new Input(val, reg), address));
 
         return val;
     }
 
-    private Value GetRegister(ref List<(Instruction, SourceInfo)> ssa, CapstoneX86Register cs_reg, nuint address)
+    private Value GetRegister(CapstoneX86Register cs_reg, nuint address)
     {
         var reg = Registers.GetRegister(cs_reg);
-        return GetRegister(ref ssa, reg, address);
+        return GetRegister(reg, address);
     }
-    public List<(Instruction, SourceInfo)> Build(X86Instruction[] asm)
+    public SSA Build(X86Instruction[] asm)
     {
-        var ssa = new List<(Instruction, SourceInfo)>();
-
         foreach (var instr in asm)
         {
             var details = instr.Details;
@@ -58,6 +74,24 @@ public class SSABuilder()
 
                 case X86InstructionId.X86_INS_NOP:
                     continue;
+
+                case X86InstructionId.X86_INS_JMP:
+                    {
+                        var op = details.Operands[0];
+
+                        OperatorTarget jmp_target = op.Type switch
+                        {
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
+                            X86OperandType.Immediate => new TargetRelative(op.Immediate),
+                            X86OperandType.Memory => new TargetMemAddress(new MemoryAddress(op.Memory)),
+
+                            _ => throw new InvalidEncodingException(instr),
+                        };
+
+
+                        AddBlock((new Branch(jmp_target), addr));
+                        break;
+                    }
 
                 case X86InstructionId.X86_INS_MOV:
                     {
@@ -73,14 +107,14 @@ public class SSABuilder()
                                 {
                                     case X86OperandType.Register:
                                         {
-                                            Value v = GetRegister(ref ssa, src.Register, addr);
-                                            ssa.Add((new Store(new MemoryAddress(dest.Memory), v), addr));
+                                            Value v = GetRegister(src.Register, addr);
+                                            block.Add((new Store(new MemoryAddress(dest.Memory), v), addr));
                                             break;
                                         }
                                     case X86OperandType.Immediate:
                                         {
                                             Value v = new(name, version++, new UnknownType(src.Size));
-                                            ssa.AddRange([
+                                            block.AddRange([
                                                 (new Const(v, src.Immediate), addr),
                                                 (new Store(new MemoryAddress(dest.Memory), v), addr)
                                             ]);
@@ -98,9 +132,9 @@ public class SSABuilder()
                                 {
                                     case X86OperandType.Register:
                                         {
-                                            Value src_value = GetRegister(ref ssa, src.Register, addr);
+                                            Value src_value = GetRegister(src.Register, addr);
                                             Value dest_value = new(name, version++, src_value.Type);
-                                            ssa.Add((new Copy(dest_value, src_value), addr));
+                                            block.Add((new Copy(dest_value, src_value), addr));
 
                                             regState[dest_reg] = dest_value;
                                             break;
@@ -108,7 +142,7 @@ public class SSABuilder()
                                     case X86OperandType.Immediate:
                                         {
                                             Value v = new(name, version++, new UnknownType(src.Size));
-                                            ssa.Add((new Const(v, src.Immediate), addr));
+                                            block.Add((new Const(v, src.Immediate), addr));
 
                                             regState[dest_reg] = v;
                                             break;
@@ -116,7 +150,7 @@ public class SSABuilder()
                                     case X86OperandType.Memory:
                                         {
                                             Value v = new(name, version++, new UnknownType(dest.Size));
-                                            ssa.Add((new Load(v, new MemoryAddress(src.Memory)), addr));
+                                            block.Add((new Load(v, new MemoryAddress(src.Memory)), addr));
 
                                             regState[dest_reg] = v;
                                             break;
@@ -138,25 +172,17 @@ public class SSABuilder()
                     {
                         var op = instr.Details.Operands[0];
 
-                        CallTarget call_target = op.Type switch
+                        OperatorTarget call_target = op.Type switch
                         {
-                            X86OperandType.Register => new TargetRegister(GetRegister(ref ssa, op.Register, addr)),
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
                             X86OperandType.Immediate => new TargetRelative(op.Immediate),
                             X86OperandType.Memory => new TargetMemAddress(new MemoryAddress(op.Memory)),
 
                             _ => throw new InvalidEncodingException(instr),
                         };
 
-                        List<Value> args = new();
-                        // FIXME: this does not make any sense: there are a lot of calling conventions,
-                        // so just relying on one is not good. We shouldn't do this and instead on optimization
-                        // phase see what register are used.
-                        foreach (var reg in Registers.CallingConvention)
-                            args.Add(GetRegister(ref ssa, reg, addr));
-
                         Value ret = new(name, version++, new UnknownType(op.Size));
-
-                        ssa.Add((new Call(ret, call_target, args), addr));
+                        block.Add((new Call(ret, call_target, regState.ToFrozenDictionary()), addr));
                         break;
                     }
 
@@ -172,14 +198,14 @@ public class SSABuilder()
                 case X86InstructionId.X86_INS_SYSENTER:
                 case X86InstructionId.X86_INS_SYSCALL:
                     {
-                        List<Value> args = new();
+                        List<Value> args = [];
                         foreach (var reg in Registers.SyscallCallingConvention)
-                            args.Add(GetRegister(ref ssa, reg, addr));
+                            args.Add(GetRegister(reg, addr));
 
-                        var number = GetRegister(ref ssa, Registers.X86Register.RAX, addr);
+                        var number = GetRegister(Registers.X86Register.RAX, addr);
                         Value ret = new(name, version++, new UnknownType(8 /* RAX size */));
 
-                        ssa.Add((new Syscall(ret, number, args), addr));
+                        block.Add((new Syscall(ret, number, args), addr));
                         regState[Registers.X86Register.RAX] = ret;
                         break;
                     }
@@ -196,15 +222,15 @@ public class SSABuilder()
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(ref ssa, rhs.Register, addr);
+                                rhs_value = GetRegister(rhs.Register, addr);
                                 break;
                             case X86OperandType.Immediate:
                                 rhs_value = new(name, version++, new IntType(true /* with an immediate ADD/SUB sign-extends */, rhs.Size));
-                                ssa.Add((new Const(rhs_value, rhs.Immediate), addr));
+                                block.Add((new Const(rhs_value, rhs.Immediate), addr));
                                 break;
                             case X86OperandType.Memory:
                                 rhs_value = new(name, version++, new IntType(false, IntType.Bit64));
-                                ssa.Add((new Load(rhs_value, new MemoryAddress(rhs.Memory)), addr));
+                                block.Add((new Load(rhs_value, new MemoryAddress(rhs.Memory)), addr));
                                 break;
 
                             default:
@@ -218,7 +244,7 @@ public class SSABuilder()
                             case X86OperandType.Register:
                                 {
                                     Value res = new(name, version++, type);
-                                    ssa.Add((new BinaryOperation(op, res, GetRegister(ref ssa, lhs.Register, addr), rhs_value), addr));
+                                    block.Add((new BinaryOperation(op, res, GetRegister(lhs.Register, addr), rhs_value), addr));
 
                                     regState[Registers.GetRegister(lhs.Register)] = res;
                                     break;
@@ -229,7 +255,7 @@ public class SSABuilder()
                                     MemoryAddress mem = new(lhs.Memory);
 
                                     Value res = new(name, version++, type);
-                                    ssa.AddRange([
+                                    block.AddRange([
                                             (new Load(load_val, mem), addr),
                                             (new BinaryOperation(op, res, load_val, rhs_value), addr),
                                             (new Store(mem, res), addr),
@@ -252,7 +278,10 @@ public class SSABuilder()
 
         }
 
-        return ssa;
+        if (block.Count != 0)
+            AddBlock((new Unreachable(), (nuint)asm.Last().Address));
+
+        return new(blocks);
     }
 
     /*public static Instruction ParseMov(X86Instruction instr, bool zero_extend)
