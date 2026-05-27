@@ -278,6 +278,9 @@ public class SSABuilder()
                         block.Add((new Call(null, call_target, regState.ToFrozenDictionary()), addr));
                         break;
                     }
+                case X86InstructionId.X86_INS_RET:
+                    AddBlock((new Return(), addr));
+                    break;
 
                 case X86InstructionId.X86_INS_INT:
                     {

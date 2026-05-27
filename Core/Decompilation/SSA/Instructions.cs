@@ -26,6 +26,7 @@ public abstract record Instruction
             Branch v => $"GOTO {v.Target}",
             //CBranch v => $"IF ({v.Cmp.LHS} {CBranch.GetOpChars(v.Cmp.Op)} {v.Cmp.RHS}) GOTO rel {v.Relative}",
             Call v => $"{v.Result?.Type.ToString() + " " ?? ""}{v.Result?.ToString() + " = " ?? ""}CALL {v.Target}",
+            Return => "RET",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
