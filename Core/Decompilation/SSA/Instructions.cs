@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Gee.External.Capstone.X86;
 using Revbro.Core.Decompilation.Model;
@@ -53,7 +52,7 @@ public abstract record Instruction
             Store v => $"{v.Address} = {v.Data}",
             Branch v => $"GOTO {v.Target}",
             //CBranch v => $"IF ({v.Cmp.LHS} {CBranch.GetOpChars(v.Cmp.Op)} {v.Cmp.RHS}) GOTO rel {v.Relative}",
-            Call v => $"{v.Result?.ToString() ?? ""} = CALL {v.Target}",
+            Call v => $"{v.Result?.Type.ToString() + " " ?? ""}{v.Result?.ToString() + " = " ?? ""}CALL {v.Target}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
@@ -106,6 +105,10 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
     {
         Add,
         Sub,
+
+        And,
+        Or,
+        Xor,
     }
 
     public static string GetOpChars(Operator op)
@@ -113,5 +116,9 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
         {
             Operator.Add => "+",
             Operator.Sub => "-",
+
+            Operator.And => "&",
+            Operator.Or => "|",
+            Operator.Xor => "^",
         };
 }

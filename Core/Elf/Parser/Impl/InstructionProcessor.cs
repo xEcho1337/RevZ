@@ -30,7 +30,7 @@ public class InstructionProcessor : IProcessor
 
                 var ssa = new SSABuilder().Build(x86Instructions);
 
-                Console.WriteLine($"--# SECTION {section.Name} #--\n");
+                Console.WriteLine($"\n--# SECTION {section.Name} #--");
                 for (int i = 0; i < ssa.Blocks.Count; i++)
                 {
                     var block = ssa.Blocks[i];
