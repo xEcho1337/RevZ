@@ -2,36 +2,9 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
-using Gee.External.Capstone.X86;
 using Revbro.Core.Decompilation.Model;
 
 namespace Revbro.Core.Decompilation.SSA;
-
-public class MemoryAddress
-{
-    private readonly X86MemoryOperandValue _mem;
-
-    public MemoryAddress(X86MemoryOperandValue mem)
-    {
-        if ((mem.Base != null && mem.Base.Id == X86RegisterId.Invalid) ||
-                (mem.Index != null && mem.Index.Id == X86RegisterId.Invalid) ||
-                (mem.Segment != null && mem.Segment.Id == X86RegisterId.Invalid))
-        {
-            throw new Exception("invalid encoding of memory address");
-        }
-
-        _mem = mem;
-    }
-
-    public X86Register Base => _mem.Base;
-    public long Displacement => _mem.Displacement;
-    public X86Register Index => _mem.Index;
-    public int Scale => _mem.Scale;
-    public X86Register Segment => _mem.Segment;
-
-    public override string ToString()
-        => $"{Segment?.Id.ToString() ?? ""}[{Base?.Id.ToString() ?? ""}{(Index != null ? $" + {Index.Id}*{Scale}" : "")}{(Displacement != 0 ? $" + {Displacement}" : "")}]";
-}
 
 public record Value(string Name, uint Version, TypeInfo Type)
 {
@@ -70,9 +43,9 @@ public record Input(Value Result, Registers.X86Register Register) : Instruction;
 
 public record Const(Value Result, long Immediate) : Instruction;
 
-public record Load(Value Result, MemoryAddress Address) : Instruction;
+public record Load(Value Result, Value Address) : Instruction;
 
-public record Store(MemoryAddress Address, Value Data) : Instruction;
+public record Store(Value Address, Value Data) : Instruction;
 
 public record Branch(OperatorTarget Target) : Instruction;
 
@@ -106,6 +79,8 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
         Add,
         Sub,
 
+        LShift,
+
         And,
         Or,
         Xor,
@@ -116,6 +91,8 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
         {
             Operator.Add => "+",
             Operator.Sub => "-",
+
+            Operator.LShift => "<<",
 
             Operator.And => "&",
             Operator.Or => "|",

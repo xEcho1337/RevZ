@@ -11,9 +11,16 @@ using SourceInfo = nuint;
 
 namespace Revbro.Core.Decompilation.SSA;
 
-sealed class InvalidEncodingException(X86Instruction Instruction)
-    : Exception($"Invalid encoding for instruction {Instruction.Id}")
-{ }
+sealed class InvalidEncodingException : Exception
+{
+    public InvalidEncodingException(X86Instruction instr)
+        : base($"Invalid encoding for instruction {instr.Id}")
+    { }
+
+    public InvalidEncodingException(X86MemoryOperandValue mem)
+        : base($"Invalid encoding for memory operand {mem}")
+    { }
+}
 
 sealed class Rex
 {
@@ -60,7 +67,7 @@ public class SSABuilder()
         block = [];
     }
 
-    private Value GetRegister(Registers.X86Register reg, nuint address)
+    private Value GetRegister(Registers.X86Register reg, SourceInfo address)
     {
         if (regState.TryGetValue(reg, out var v))
             return v;
@@ -71,10 +78,81 @@ public class SSABuilder()
         return val;
     }
 
-    private Value GetRegister(CapstoneX86Register cs_reg, nuint address)
+    private Value GetRegister(CapstoneX86Register cs_reg, SourceInfo address)
     {
         var reg = Registers.GetRegister(cs_reg);
         return GetRegister(reg, address);
+    }
+
+    public Value ComputeMemAddr(X86MemoryOperandValue mem, SourceInfo address)
+    {
+        if ((mem.Base != null && mem.Base.Id == X86RegisterId.Invalid) ||
+                (mem.Index != null && mem.Index.Id == X86RegisterId.Invalid) ||
+                (mem.Segment != null && mem.Segment.Id == X86RegisterId.Invalid))
+        {
+            throw new Exception("invalid encoding of memory address");
+        }
+
+        Value[] values = new Value[4];
+        byte idx = 0;
+
+        if (mem.Segment != null)
+            values[idx++] = GetRegister(mem.Segment, address);
+
+        if (mem.Base != null)
+            values[idx++] = GetRegister(mem.Base, address);
+
+        if (mem.Index != null)
+        {
+            Value index = GetRegister(mem.Index, address);
+            Value scale = new(name, version++, new IntType(false, IntType.Bit8));
+
+            values[idx] = new(name, version++, new IntType(false, IntType.Bit64));
+            block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), address));
+        }
+
+        if (mem.Displacement != 0)
+        {
+            values[idx] = new(name, version++, new IntType(true, IntType.Bit64));
+            block.Add((new Const(values[idx++], mem.Displacement), address));
+        }
+
+        switch (idx)
+        {
+            case 1:
+                return values[0];
+            case 2:
+                Value v = new(name, version++, new IntType(false, IntType.Bit64));
+                block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v, values[0], values[1]), address));
+
+                return v;
+            case 3:
+                {
+                    Value v1 = new(name, version++, new IntType(false, IntType.Bit64));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
+
+                    Value ret = new(name, version++, new IntType(false, IntType.Bit64));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), address));
+
+                    return ret;
+                }
+            case 4:
+                {
+                    Value v1 = new(name, version++, new IntType(false, IntType.Bit64));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
+
+                    Value v2 = new(name, version++, new IntType(false, IntType.Bit64));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), address));
+
+                    Value ret = new(name, version++, new IntType(false, IntType.Bit64));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), address));
+
+                    return ret;
+                }
+
+            default:
+                throw new InvalidEncodingException(mem);
+        }
     }
     public SSA Build(X86Instruction[] asm)
     {
@@ -99,7 +177,7 @@ public class SSABuilder()
                         {
                             X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
                             X86OperandType.Immediate => new TargetRelative(op.Immediate),
-                            X86OperandType.Memory => new TargetMemAddress(new MemoryAddress(op.Memory)),
+                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
                             _ => throw new InvalidEncodingException(instr),
                         };
@@ -124,7 +202,7 @@ public class SSABuilder()
                                     case X86OperandType.Register:
                                         {
                                             Value v = GetRegister(src.Register, addr);
-                                            block.Add((new Store(new MemoryAddress(dest.Memory), v), addr));
+                                            block.Add((new Store(ComputeMemAddr(dest.Memory, addr), v), addr));
                                             break;
                                         }
                                     case X86OperandType.Immediate:
@@ -132,7 +210,7 @@ public class SSABuilder()
                                             Value v = new(name, version++, new UnknownType(src.Size));
                                             block.AddRange([
                                                 (new Const(v, src.Immediate), addr),
-                                                (new Store(new MemoryAddress(dest.Memory), v), addr)
+                                                (new Store(ComputeMemAddr(dest.Memory, addr), v), addr)
                                             ]);
                                             break;
                                         }
@@ -166,7 +244,7 @@ public class SSABuilder()
                                     case X86OperandType.Memory:
                                         {
                                             Value v = new(name, version++, new UnknownType(dest.Size));
-                                            block.Add((new Load(v, new MemoryAddress(src.Memory)), addr));
+                                            block.Add((new Load(v, ComputeMemAddr(src.Memory, addr)), addr));
 
                                             regState[dest_reg] = v;
                                             break;
@@ -192,7 +270,7 @@ public class SSABuilder()
                         {
                             X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
                             X86OperandType.Immediate => new TargetRelative(op.Immediate),
-                            X86OperandType.Memory => new TargetMemAddress(new MemoryAddress(op.Memory)),
+                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
                             _ => throw new InvalidEncodingException(instr),
                         };
@@ -222,6 +300,21 @@ public class SSABuilder()
 
                         block.Add((new Syscall(ret, number, args), addr));
                         regState[Registers.X86Register.RAX] = ret;
+                        break;
+                    }
+
+                case X86InstructionId.X86_INS_LEA:
+                    {
+                        var src = instr.Details.Operands[1]; // source operand
+                        var dest = instr.Details.Operands[0]; // destination operand
+
+                        if (src.Type != X86OperandType.Memory)
+                            throw new InvalidEncodingException(instr);
+
+                        if (dest.Type != X86OperandType.Register)
+                            throw new InvalidEncodingException(instr);
+
+                        regState[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, addr);
                         break;
                     }
 
@@ -288,7 +381,7 @@ public class SSABuilder()
                 break;
             case X86OperandType.Memory:
                 src_value = new(name, version++, new IntType(false, IntType.Bit64));
-                block.Add((new Load(src_value, new MemoryAddress(src.Memory)), addr));
+                block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
                 break;
 
             default:
@@ -310,7 +403,7 @@ public class SSABuilder()
             case X86OperandType.Memory:
                 {
                     Value load_val = new(name, version++, new IntType(false, dest.Size));
-                    MemoryAddress mem = new(dest.Memory);
+                    Value mem = ComputeMemAddr(dest.Memory, addr);
 
                     Value res = new(name, version++, type);
                     block.AddRange([

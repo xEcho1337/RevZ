@@ -18,4 +18,4 @@ public abstract record OperatorTarget
 
 public record TargetRelative(long Value) : OperatorTarget;
 public record TargetRegister(Value Value) : OperatorTarget;
-public record TargetMemAddress(MemoryAddress Address) : OperatorTarget;
+public record TargetMemAddress(Value Address) : OperatorTarget;

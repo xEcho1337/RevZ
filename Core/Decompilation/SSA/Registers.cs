@@ -9,6 +9,8 @@ public static class Registers
 {
     public enum X86Register
     {
+        RIP,
+
         RAX,
         RBX,
         RCX,
@@ -47,6 +49,8 @@ public static class Registers
     {
         return reg.Id switch
         {
+            X86RegisterId.X86_REG_RIP => X86Register.RIP,
+
             X86RegisterId.X86_REG_RAX => X86Register.RAX,
             X86RegisterId.X86_REG_RBX => X86Register.RBX,
             X86RegisterId.X86_REG_RCX => X86Register.RCX,
@@ -73,6 +77,8 @@ public static class Registers
 
             // 32-bit to 64-bit
 
+            X86RegisterId.X86_REG_EIP => X86Register.RIP,
+
             X86RegisterId.X86_REG_EAX => X86Register.RAX,
             X86RegisterId.X86_REG_EBX => X86Register.RBX,
             X86RegisterId.X86_REG_ECX => X86Register.RCX,
@@ -98,11 +104,11 @@ public static class Registers
     {
         return reg switch
         {
-            X86Register.RAX or X86Register.RBX or X86Register.RCX or X86Register.RDX or X86Register.RSI or X86Register.RDI or
-            X86Register.RSP or X86Register.RBP or X86Register.R8 or X86Register.R9 or X86Register.R10 or X86Register.R11 or
-            X86Register.R12 or X86Register.R13 or X86Register.R14 or X86Register.R15 => 8,
+            X86Register.RIP or X86Register.RAX or X86Register.RBX or X86Register.RCX or X86Register.RDX or X86Register.RSI or
+            X86Register.RDI or X86Register.RSP or X86Register.RBP or X86Register.R8 or X86Register.R9 or X86Register.R10 or
+            X86Register.R11 or X86Register.R12 or X86Register.R13 or X86Register.R14 or X86Register.R15 => 8 /* 64 bits */,
 
-            X86Register.CS or X86Register.DS or X86Register.SS or X86Register.ES or X86Register.FS or X86Register.GS => 2,
+            X86Register.CS or X86Register.DS or X86Register.SS or X86Register.ES or X86Register.FS or X86Register.GS => 2 /* 16 bits */,
         };
     }
 }
