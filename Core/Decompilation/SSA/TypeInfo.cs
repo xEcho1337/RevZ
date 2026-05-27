@@ -5,11 +5,17 @@ namespace Revbro.Core.Decompilation.SSA;
 // TODO: when C# 15 will be released use a union
 public abstract record TypeInfo
 {
+    public const byte Bit8 = 1;
+    public const byte Bit16 = 2;
+    public const byte Bit32 = 4;
+    public const byte Bit64 = 8;
+
     public sealed override string ToString()
         => this switch
         {
             UnknownType v => $"_unknown{v.Size}",
             IntType v => $"{(v.Signed ? "i" : "u")}{v.Size * 8}",
+            BooleanType => "bool",
             PointerType v => $"*{v.Inner}",
 
             _ => throw new NotImplementedException(),
@@ -17,11 +23,6 @@ public abstract record TypeInfo
 }
 
 public record UnknownType(byte Size) : TypeInfo;
-public record IntType(bool Signed, byte Size) : TypeInfo
-{
-    public const byte Bit8 = 1;
-    public const byte Bit16 = 2;
-    public const byte Bit32 = 4;
-    public const byte Bit64 = 8;
-}
+public record IntType(bool Signed, byte Size) : TypeInfo;
+public record BooleanType() : TypeInfo;
 public record PointerType(TypeInfo Inner) : TypeInfo;

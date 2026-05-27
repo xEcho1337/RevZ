@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace Revbro.Core.Decompilation.Model;
@@ -17,17 +16,15 @@ public class BasicBlock
     public BasicBlock(List<(SSA.Instruction, SourceInfo)> _instructions, (SSA.Instruction, SourceInfo) _terminator)
     {
 #if DEBUG
-        Func<SSA.Instruction, bool> isTerminator = (instr) => instr is SSA.Unreachable || instr is SSA.Branch || instr is SSA.CBranch || instr is SSA.Return;
-
         foreach (var instr in _instructions)
         {
             Debug.Assert(
-                !isTerminator(instr.Item1),
+                instr.Item1 is not SSA.Terminator,
                 "A block cannot contain a terminator instruction"
             );
         }
 
-        Debug.Assert(isTerminator(_terminator.Item1), "Terminator instruction is wrong");
+        Debug.Assert(_terminator.Item1 is SSA.Terminator, "Terminator instruction is wrong");
 #endif
 
         Instructions = _instructions;

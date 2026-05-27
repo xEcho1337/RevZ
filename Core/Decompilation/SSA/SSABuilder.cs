@@ -34,12 +34,28 @@ sealed class ModRM
 
 public class SSABuilder()
 {
+    // TODO: when C# 15 will be released use a union
+    public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
+
+    public class FreezedState(FrozenDictionary<Registers.X86Register, Value> _regs, LastComparison? _last_comparison)
+    {
+        public FrozenDictionary<Registers.X86Register, Value> Regs => _regs;
+        public LastComparison? LastCmp => _last_comparison;
+    }
+    sealed class State()
+    {
+        public Dictionary<Registers.X86Register, Value> Regs = [];
+        public LastComparison? LastComparison;
+
+        public FreezedState Freeze()
+            => new(Regs.ToFrozenDictionary(), LastComparison);
+    }
     private List<BasicBlock> blocks = [];
 
     // Current block
     private List<(Instruction, SourceInfo)> block = [];
 
-    private readonly Dictionary<Registers.X86Register, Value> regState = [];
+    private State state = new();
     private readonly string name = "x";
     private uint version;
 
@@ -54,11 +70,46 @@ public class SSABuilder()
             [X86InstructionId.X86_INS_XOR] = BinaryOperation.Operator.Xor,
         }.ToFrozenDictionary();
 
-    // Dictionary<Jcc instruction, (Condition operator, signed)>
-    public static readonly FrozenDictionary<X86InstructionId, (CBranch.Operator, bool)> JccInfo =
-        new Dictionary<X86InstructionId, (CBranch.Operator, bool)>()
+    // JCXZ, JECXZ and JRCXZ are not included (storing also a nullable register just for implementing three instruction)
+    // Dictionary<Jcc instruction, (Condition operator, signed, OPTIONAL register to check)>
+    public static readonly FrozenDictionary<X86InstructionId, (Comparison.Operand, bool)> JccInfo =
+        new Dictionary<X86InstructionId, (Comparison.Operand, bool)>()
         {
-            [X86InstructionId.X86_INS_JE] = (CBranch.Operator.Equal, false),
+            // JC
+
+            [X86InstructionId.X86_INS_JE] = (Comparison.Operand.Equal, false),
+
+            [X86InstructionId.X86_INS_JG] = (Comparison.Operand.Greater, true),
+            [X86InstructionId.X86_INS_JGE] = (Comparison.Operand.GreaterEqual, true),
+
+            [X86InstructionId.X86_INS_JL] = (Comparison.Operand.Less, true),
+            [X86InstructionId.X86_INS_JLE] = (Comparison.Operand.LessEqual, true),
+
+            // JNA, JNAE, JNB, JNBE, JNC
+
+            [X86InstructionId.X86_INS_JNE] = (Comparison.Operand.NotEqual, false),
+
+            // JNG, JNGE, JNL, JNLE
+
+            // TODO: JNO, JNP, JNS
+
+            // JNZ
+
+            // TODO: JO, JP
+
+            // JPE, JPO
+
+            [X86InstructionId.X86_INS_JS] = (Comparison.Operand.Less, true),
+
+            // JZ
+
+            [X86InstructionId.X86_INS_JA] = (Comparison.Operand.Greater, false),
+            [X86InstructionId.X86_INS_JAE] = (Comparison.Operand.GreaterEqual, false),
+
+            [X86InstructionId.X86_INS_JB] = (Comparison.Operand.Less, false),
+            [X86InstructionId.X86_INS_JBE] = (Comparison.Operand.LessEqual, false),
+
+            // TODO: JC
         }.ToFrozenDictionary();
 
     private void AddBlock((Instruction, SourceInfo) terminator)
@@ -69,7 +120,7 @@ public class SSABuilder()
 
     private Value GetRegister(Registers.X86Register reg, SourceInfo address)
     {
-        if (regState.TryGetValue(reg, out var v))
+        if (state.Regs.TryGetValue(reg, out var v))
             return v;
 
         Value val = new(name, version++, new UnknownType(Registers.GetSize(reg)));
@@ -105,15 +156,15 @@ public class SSABuilder()
         if (mem.Index != null)
         {
             Value index = GetRegister(mem.Index, address);
-            Value scale = new(name, version++, new IntType(false, IntType.Bit8));
+            Value scale = new(name, version++, new IntType(false, TypeInfo.Bit8));
 
-            values[idx] = new(name, version++, new IntType(false, IntType.Bit64));
+            values[idx] = new(name, version++, new IntType(false, TypeInfo.Bit64));
             block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), address));
         }
 
         if (mem.Displacement != 0)
         {
-            values[idx] = new(name, version++, new IntType(true, IntType.Bit64));
+            values[idx] = new(name, version++, new IntType(true, TypeInfo.Bit64));
             block.Add((new Const(values[idx++], mem.Displacement), address));
         }
 
@@ -122,29 +173,29 @@ public class SSABuilder()
             case 1:
                 return values[0];
             case 2:
-                Value v = new(name, version++, new IntType(false, IntType.Bit64));
+                Value v = new(name, version++, new IntType(false, TypeInfo.Bit64));
                 block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v, values[0], values[1]), address));
 
                 return v;
             case 3:
                 {
-                    Value v1 = new(name, version++, new IntType(false, IntType.Bit64));
+                    Value v1 = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value ret = new(name, version++, new IntType(false, IntType.Bit64));
+                    Value ret = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), address));
 
                     return ret;
                 }
             case 4:
                 {
-                    Value v1 = new(name, version++, new IntType(false, IntType.Bit64));
+                    Value v1 = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value v2 = new(name, version++, new IntType(false, IntType.Bit64));
+                    Value v2 = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), address));
 
-                    Value ret = new(name, version++, new IntType(false, IntType.Bit64));
+                    Value ret = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), address));
 
                     return ret;
@@ -186,6 +237,102 @@ public class SSABuilder()
                         AddBlock((new Branch(jmp_target), addr));
                         break;
                     }
+
+                case X86InstructionId.X86_INS_TEST:
+                    {
+                        var lhs = details.Operands[0];
+                        var rhs = details.Operands[1];
+
+                        Value lhs_value;
+                        switch (lhs.Type)
+                        {
+                            case X86OperandType.Register:
+                                lhs_value = GetRegister(lhs.Register, addr);
+                                break;
+                            case X86OperandType.Memory:
+                                var mem_addr = ComputeMemAddr(lhs.Memory, addr);
+                                lhs_value = new(name, version++, new UnknownType(lhs.Size));
+                                block.Add((new Load(lhs_value, mem_addr), addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
+
+                        Value rhs_value;
+                        switch (rhs.Type)
+                        {
+                            case X86OperandType.Register:
+                                rhs_value = GetRegister(rhs.Register, addr);
+                                break;
+                            case X86OperandType.Immediate:
+                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                block.Add((new Const(rhs_value, rhs.Immediate), addr));
+                                break;
+                            case X86OperandType.Memory:
+                                var mem_addr = ComputeMemAddr(rhs.Memory, addr);
+                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                block.Add((new Load(rhs_value, mem_addr), addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
+
+                        Value zero = new(name, version++, new UnknownType(TypeInfo.Bit8 /* why not? */));
+                        block.Add((new Const(zero, 0), addr));
+
+                        Value res = new(name, version++, new UnknownType(TypeInfo.Bit32 /* EFLAGS size */));
+
+                        state.LastComparison = new(res, zero, addr);
+                        break;
+                    }
+                case X86InstructionId.X86_INS_CMP:
+                    {
+                        var lhs = details.Operands[0];
+                        var rhs = details.Operands[1];
+
+                        Value lhs_value;
+                        switch (lhs.Type)
+                        {
+                            case X86OperandType.Register:
+                                lhs_value = GetRegister(lhs.Register, addr);
+                                break;
+                            case X86OperandType.Memory:
+                                var mem_addr = ComputeMemAddr(lhs.Memory, addr);
+                                lhs_value = new(name, version++, new UnknownType(lhs.Size));
+                                block.Add((new Load(lhs_value, mem_addr), addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
+
+                        Value rhs_value;
+                        switch (rhs.Type)
+                        {
+                            case X86OperandType.Register:
+                                rhs_value = GetRegister(rhs.Register, addr);
+                                break;
+                            case X86OperandType.Immediate:
+                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                block.Add((new Const(rhs_value, rhs.Immediate), addr));
+                                break;
+                            case X86OperandType.Memory:
+                                var mem_addr = ComputeMemAddr(rhs.Memory, addr);
+                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                block.Add((new Load(rhs_value, mem_addr), addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
+
+                        state.LastComparison = new(lhs_value, rhs_value, addr);
+                        break;
+                    }
+
+                // TODO: JCXZ, JECXZ and JRCXZ
 
                 case X86InstructionId.X86_INS_MOV:
                     {
@@ -230,7 +377,7 @@ public class SSABuilder()
                                             Value dest_value = new(name, version++, src_value.Type);
                                             block.Add((new Copy(dest_value, src_value), addr));
 
-                                            regState[dest_reg] = dest_value;
+                                            state.Regs[dest_reg] = dest_value;
                                             break;
                                         }
                                     case X86OperandType.Immediate:
@@ -238,7 +385,7 @@ public class SSABuilder()
                                             Value v = new(name, version++, new UnknownType(src.Size));
                                             block.Add((new Const(v, src.Immediate), addr));
 
-                                            regState[dest_reg] = v;
+                                            state.Regs[dest_reg] = v;
                                             break;
                                         }
                                     case X86OperandType.Memory:
@@ -246,7 +393,7 @@ public class SSABuilder()
                                             Value v = new(name, version++, new UnknownType(dest.Size));
                                             block.Add((new Load(v, ComputeMemAddr(src.Memory, addr)), addr));
 
-                                            regState[dest_reg] = v;
+                                            state.Regs[dest_reg] = v;
                                             break;
                                         }
 
@@ -275,7 +422,7 @@ public class SSABuilder()
                             _ => throw new InvalidEncodingException(instr),
                         };
 
-                        block.Add((new Call(null, call_target, regState.ToFrozenDictionary()), addr));
+                        block.Add((new Call(null, call_target, state.Freeze()), addr));
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
@@ -302,7 +449,7 @@ public class SSABuilder()
                         Value ret = new(name, version++, new UnknownType(8 /* RAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
-                        regState[Registers.X86Register.RAX] = ret;
+                        state.Regs[Registers.X86Register.RAX] = ret;
                         break;
                     }
 
@@ -317,7 +464,7 @@ public class SSABuilder()
                         if (dest.Type != X86OperandType.Register)
                             throw new InvalidEncodingException(instr);
 
-                        regState[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, addr);
+                        state.Regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, addr);
                         break;
                     }
 
@@ -325,6 +472,9 @@ public class SSABuilder()
                     {
                         if (BinaryOperators.TryGetValue(instr.Id, out var op))
                             ParseBinaryOperator(instr, op);
+                        else if (JccInfo.TryGetValue(instr.Id, out var jcc))
+                            ParseJcc(instr, jcc);
+
                         break;
                     }
             }
@@ -335,6 +485,7 @@ public class SSABuilder()
             AddBlock((new Unreachable(), (nuint)asm.Last().Address));
 
         version = 0;
+        state = new();
         return new(blocks);
     }
 
@@ -383,7 +534,7 @@ public class SSABuilder()
                 block.Add((new Const(src_value, src.Immediate), addr));
                 break;
             case X86OperandType.Memory:
-                src_value = new(name, version++, new IntType(false, IntType.Bit64));
+                src_value = new(name, version++, new IntType(false, TypeInfo.Bit64));
                 block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
                 break;
 
@@ -400,7 +551,7 @@ public class SSABuilder()
                     Value res = new(name, version++, type);
                     block.Add((new BinaryOperation(op, res, GetRegister(dest.Register, addr), src_value), addr));
 
-                    regState[Registers.GetRegister(dest.Register)] = res;
+                    state.Regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
@@ -421,6 +572,28 @@ public class SSABuilder()
                 throw new InvalidEncodingException(instr);
         }
 
+    }
+
+    public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)
+    {
+        var addr = (nuint)instr.Address;
+
+        var op = info.Item1;
+        var signed = info.Item2;
+
+        var dest = instr.Details.Operands[0];
+        if (dest.Type != X86OperandType.Immediate)
+            throw new InvalidEncodingException(instr);
+
+        if (state.LastComparison == null)
+            throw new Exception("A Jcc must be preceded with a cmp or a test");
+
+        Value cmp_val = new(name, version++, new BooleanType());
+        block.Add((
+            new Comparison(cmp_val, state.LastComparison.LHS, state.LastComparison.RHS, op, signed),
+            state.LastComparison.Address
+        ));
+        AddBlock((new CBranch(cmp_val, new TargetRelative(dest.Immediate), null, null), addr));
     }
 
     /*public static Instruction ParseMov(X86Instruction instr, bool zero_extend)
