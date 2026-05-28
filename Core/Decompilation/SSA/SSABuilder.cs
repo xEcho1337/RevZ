@@ -32,7 +32,7 @@ sealed class ModRm
     public static byte GetReg(byte mod_rm) => (byte)((mod_rm >> 3) & 0b111);
 }
 
-public class SSABuilder()
+public class SSABuilder(byte PointerSize)
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
@@ -50,6 +50,8 @@ public class SSABuilder()
         public FreezedState Freeze()
             => new(Regs.ToFrozenDictionary(), LastComparison);
     }
+
+    public byte PointerSize { get; init; } = PointerSize;
     private readonly List<BasicBlock> blocks = [];
 
     // Current block
@@ -173,19 +175,19 @@ public class SSABuilder()
         if (mem.Index != null)
         {
             Value index = GetRegister(mem.Index, address);
-            Value scale = CreateValue("scale_mem", new IntType(false, TypeInfo.Bit8));
+            Value scale = CreateValue("scale_mem", new IntType(false, PointerSize));
 
-            values[idx] = CreateValue("lshift_mem", new IntType(false, TypeInfo.Bit64));
+            values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
             block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), address));
         }
 
         if (mem.Displacement != 0)
         {
-            values[idx] = CreateValue("disp_mem", new IntType(true, TypeInfo.Bit64));
+            values[idx] = CreateValue("disp_mem", new IntType(true, PointerSize));
             block.Add((new Const(values[idx++], mem.Displacement), address));
         }
 
-        TypeInfo ret_type = new PointerType(new IntType(false, TypeInfo.Bit64));
+        TypeInfo ret_type = new PointerType(new IntType(false, PointerSize));
         switch (idx)
         {
             case 1:
@@ -204,7 +206,7 @@ public class SSABuilder()
                 }
             case 3:
                 {
-                    Value v1 = CreateValue("comp_mem", new PointerType(new IntType(false, TypeInfo.Bit64)));
+                    Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
                     Value ret = CreateValue("mem", ret_type);
@@ -214,10 +216,10 @@ public class SSABuilder()
                 }
             case 4:
                 {
-                    Value v1 = CreateValue("comp_mem", new IntType(false, TypeInfo.Bit64));
+                    Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value v2 = CreateValue("comp_mem", new IntType(false, TypeInfo.Bit64));
+                    Value v2 = CreateValue("comp_mem", new IntType(false, PointerSize));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), address));
 
                     Value ret = CreateValue("mem", ret_type);
@@ -542,7 +544,7 @@ public class SSABuilder()
                             args.Add(GetRegister(reg, addr));
 
                         var number = GetRegister(Registers.X86Register.RAX, addr);
-                        Value ret = CreateValue("syscall_res", new UnknownType(TypeInfo.Bit64 /* RAX size */));
+                        Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
                         state.Regs[Registers.X86Register.RAX] = ret;
@@ -634,7 +636,7 @@ public class SSABuilder()
                 break;
             case X86OperandType.Memory:
                 var mem = ComputeMemAddr(src.Memory, addr);
-                src_value = CreateValue(generic_name, new IntType(false, TypeInfo.Bit64));
+                src_value = CreateValue(generic_name, new IntType(false, PointerSize));
 
                 block.Add((new Load(src_value, mem), addr));
                 break;

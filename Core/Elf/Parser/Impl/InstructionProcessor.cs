@@ -28,7 +28,7 @@ public class InstructionProcessor : IProcessor
             {
                 var x86Instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
 
-                var ssa = new SSABuilder().Build(x86Instructions);
+                var ssa = new SSABuilder((byte)(file.Architecture == ElfArch.x64 ? 8 : 4)).Build(x86Instructions);
 
                 Console.WriteLine($"\n--# SECTION {section.Name} #--");
                 for (int i = 0; i < ssa.Blocks.Count; i++)

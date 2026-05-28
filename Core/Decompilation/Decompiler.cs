@@ -7,6 +7,6 @@ public class Decompiler()
 {
     public void Run(X86Instruction[] asm_instructions)
     {
-        var ssa_instructions = new SSABuilder().Build(asm_instructions);
+        //var ssa_instructions = new SSABuilder().Build(asm_instructions);
     }
 }
