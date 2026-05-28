@@ -111,4 +111,35 @@ public static class Registers
             X86Register.CS or X86Register.DS or X86Register.SS or X86Register.ES or X86Register.FS or X86Register.GS => 2 /* 16 bits */,
         };
     }
+
+    public static string ToString(X86Register reg)
+        => reg switch
+        {
+            X86Register.RIP => "rip",
+
+            X86Register.RAX => "rax",
+            X86Register.RBX => "rbx",
+            X86Register.RCX => "rcx",
+            X86Register.RDX => "rdx",
+            X86Register.RSI => "rsi",
+            X86Register.RDI => "rdi",
+            X86Register.RSP => "rsp",
+            X86Register.RBP => "rbp",
+            // R[8-15] have an underscore for formatting the registers as `Value`s
+            X86Register.R8 => "r8_",
+            X86Register.R9 => "r9_",
+            X86Register.R10 => "r10_",
+            X86Register.R11 => "r11_",
+            X86Register.R12 => "r12_",
+            X86Register.R13 => "r13_",
+            X86Register.R14 => "r14_",
+            X86Register.R15 => "r15_",
+
+            X86Register.CS => "cs",
+            X86Register.DS => "ds",
+            X86Register.SS => "ss",
+            X86Register.ES => "es",
+            X86Register.FS => "fs",
+            X86Register.GS => "gs",
+        };
 }

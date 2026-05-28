@@ -33,14 +33,14 @@ public abstract record Instruction
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
-            Call v => $"{v.Result?.Type.ToString() + " " ?? ""}{v.Result?.ToString() + " = " ?? ""}CALL {v.Target}",
+            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {v.Target}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
 
             Unreachable => "UNREACHABLE",
             Branch v => $"GOTO {v.Target}",
-            CBranch v => $"IF ({v.Cmp}) GOTO {v.TrueTarget?.ToString() ?? v.Target.ToString()}{(v.FalseTarget != null ? $" ELSE {v.FalseTarget}" : "")}",
+            CBranch v => $"IF ({v.Cmp}) GOTO {(v.TrueTarget != null ? v.TrueTarget.ToString() : v.Target.ToString())}{(v.FalseTarget != null ? $" ELSE {v.FalseTarget}" : "")}",
             Return => "RET",
 
             _ => throw new NotImplementedException(),

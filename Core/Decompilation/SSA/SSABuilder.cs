@@ -50,14 +50,16 @@ public class SSABuilder()
         public FreezedState Freeze()
             => new(Regs.ToFrozenDictionary(), LastComparison);
     }
-    private List<BasicBlock> blocks = [];
+    private readonly List<BasicBlock> blocks = [];
 
     // Current block
     private List<(Instruction, SourceInfo)> block = [];
 
     private State state = new();
-    private readonly string name = "x";
-    private uint version;
+
+    private readonly string generic_name = "x";
+    // Dictionary<variable name, variable number>
+    private Dictionary<string, uint> vars = [];
 
     // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
@@ -115,7 +117,21 @@ public class SSABuilder()
     private void AddBlock((Instruction, SourceInfo) terminator)
     {
         blocks.Add(new(block, terminator));
+        vars = [];
         block = [];
+    }
+
+    private Value CreateValue(string name, TypeInfo typeInfo)
+    {
+        if (vars.TryGetValue(name, out var version))
+        {
+            return new(name, version++, typeInfo);
+        }
+        else
+        {
+            vars[name] = 1;
+            return new(name, 0, typeInfo);
+        }
     }
 
     private Value GetRegister(Registers.X86Register reg, SourceInfo address)
@@ -123,9 +139,10 @@ public class SSABuilder()
         if (state.Regs.TryGetValue(reg, out var v))
             return v;
 
-        Value val = new(name, version++, new UnknownType(Registers.GetSize(reg)));
+        Value val = CreateValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
         block.Add((new Input(val, reg), address));
 
+        state.Regs[reg] = val;
         return val;
     }
 
@@ -156,47 +173,54 @@ public class SSABuilder()
         if (mem.Index != null)
         {
             Value index = GetRegister(mem.Index, address);
-            Value scale = new(name, version++, new IntType(false, TypeInfo.Bit8));
+            Value scale = CreateValue("scale_mem", new IntType(false, TypeInfo.Bit8));
 
-            values[idx] = new(name, version++, new IntType(false, TypeInfo.Bit64));
+            values[idx] = CreateValue("lshift_mem", new IntType(false, TypeInfo.Bit64));
             block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), address));
         }
 
         if (mem.Displacement != 0)
         {
-            values[idx] = new(name, version++, new IntType(true, TypeInfo.Bit64));
+            values[idx] = CreateValue("disp_mem", new IntType(true, TypeInfo.Bit64));
             block.Add((new Const(values[idx++], mem.Displacement), address));
         }
 
+        TypeInfo ret_type = new PointerType(new IntType(false, TypeInfo.Bit64));
         switch (idx)
         {
             case 1:
-                values[0].ChangeType(new PointerType(values[0].Type));
-                return values[0];
-            case 2:
-                Value v = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
-                block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v, values[0], values[1]), address));
+                {
+                    Value ret = CreateValue("mem", ret_type);
+                    block.Add((new Copy(ret, values[0]), address));
 
-                return v;
+                    return ret;
+                }
+            case 2:
+                {
+                    Value ret = CreateValue("mem", ret_type);
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]), address));
+
+                    return ret;
+                }
             case 3:
                 {
-                    Value v1 = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
+                    Value v1 = CreateValue("comp_mem", new PointerType(new IntType(false, TypeInfo.Bit64)));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value ret = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
+                    Value ret = CreateValue("mem", ret_type);
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), address));
 
                     return ret;
                 }
             case 4:
                 {
-                    Value v1 = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                    Value v1 = CreateValue("comp_mem", new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value v2 = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                    Value v2 = CreateValue("comp_mem", new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), address));
 
-                    Value ret = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
+                    Value ret = CreateValue("mem", ret_type);
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), address));
 
                     return ret;
@@ -209,7 +233,7 @@ public class SSABuilder()
 
     public Value ParseImmediate(long immediate, bool? signed, byte size, SourceInfo address)
     {
-        Value imm_val = new(name, version++, (signed != null) ? new IntType(signed.Value, size) : new UnknownType(size));
+        Value imm_val = CreateValue("imm", (signed != null) ? new IntType(signed.Value, size) : new UnknownType(size));
         block.Add((new Const(imm_val, immediate), address));
 
         return imm_val;
@@ -217,8 +241,8 @@ public class SSABuilder()
 
     public Value SignExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
     {
-        Value imm_val = new(name, version++, new IntType(true, fromSize));
-        Value sext_val = new(name, version++, new IntType(true, toSize));
+        Value imm_val = CreateValue("imm", new IntType(true, fromSize));
+        Value sext_val = CreateValue("sext", new IntType(true, toSize));
 
         block.AddRange([
             (new Const(imm_val, immediate), address),
@@ -230,8 +254,8 @@ public class SSABuilder()
 
     public Value ZeroExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
     {
-        Value imm_val = new(name, version++, new IntType(false, fromSize));
-        Value zext_val = new(name, version++, new IntType(false, toSize));
+        Value imm_val = CreateValue("imm", new IntType(false, fromSize));
+        Value zext_val = CreateValue("zext", new IntType(false, toSize));
 
         block.AddRange([
             (new Const(imm_val, immediate), address),
@@ -308,7 +332,8 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
-                                lhs_value = new(name, version++, new UnknownType(lhs.Size));
+                                lhs_value = CreateValue(generic_name, new UnknownType(lhs.Size));
+
                                 block.Add((new Load(lhs_value, mem_addr), addr));
                                 break;
 
@@ -336,7 +361,8 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
-                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                rhs_value = CreateValue(generic_name, new UnknownType(rhs.Size));
+
                                 block.Add((new Load(rhs_value, mem_addr), addr));
                                 break;
 
@@ -344,10 +370,10 @@ public class SSABuilder()
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        Value zero = new(name, version++, new UnknownType(TypeInfo.Bit8 /* why not? */));
+                        Value zero = CreateValue("imm", new UnknownType(TypeInfo.Bit8 /* why not? */));
                         block.Add((new Const(zero, 0), addr));
 
-                        Value res = new(name, version++, new UnknownType(TypeInfo.Bit32 /* EFLAGS size */));
+                        Value res = CreateValue("test", new UnknownType(TypeInfo.Bit32 /* EFLAGS size */));
                         state.LastComparison = new(res, zero, addr);
                         break;
                     }
@@ -364,7 +390,8 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
-                                lhs_value = new(name, version++, new UnknownType(lhs.Size));
+                                lhs_value = CreateValue(generic_name, new UnknownType(lhs.Size));
+
                                 block.Add((new Load(lhs_value, mem_addr), addr));
                                 break;
 
@@ -392,7 +419,8 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
-                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
+                                rhs_value = CreateValue(generic_name, new UnknownType(rhs.Size));
+
                                 block.Add((new Load(rhs_value, mem_addr), addr));
                                 break;
 
@@ -434,7 +462,7 @@ public class SSABuilder()
                                 break;
 
                             case X86OperandType.Memory:
-                                src_value = new(name, version++, new UnknownType(src.Size));
+                                src_value = CreateValue(generic_name, new UnknownType(src.Size));
                                 block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
                                 break;
 
@@ -450,7 +478,7 @@ public class SSABuilder()
 
                             case X86OperandType.Register:
                                 var dest_reg = Registers.GetRegister(dest.Register);
-                                Value res = new(name, version++, new UnknownType(src.Size));
+                                Value res = CreateValue(Registers.ToString(dest_reg), new UnknownType(src.Size));
 
                                 block.Add((new Copy(res, src_value), addr));
                                 state.Regs[dest_reg] = src_value;
@@ -475,7 +503,7 @@ public class SSABuilder()
                                 break;
 
                             case X86OperandType.Immediate:
-                                // TODO: check for `[REX.W] FF /3'
+                                // TODO: check for REX.W + FF /3, FF /3
                                 if (details.Opcode.SequenceEqual(new byte[] { 0xE8 }) && op.Size == 4) // E8 cd (THE FOLLOWING HAPPENS IN LONG MODE)
                                     call_target = new TargetRelative(SignExtendImmediate(op.Immediate, IntType.Bit32, IntType.Bit64, addr));
                                 else
@@ -514,7 +542,7 @@ public class SSABuilder()
                             args.Add(GetRegister(reg, addr));
 
                         var number = GetRegister(Registers.X86Register.RAX, addr);
-                        Value ret = new(name, version++, new UnknownType(TypeInfo.Bit64 /* RAX size */));
+                        Value ret = CreateValue("syscall_res", new UnknownType(TypeInfo.Bit64 /* RAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
                         state.Regs[Registers.X86Register.RAX] = ret;
@@ -552,7 +580,7 @@ public class SSABuilder()
         if (block.Count != 0)
             AddBlock((new Unreachable(), (nuint)asm.Last().Address));
 
-        version = 0;
+        vars = [];
         state = new();
         return new(blocks);
     }
@@ -605,8 +633,10 @@ public class SSABuilder()
 
                 break;
             case X86OperandType.Memory:
-                src_value = new(name, version++, new IntType(false, TypeInfo.Bit64));
-                block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
+                var mem = ComputeMemAddr(src.Memory, addr);
+                src_value = CreateValue(generic_name, new IntType(false, TypeInfo.Bit64));
+
+                block.Add((new Load(src_value, mem), addr));
                 break;
 
             default:
@@ -619,18 +649,19 @@ public class SSABuilder()
         {
             case X86OperandType.Register:
                 {
-                    Value res = new(name, version++, type);
-                    block.Add((new BinaryOperation(op, res, GetRegister(dest.Register, addr), src_value), addr));
+                    Value reg = GetRegister(dest.Register, addr);
+                    Value res = CreateValue("arith", type);
 
+                    block.Add((new BinaryOperation(op, res, reg, src_value), addr));
                     state.Regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
                 {
-                    Value load_val = new(name, version++, new IntType(false, dest.Size));
+                    Value load_val = CreateValue(generic_name, new IntType(false, dest.Size));
                     Value mem = ComputeMemAddr(dest.Memory, addr);
 
-                    Value res = new(name, version++, type);
+                    Value res = CreateValue("arith", type);
                     block.AddRange([
                         (new Load(load_val, mem), addr),
                         (new BinaryOperation(op, res, load_val, src_value), addr),
@@ -659,7 +690,7 @@ public class SSABuilder()
         if (state.LastComparison == null)
             throw new Exception("A Jcc must be preceded with a cmp or a test");
 
-        Value cmp_val = new(name, version++, new BooleanType());
+        Value cmp_val = CreateValue("cmp", new BooleanType());
         block.Add((
             new Comparison(cmp_val, state.LastComparison.LHS, state.LastComparison.RHS, op, signed),
             state.LastComparison.Address
