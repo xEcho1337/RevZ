@@ -7,6 +7,15 @@ namespace Revbro.Core.Decompilation.SSA;
 
 public record Value(string Name, uint Version, TypeInfo Type)
 {
+    public string Name { get; init; } = Name;
+    public uint Version { get; init; } = Version;
+    public TypeInfo Type { get; set; } = Type;
+
+    public void ChangeType(TypeInfo new_type)
+    {
+        Type = new_type;
+    }
+
     public sealed override string ToString() => $"{Name}{Version}";
 }
 
@@ -19,8 +28,10 @@ public abstract record Instruction
             Copy v => $"{v.Result.Type} {v.Result} = {v.Src}",
             Input v => $"{v.Result.Type} {v.Result} = INPUT({v.Register})",
             Const v => $"{v.Result.Type} {v.Result} = {v.Immediate}",
-            Load v => $"{v.Result.Type} {v.Result} = {v.Address}",
-            Store v => $"{v.Address} = {v.Data}",
+            Load v => $"{v.Result.Type} {v.Result} = LOAD({v.Address})",
+            Store v => $"{v.Address} = STORE({v.Data})",
+            ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
+            SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
             Call v => $"{v.Result?.Type.ToString() + " " ?? ""}{v.Result?.ToString() + " = " ?? ""}CALL {v.Target}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
@@ -48,6 +59,12 @@ public record Const(Value Result, long Immediate) : Instruction;
 public record Load(Value Result, Value Address) : Instruction;
 
 public record Store(Value Address, Value Data) : Instruction;
+
+// Zero-extends an integer
+public record ZeroExtend(Value Result, Value Int, byte ToSize) : Instruction;
+
+// Sign-extends an integer
+public record SignExtend(Value Result, Value Int, byte ToSize) : Instruction;
 
 public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand Op, bool Signed) : Instruction
 {

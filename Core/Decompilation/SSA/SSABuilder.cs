@@ -171,18 +171,19 @@ public class SSABuilder()
         switch (idx)
         {
             case 1:
+                values[0].ChangeType(new PointerType(values[0].Type));
                 return values[0];
             case 2:
-                Value v = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                Value v = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
                 block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v, values[0], values[1]), address));
 
                 return v;
             case 3:
                 {
-                    Value v1 = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                    Value v1 = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), address));
 
-                    Value ret = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                    Value ret = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), address));
 
                     return ret;
@@ -195,7 +196,7 @@ public class SSABuilder()
                     Value v2 = new(name, version++, new IntType(false, TypeInfo.Bit64));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), address));
 
-                    Value ret = new(name, version++, new IntType(false, TypeInfo.Bit64));
+                    Value ret = new(name, version++, new PointerType(new IntType(false, TypeInfo.Bit64)));
                     block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), address));
 
                     return ret;
@@ -205,6 +206,41 @@ public class SSABuilder()
                 throw new InvalidEncodingException(mem);
         }
     }
+
+    public Value ParseImmediate(long immediate, bool? signed, byte size, SourceInfo address)
+    {
+        Value imm_val = new(name, version++, (signed != null) ? new IntType(signed.Value, size) : new UnknownType(size));
+        block.Add((new Const(imm_val, immediate), address));
+
+        return imm_val;
+    }
+
+    public Value SignExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
+    {
+        Value imm_val = new(name, version++, new IntType(true, fromSize));
+        Value sext_val = new(name, version++, new IntType(true, toSize));
+
+        block.AddRange([
+            (new Const(imm_val, immediate), address),
+            (new SignExtend(sext_val, imm_val, toSize), address)
+        ]);
+
+        return sext_val;
+    }
+
+    public Value ZeroExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
+    {
+        Value imm_val = new(name, version++, new IntType(false, fromSize));
+        Value zext_val = new(name, version++, new IntType(false, toSize));
+
+        block.AddRange([
+            (new Const(imm_val, immediate), address),
+            (new SignExtend(zext_val, imm_val, toSize), address)
+        ]);
+
+        return zext_val;
+    }
+
     public SSA Build(X86Instruction[] asm)
     {
         foreach (var instr in asm)
@@ -224,15 +260,36 @@ public class SSABuilder()
                     {
                         var op = details.Operands[0];
 
-                        OperatorTarget jmp_target = op.Type switch
+                        OperatorTarget jmp_target;
+                        switch (op.Type)
                         {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
-                            X86OperandType.Immediate => new TargetRelative(op.Immediate),
-                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
+                            case X86OperandType.Register:
+                                jmp_target = new TargetRegister(GetRegister(op.Register, addr));
+                                break;
 
-                            _ => throw new InvalidEncodingException(instr),
-                        };
+                            case X86OperandType.Immediate:
+                                Value rel;
+                                if (details.Opcode.SequenceEqual(new byte[] { 0xEB }) // EB cb
+                                   || details.Opcode.SequenceEqual(new byte[] { 0xE9 }) // E9 cd
+                                )
+                                {
+                                    rel = SignExtendImmediate(op.Immediate, op.Size, TypeInfo.Bit64, addr);
+                                }
+                                else
+                                {
+                                    rel = ParseImmediate(op.Immediate, true, op.Size, addr);
+                                }
 
+                                jmp_target = new TargetRelative(rel);
+                                break;
+
+                            case X86OperandType.Memory:
+                                jmp_target = new TargetMemAddress(ComputeMemAddr(op.Memory, addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
 
                         AddBlock((new Branch(jmp_target), addr));
                         break;
@@ -266,8 +323,16 @@ public class SSABuilder()
                                 rhs_value = GetRegister(rhs.Register, addr);
                                 break;
                             case X86OperandType.Immediate:
-                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
-                                block.Add((new Const(rhs_value, rhs.Immediate), addr));
+                                if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + F7 /0 id
+                                )
+                                {
+                                    rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
+                                }
+                                else
+                                {
+                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size, addr);
+                                }
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
@@ -283,7 +348,6 @@ public class SSABuilder()
                         block.Add((new Const(zero, 0), addr));
 
                         Value res = new(name, version++, new UnknownType(TypeInfo.Bit32 /* EFLAGS size */));
-
                         state.LastComparison = new(res, zero, addr);
                         break;
                     }
@@ -315,8 +379,16 @@ public class SSABuilder()
                                 rhs_value = GetRegister(rhs.Register, addr);
                                 break;
                             case X86OperandType.Immediate:
-                                rhs_value = new(name, version++, new UnknownType(rhs.Size));
-                                block.Add((new Const(rhs_value, rhs.Immediate), addr));
+                                if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 7)) // REX.W + 81 /7 id
+                                )
+                                {
+                                    rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
+                                }
+                                else
+                                {
+                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size, addr);
+                                }
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
@@ -341,65 +413,47 @@ public class SSABuilder()
                         var dest = details.Operands[0];
                         var src = details.Operands[1];
 
+                        Value src_value;
+                        switch (src.Type)
+                        {
+                            case X86OperandType.Register:
+                                src_value = GetRegister(src.Register, addr);
+                                break;
+
+                            case X86OperandType.Immediate:
+                                if (dest.Type == X86OperandType.Immediate)
+                                    throw new InvalidEncodingException(instr);
+
+                                if (details.Opcode.SequenceEqual(new byte[] { 0x8C }) && (details.ModRm != 0)) // REX.W + 8C /r, 8C /r
+                                    src_value = ZeroExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
+                                else if (details.Opcode.SequenceEqual(new byte[] { 0xC7 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + C7 /0 id
+                                    src_value = SignExtendImmediate(src.Immediate, src.Size, IntType.Bit64, addr);
+                                else
+                                    src_value = ParseImmediate(src.Immediate, null, src.Size, addr);
+
+                                break;
+
+                            case X86OperandType.Memory:
+                                src_value = new(name, version++, new UnknownType(src.Size));
+                                block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
+
                         switch (dest.Type)
                         {
                             case X86OperandType.Memory:
-                                switch (src.Type)
-                                {
-                                    case X86OperandType.Register:
-                                        {
-                                            Value v = GetRegister(src.Register, addr);
-                                            block.Add((new Store(ComputeMemAddr(dest.Memory, addr), v), addr));
-                                            break;
-                                        }
-                                    case X86OperandType.Immediate:
-                                        {
-                                            Value v = new(name, version++, new UnknownType(src.Size));
-                                            block.AddRange([
-                                                (new Const(v, src.Immediate), addr),
-                                                (new Store(ComputeMemAddr(dest.Memory, addr), v), addr)
-                                            ]);
-                                            break;
-                                        }
-
-                                    default:
-                                        throw new InvalidEncodingException(instr);
-                                }
+                                block.Add((new Store(ComputeMemAddr(dest.Memory, addr), src_value), addr));
                                 break;
 
                             case X86OperandType.Register:
                                 var dest_reg = Registers.GetRegister(dest.Register);
-                                switch (src.Type)
-                                {
-                                    case X86OperandType.Register:
-                                        {
-                                            Value src_value = GetRegister(src.Register, addr);
-                                            Value dest_value = new(name, version++, src_value.Type);
-                                            block.Add((new Copy(dest_value, src_value), addr));
+                                Value res = new(name, version++, new UnknownType(src.Size));
 
-                                            state.Regs[dest_reg] = dest_value;
-                                            break;
-                                        }
-                                    case X86OperandType.Immediate:
-                                        {
-                                            Value v = new(name, version++, new UnknownType(src.Size));
-                                            block.Add((new Const(v, src.Immediate), addr));
-
-                                            state.Regs[dest_reg] = v;
-                                            break;
-                                        }
-                                    case X86OperandType.Memory:
-                                        {
-                                            Value v = new(name, version++, new UnknownType(dest.Size));
-                                            block.Add((new Load(v, ComputeMemAddr(src.Memory, addr)), addr));
-
-                                            state.Regs[dest_reg] = v;
-                                            break;
-                                        }
-
-                                    default:
-                                        throw new InvalidEncodingException(instr);
-                                }
+                                block.Add((new Copy(res, src_value), addr));
+                                state.Regs[dest_reg] = src_value;
                                 break;
 
                             default:
@@ -411,16 +465,30 @@ public class SSABuilder()
 
                 case X86InstructionId.X86_INS_CALL:
                     {
-                        var op = instr.Details.Operands[0];
+                        var op = details.Operands[0];
 
-                        OperatorTarget call_target = op.Type switch
+                        OperatorTarget call_target;
+                        switch (op.Type)
                         {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
-                            X86OperandType.Immediate => new TargetRelative(op.Immediate),
-                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
+                            case X86OperandType.Register:
+                                call_target = new TargetRegister(GetRegister(op.Register, addr));
+                                break;
 
-                            _ => throw new InvalidEncodingException(instr),
-                        };
+                            case X86OperandType.Immediate:
+                                // TODO: check for `[REX.W] FF /3'
+                                if (details.Opcode.SequenceEqual(new byte[] { 0xE8 }) && op.Size == 4) // E8 cd (THE FOLLOWING HAPPENS IN LONG MODE)
+                                    call_target = new TargetRelative(SignExtendImmediate(op.Immediate, IntType.Bit32, IntType.Bit64, addr));
+                                else
+                                    call_target = new TargetRelative(ParseImmediate(op.Immediate, true, op.Size, addr));
+                                break;
+
+                            case X86OperandType.Memory:
+                                call_target = new TargetMemAddress(ComputeMemAddr(op.Memory, addr));
+                                break;
+
+                            default:
+                                throw new InvalidEncodingException(instr);
+                        }
 
                         block.Add((new Call(null, call_target, state.Freeze()), addr));
                         break;
@@ -431,7 +499,7 @@ public class SSABuilder()
 
                 case X86InstructionId.X86_INS_INT:
                     {
-                        var op = instr.Details.Operands[0];
+                        var op = details.Operands[0];
 
                         if (op.Immediate == 0x80)
                             goto case X86InstructionId.X86_INS_SYSCALL;
@@ -446,7 +514,7 @@ public class SSABuilder()
                             args.Add(GetRegister(reg, addr));
 
                         var number = GetRegister(Registers.X86Register.RAX, addr);
-                        Value ret = new(name, version++, new UnknownType(8 /* RAX size */));
+                        Value ret = new(name, version++, new UnknownType(TypeInfo.Bit64 /* RAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
                         state.Regs[Registers.X86Register.RAX] = ret;
@@ -455,8 +523,8 @@ public class SSABuilder()
 
                 case X86InstructionId.X86_INS_LEA:
                     {
-                        var src = instr.Details.Operands[1]; // source operand
-                        var dest = instr.Details.Operands[0]; // destination operand
+                        var src = details.Operands[1]; // source operand
+                        var dest = details.Operands[0]; // destination operand
 
                         if (src.Type != X86OperandType.Memory)
                             throw new InvalidEncodingException(instr);
@@ -507,31 +575,34 @@ public class SSABuilder()
                 bool sign_extends = instr.Id switch
                 {
                     X86InstructionId.X86_INS_ADD =>
-                        (Rex.W(details.Rex) && (details.Opcode[0] == 0x05)) // REX.W + 05 id
-                        || (Rex.W(details.Rex) && (details.Opcode[0] == 0x81) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + 81 /0 id
-                        || ((details.Opcode[0] == 0x83) && (ModRM.GetReg(details.ModRm) == 0)), // REX.W + 83 /0 ib, 83 /0 ib
+                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + 81 /0 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 0)), // REX.W + 83 /0 ib, 83 /0 ib
                     X86InstructionId.X86_INS_OR =>
-                        (Rex.W(details.Rex) && (details.Opcode[0] == 0x0D)) // REX.W + 0D id
-                        || (Rex.W(details.Rex) && (details.Opcode[0] == 0x81) && (ModRM.GetReg(details.ModRm) == 1)) // REX.W + 81 /1 id
-                        || ((details.Opcode[0] == 0x83) && (ModRM.GetReg(details.ModRm) == 1)), // REX.W + 83 /1 ib, 83 /1 ib
+                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x0D })) // REX.W + 0D id
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 1)) // REX.W + 81 /1 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 1)), // REX.W + 83 /1 ib, 83 /1 ib
                     X86InstructionId.X86_INS_AND =>
-                        (Rex.W(details.Rex) && (details.Opcode[0] == 0x25)) // REX.W + 25 id
-                        || (Rex.W(details.Rex) && (details.Opcode[0] == 0x81) && (ModRM.GetReg(details.ModRm) == 4)) // REX.W + 81 /4 id
-                        || ((details.Opcode[0] == 0x83) && (ModRM.GetReg(details.ModRm) == 4)), // REX.W + 83 /4 ib, 83 /4 ib
+                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x25 })) // REX.W + 25 id
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 4)) // REX.W + 81 /4 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 4)), // REX.W + 83 /4 ib, 83 /4 ib
                     X86InstructionId.X86_INS_SUB =>
-                        (Rex.W(details.Rex) && (details.Opcode[0] == 0x2D)) // REX.W + 2D id
-                        || (Rex.W(details.Rex) && (details.Opcode[0] == 0x81) && (ModRM.GetReg(details.ModRm) == 5)) // REX.W + 81 /5 id
-                        || ((details.Opcode[0] == 0x83) && (ModRM.GetReg(details.ModRm) == 5)), // REX.W + 83 /5 ib, 83 /5 ib
+                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x2D })) // REX.W + 2D id
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 5)) // REX.W + 81 /5 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 5)), // REX.W + 83 /5 ib, 83 /5 ib
                     X86InstructionId.X86_INS_XOR =>
-                        (Rex.W(details.Rex) && (details.Opcode[0] == 0x35)) // REX.W + 35 id
-                        || (Rex.W(details.Rex) && (details.Opcode[0] == 0x81) && (ModRM.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
-                        || ((details.Opcode[0] == 0x83) && (ModRM.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
+                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x35 })) // REX.W + 35 id
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
 
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
 
-                src_value = new(name, version++, new IntType(sign_extends, src.Size));
-                block.Add((new Const(src_value, src.Immediate), addr));
+                if (sign_extends)
+                    src_value = SignExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
+                else
+                    src_value = ParseImmediate(src.Immediate, false, src.Size, addr);
+
                 break;
             case X86OperandType.Memory:
                 src_value = new(name, version++, new IntType(false, TypeInfo.Bit64));
@@ -593,7 +664,7 @@ public class SSABuilder()
             new Comparison(cmp_val, state.LastComparison.LHS, state.LastComparison.RHS, op, signed),
             state.LastComparison.Address
         ));
-        AddBlock((new CBranch(cmp_val, new TargetRelative(dest.Immediate), null, null), addr));
+        AddBlock((new CBranch(cmp_val, new TargetRelative(ParseImmediate(dest.Immediate, true, dest.Size, addr)), null, null), addr));
     }
 
     /*public static Instruction ParseMov(X86Instruction instr, bool zero_extend)

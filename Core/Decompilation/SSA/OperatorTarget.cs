@@ -8,7 +8,7 @@ public abstract record OperatorTarget
     public sealed override string ToString()
         => this switch
         {
-            TargetRelative v => $"rel 0x{v.Value:X8}",
+            TargetRelative v => $"rel 0x{v.Value}",
             TargetRegister v => v.Value.ToString(),
             TargetMemAddress v => v.Address.ToString(),
 
@@ -16,6 +16,6 @@ public abstract record OperatorTarget
         };
 }
 
-public record TargetRelative(long Value) : OperatorTarget;
+public record TargetRelative(Value Value) : OperatorTarget;
 public record TargetRegister(Value Value) : OperatorTarget;
 public record TargetMemAddress(Value Address) : OperatorTarget;
