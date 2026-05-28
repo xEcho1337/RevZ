@@ -27,7 +27,7 @@ sealed class Rex
     public static bool W(byte rex) => (rex & (1 << 3)) != 0;
 }
 
-sealed class ModRM
+sealed class ModRm
 {
     public static byte GetReg(byte mod_rm) => (byte)((mod_rm >> 3) & 0b111);
 }
@@ -349,7 +349,7 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Immediate:
                                 if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
-                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + F7 /0 id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + F7 /0 id
                                 )
                                 {
                                     rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
@@ -407,7 +407,7 @@ public class SSABuilder()
                                 break;
                             case X86OperandType.Immediate:
                                 if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
-                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 7)) // REX.W + 81 /7 id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 7)) // REX.W + 81 /7 id
                                 )
                                 {
                                     rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
@@ -454,7 +454,7 @@ public class SSABuilder()
 
                                 if (details.Opcode.SequenceEqual(new byte[] { 0x8C }) && (details.ModRm != 0)) // REX.W + 8C /r, 8C /r
                                     src_value = ZeroExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
-                                else if (details.Opcode.SequenceEqual(new byte[] { 0xC7 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + C7 /0 id
+                                else if (details.Opcode.SequenceEqual(new byte[] { 0xC7 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + C7 /0 id
                                     src_value = SignExtendImmediate(src.Immediate, src.Size, IntType.Bit64, addr);
                                 else
                                     src_value = ParseImmediate(src.Immediate, null, src.Size, addr);
@@ -604,24 +604,24 @@ public class SSABuilder()
                 {
                     X86InstructionId.X86_INS_ADD =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 0)) // REX.W + 81 /0 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 0)), // REX.W + 83 /0 ib, 83 /0 ib
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + 81 /0 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 0)), // REX.W + 83 /0 ib, 83 /0 ib
                     X86InstructionId.X86_INS_OR =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x0D })) // REX.W + 0D id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 1)) // REX.W + 81 /1 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 1)), // REX.W + 83 /1 ib, 83 /1 ib
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 1)) // REX.W + 81 /1 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 1)), // REX.W + 83 /1 ib, 83 /1 ib
                     X86InstructionId.X86_INS_AND =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x25 })) // REX.W + 25 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 4)) // REX.W + 81 /4 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 4)), // REX.W + 83 /4 ib, 83 /4 ib
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 4)) // REX.W + 81 /4 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 4)), // REX.W + 83 /4 ib, 83 /4 ib
                     X86InstructionId.X86_INS_SUB =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x2D })) // REX.W + 2D id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 5)) // REX.W + 81 /5 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 5)), // REX.W + 83 /5 ib, 83 /5 ib
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 5)) // REX.W + 81 /5 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 5)), // REX.W + 83 /5 ib, 83 /5 ib
                     X86InstructionId.X86_INS_XOR =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x35 })) // REX.W + 35 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRM.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRM.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
+                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
+                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
 
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
