@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Revbro.Core.Decompilation.Model;
+using Revbro.Core.IR;
 
 namespace Revbro.Core.Decompilation;
 

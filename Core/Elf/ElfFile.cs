@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
 
@@ -75,6 +76,7 @@ public class ElfFile
     /// <summary>
     /// A list of the functions contained in the ELF file
     /// </summary>
+    // TODO: REMOVE THIS!! There is `GetFunctions`
     public List<ElfFunction> Functions { get; } = [];
 
     /// <summary>
@@ -101,5 +103,18 @@ public class ElfFile
     public ElfSection? GetSection(string name)
     {
         return Sections.Find(x => x.Name == name);
+    }
+
+    public ElfFunction[] GetFunctions()
+    {
+        var symbols = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
+
+        var functions = new ElfFunction[symbols.Count()];
+        uint idx = 0;
+
+        foreach (var sym in symbols)
+            functions[idx++] = new(sym.Name, sym.Entry.Address, sym.Entry.Section);
+
+        return functions;
     }
 }

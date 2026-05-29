@@ -1,6 +1,6 @@
 using System;
 
-namespace Revbro.Core.Decompilation.SSA;
+namespace Revbro.Core.IR;
 
 // TODO: when C# 15 will be released use a union
 public abstract record OperatorTarget

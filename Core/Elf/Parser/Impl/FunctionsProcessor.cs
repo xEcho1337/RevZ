@@ -19,11 +19,11 @@ public class FunctionsProcessor : IProcessor
         {
             if (discoveredFunctions.ContainsKey(sym.Entry.Address)) continue;
             
-            var func = new ElfFunction(sym.Name, sym.Entry.Address);
+            var func = new ElfFunction(sym.Name, sym.Entry.Address, sym.Entry.Section);
             discoveredFunctions[sym.Entry.Address] = func;
         }
 
-        foreach (var inst in file.Instructions)
+        /*foreach (var inst in file.Instructions)
         {
             switch (inst.Mnemonic)
             {
@@ -62,6 +62,7 @@ public class FunctionsProcessor : IProcessor
                 parentFunc.Name = realName; // rename
             }
         }
+        */
 
         file.Functions.Clear();
         foreach (var func in discoveredFunctions.Values.OrderBy(f => f.Address))

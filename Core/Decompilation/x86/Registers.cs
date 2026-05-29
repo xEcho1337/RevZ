@@ -3,7 +3,17 @@ using Gee.External.Capstone.X86;
 
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
-namespace Revbro.Core.Decompilation.SSA;
+namespace Revbro.Core.Decompilation.x86;
+
+sealed class Rex
+{
+    public static bool W(byte rex) => (rex & (1 << 3)) != 0;
+}
+
+sealed class ModRm
+{
+    public static byte GetReg(byte mod_rm) => (byte)((mod_rm >> 3) & 0b111);
+}
 
 public static class Registers
 {

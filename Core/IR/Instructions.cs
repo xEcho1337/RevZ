@@ -1,23 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Revbro.Core.Decompilation.Model;
 
-namespace Revbro.Core.Decompilation.SSA;
-
-public record Value(string Name, uint Version, TypeInfo Type)
-{
-    public string Name { get; init; } = Name;
-    public uint Version { get; init; } = Version;
-    public TypeInfo Type { get; set; } = Type;
-
-    public void ChangeType(TypeInfo new_type)
-    {
-        Type = new_type;
-    }
-
-    public sealed override string ToString() => $"{Name}{Version}";
-}
+namespace Revbro.Core.IR;
 
 // TODO: when C# 15 will be released use a union
 public abstract record Instruction
@@ -26,14 +11,13 @@ public abstract record Instruction
         => this switch
         {
             Copy v => $"{v.Result.Type} {v.Result} = {v.Src}",
-            Input v => $"{v.Result.Type} {v.Result} = INPUT({v.Register})",
             Const v => $"{v.Result.Type} {v.Result} = {v.Immediate}",
             Load v => $"{v.Result.Type} {v.Result} = LOAD({v.Address})",
             Store v => $"{v.Address} = STORE({v.Data})",
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
-            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {v.Target}",
+            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {v.Target}{(v.Arguments != null ? $"({string.Join(", ", v.Arguments.Select(a => a))})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
@@ -50,9 +34,6 @@ public abstract record Instruction
 public abstract record Terminator : Instruction;
 
 public record Copy(Value Result, Value Src) : Instruction;
-
-// For unresolved values, like trying to read a register that does not have a value
-public record Input(Value Result, Registers.X86Register Register) : Instruction;
 
 public record Const(Value Result, long Immediate) : Instruction;
 
@@ -92,7 +73,7 @@ public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand 
         };
 }
 
-public record Call(Value? Result, OperatorTarget Target, SSABuilder.FreezedBlockState State) : Instruction;
+public record Call(Value? Result, OperatorTarget Target, IReadOnlyList<Value>? Arguments) : Instruction;
 
 public record Syscall(Value Result, Value Number, IReadOnlyList<Value> Arguments) : Instruction;
 

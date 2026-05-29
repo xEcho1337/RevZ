@@ -1,7 +1,8 @@
 namespace Revbro.Core.Elf;
 
-public class ElfFunction(string name, ulong address)
+public class ElfFunction(string name, ulong address, int section)
 {
-    public string Name { get; set; } = name;
-    public ulong Address { get; set; } = address;
+    public string Name { get; } = name;
+    public ulong Address { get; } = address;
+    public int SectionIdx { get; } = section;
 }

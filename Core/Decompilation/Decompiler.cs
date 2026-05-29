@@ -1,18 +1,16 @@
-using System.Collections.Generic;
+using System;
 using System.Diagnostics;
 using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
-using Revbro.Core.Decompilation.SSA;
 using Revbro.Core.Elf;
+using Revbro.Core.IR;
 
 namespace Revbro.Core.Decompilation;
 
 public class Decompiler(ElfFile file)
 {
     private ElfFile File => file;
-
-    private readonly Dictionary<Elf.Section.ElfSection, SSA.SSA> Sections = [];
 
 #if DEBUG
     private bool _already_ran;
@@ -25,33 +23,47 @@ public class Decompiler(ElfFile file)
         _already_ran = true;
 #endif
 
-        var execSections = File.Sections
-            .Where(s => (s.Header.Flags & 0x4) != 0) // SHF_EXECINSTR
-            .OrderBy(s => s.Header.Address);
-
-        const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
-        using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
-
-        disassembler.EnableInstructionDetails = true;
-        disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
-
-        var ssa_builder = new SSABuilder((byte)(File.Architecture == ElfArch.x64 ? 8 : 4));
-        foreach (var section in execSections)
+        Module mod = new();
+        switch (File.Architecture)
         {
-            var x86Instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
+            case ElfArch.x86:
+            case ElfArch.x64:
+                {
+                    const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
+                    using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
 
-            Sections[section] = ssa_builder.Build(x86Instructions);
+                    disassembler.EnableInstructionDetails = true;
+                    disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-            /*Console.WriteLine($"\n--# SECTION {section.Name} #--");
-            for (int i = 0; i < ssa.Blocks.Count; i++)
+                    var ir_builder = new x86.IRBuilder((byte)(File.Architecture == ElfArch.x64 ? 8 : 4));
+                    foreach (var func in File.GetFunctions())
+                    {
+                        var section = File.Sections[func.SectionIdx];
+                        int offset = (int)(func.Address - section.Header.Address);
+                        var instructions = disassembler.Disassemble(section.Data.Skip(offset).ToArray(), (long)func.Address);
+
+                        mod.Functions.Add(ir_builder.Build(func.Name, instructions));
+                        ir_builder.Reset();
+                    }
+                }
+                break;
+
+            default:
+                throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
+        }
+
+        foreach (var func in mod.Functions)
+        {
+            Console.WriteLine($"\n--# FUNCTION: {func.Name} #--");
+            for (int i = 0; i < func.Blocks.Count; i++)
             {
-                var block = ssa.Blocks[i];
+                var block = func.Blocks[i];
 
                 Console.WriteLine($"  START OF BLOCK {i}:");
                 foreach (var instr in block.Instructions)
                     Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
                 Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");
-            }*/
+            }
         }
     }
 }

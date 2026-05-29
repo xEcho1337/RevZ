@@ -3,13 +3,10 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using Gee.External.Capstone.X86;
-using Revbro.Core.Decompilation.Model;
+using Revbro.Core.IR;
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
-// Address of where the assembly instruction lives
-using SourceInfo = nuint;
-
-namespace Revbro.Core.Decompilation.SSA;
+namespace Revbro.Core.Decompilation.x86;
 
 sealed class InvalidEncodingException : Exception
 {
@@ -22,46 +19,19 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-sealed class Rex
-{
-    public static bool W(byte rex) => (rex & (1 << 3)) != 0;
-}
-
-sealed class ModRm
-{
-    public static byte GetReg(byte mod_rm) => (byte)((mod_rm >> 3) & 0b111);
-}
-
-public class SSABuilder(byte PointerSize)
+public class IRBuilder(byte PointerSize) : IR.IRBuilder
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
 
-    public class FreezedBlockState(FrozenDictionary<Registers.X86Register, Value> _regs, LastComparison? _last_comparison)
-    {
-        public FrozenDictionary<Registers.X86Register, Value> Regs => _regs;
-        public LastComparison? LastCmp => _last_comparison;
-    }
     sealed class BlockState()
     {
         public Dictionary<Registers.X86Register, Value> Regs = [];
         public LastComparison? LastComparison;
-
-        public FreezedBlockState Freeze()
-            => new(Regs.ToFrozenDictionary(), LastComparison);
     }
 
     public byte PointerSize { get; init; } = PointerSize;
-    private readonly List<BasicBlock> blocks = [];
-
-    // Current block
-    private List<(Instruction, SourceInfo)> block = [];
-
     private BlockState state = new();
-
-    private readonly string generic_name = "x";
-    // Dictionary<variable name, variable number>
-    private Dictionary<string, uint> vars = [];
 
     // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
@@ -116,42 +86,28 @@ public class SSABuilder(byte PointerSize)
             // TODO: JC
         }.ToFrozenDictionary();
 
-    private void AddBlock((Instruction, SourceInfo) terminator)
+    private void AddBlock((IR.Instruction, SourceInfo) terminator)
     {
         blocks.Add(new(block, terminator));
         vars = [];
         block = [];
     }
 
-    private Value CreateValue(string name, TypeInfo typeInfo)
+    private Value GetRegister(Registers.X86Register reg)
     {
-        if (vars.TryGetValue(name, out var version))
+        if (!state.Regs.TryGetValue(reg, out var v))
         {
-            return new(name, version++, typeInfo);
+            v = CreateInitialRegisterValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
+            state.Regs[reg] = v;
         }
-        else
-        {
-            vars[name] = 1;
-            return new(name, 0, typeInfo);
-        }
+
+        return v;
     }
 
-    private Value GetRegister(Registers.X86Register reg, SourceInfo address)
-    {
-        if (state.Regs.TryGetValue(reg, out var v))
-            return v;
-
-        Value val = CreateValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
-        block.Add((new Input(val, reg), address));
-
-        state.Regs[reg] = val;
-        return val;
-    }
-
-    private Value GetRegister(CapstoneX86Register cs_reg, SourceInfo address)
+    private Value GetRegister(CapstoneX86Register cs_reg)
     {
         var reg = Registers.GetRegister(cs_reg);
-        return GetRegister(reg, address);
+        return GetRegister(reg);
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, SourceInfo address)
@@ -167,14 +123,14 @@ public class SSABuilder(byte PointerSize)
         byte idx = 0;
 
         if (mem.Segment != null)
-            values[idx++] = GetRegister(mem.Segment, address);
+            values[idx++] = GetRegister(mem.Segment);
 
         if (mem.Base != null)
-            values[idx++] = GetRegister(mem.Base, address);
+            values[idx++] = GetRegister(mem.Base);
 
         if (mem.Index != null)
         {
-            Value index = GetRegister(mem.Index, address);
+            Value index = GetRegister(mem.Index);
             Value scale = CreateValue("scale_mem", new IntType(false, PointerSize));
 
             values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
@@ -267,7 +223,16 @@ public class SSABuilder(byte PointerSize)
         return zext_val;
     }
 
-    public SSA Build(X86Instruction[] asm)
+    public void Reset()
+    {
+        block = [];
+        blocks = [];
+
+        vars = [];
+        state = new();
+    }
+
+    public IR.Function Build(string function_name, X86Instruction[] asm)
     {
         foreach (var instr in asm)
         {
@@ -290,7 +255,7 @@ public class SSABuilder(byte PointerSize)
                         switch (op.Type)
                         {
                             case X86OperandType.Register:
-                                jmp_target = new TargetRegister(GetRegister(op.Register, addr));
+                                jmp_target = new TargetRegister(GetRegister(op.Register));
                                 break;
 
                             case X86OperandType.Immediate:
@@ -330,11 +295,11 @@ public class SSABuilder(byte PointerSize)
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register, addr);
+                                lhs_value = GetRegister(lhs.Register);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
-                                lhs_value = CreateValue(generic_name, new UnknownType(lhs.Size));
+                                lhs_value = CreateValue(null, new UnknownType(lhs.Size));
 
                                 block.Add((new Load(lhs_value, mem_addr), addr));
                                 break;
@@ -347,7 +312,7 @@ public class SSABuilder(byte PointerSize)
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register, addr);
+                                rhs_value = GetRegister(rhs.Register);
                                 break;
                             case X86OperandType.Immediate:
                                 if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
@@ -363,7 +328,7 @@ public class SSABuilder(byte PointerSize)
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
-                                rhs_value = CreateValue(generic_name, new UnknownType(rhs.Size));
+                                rhs_value = CreateValue(null, new UnknownType(rhs.Size));
 
                                 block.Add((new Load(rhs_value, mem_addr), addr));
                                 break;
@@ -388,11 +353,11 @@ public class SSABuilder(byte PointerSize)
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register, addr);
+                                lhs_value = GetRegister(lhs.Register);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
-                                lhs_value = CreateValue(generic_name, new UnknownType(lhs.Size));
+                                lhs_value = CreateValue(null, new UnknownType(lhs.Size));
 
                                 block.Add((new Load(lhs_value, mem_addr), addr));
                                 break;
@@ -405,7 +370,7 @@ public class SSABuilder(byte PointerSize)
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register, addr);
+                                rhs_value = GetRegister(rhs.Register);
                                 break;
                             case X86OperandType.Immediate:
                                 if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
@@ -421,7 +386,7 @@ public class SSABuilder(byte PointerSize)
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
-                                rhs_value = CreateValue(generic_name, new UnknownType(rhs.Size));
+                                rhs_value = CreateValue(null, new UnknownType(rhs.Size));
 
                                 block.Add((new Load(rhs_value, mem_addr), addr));
                                 break;
@@ -438,8 +403,6 @@ public class SSABuilder(byte PointerSize)
 
                 case X86InstructionId.X86_INS_MOV:
                     {
-                        //ParseMov(instr);
-
                         var dest = details.Operands[0];
                         var src = details.Operands[1];
 
@@ -447,7 +410,7 @@ public class SSABuilder(byte PointerSize)
                         switch (src.Type)
                         {
                             case X86OperandType.Register:
-                                src_value = GetRegister(src.Register, addr);
+                                src_value = GetRegister(src.Register);
                                 break;
 
                             case X86OperandType.Immediate:
@@ -464,7 +427,7 @@ public class SSABuilder(byte PointerSize)
                                 break;
 
                             case X86OperandType.Memory:
-                                src_value = CreateValue(generic_name, new UnknownType(src.Size));
+                                src_value = CreateValue(null, new UnknownType(src.Size));
                                 block.Add((new Load(src_value, ComputeMemAddr(src.Memory, addr)), addr));
                                 break;
 
@@ -501,7 +464,7 @@ public class SSABuilder(byte PointerSize)
                         switch (op.Type)
                         {
                             case X86OperandType.Register:
-                                call_target = new TargetRegister(GetRegister(op.Register, addr));
+                                call_target = new TargetRegister(GetRegister(op.Register));
                                 break;
 
                             case X86OperandType.Immediate:
@@ -520,7 +483,7 @@ public class SSABuilder(byte PointerSize)
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        block.Add((new Call(null, call_target, state.Freeze()), addr));
+                        block.Add((new Call(null, call_target, null), addr));
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
@@ -541,9 +504,9 @@ public class SSABuilder(byte PointerSize)
                     {
                         List<Value> args = [];
                         foreach (var reg in Registers.SyscallCallingConvention)
-                            args.Add(GetRegister(reg, addr));
+                            args.Add(GetRegister(reg));
 
-                        var number = GetRegister(Registers.X86Register.RAX, addr);
+                        var number = GetRegister(Registers.X86Register.RAX);
                         Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
@@ -582,9 +545,10 @@ public class SSABuilder(byte PointerSize)
         if (block.Count != 0)
             AddBlock((new Unreachable(), (nuint)asm.Last().Address));
 
-        vars = [];
-        state = new();
-        return new(blocks);
+        return new(function_name)
+        {
+            Blocks = blocks,
+        };
     }
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
@@ -599,7 +563,7 @@ public class SSABuilder(byte PointerSize)
         switch (src.Type)
         {
             case X86OperandType.Register:
-                src_value = GetRegister(src.Register, addr);
+                src_value = GetRegister(src.Register);
                 break;
             case X86OperandType.Immediate:
                 bool sign_extends = instr.Id switch
@@ -636,7 +600,7 @@ public class SSABuilder(byte PointerSize)
                 break;
             case X86OperandType.Memory:
                 var mem = ComputeMemAddr(src.Memory, addr);
-                src_value = CreateValue(generic_name, new IntType(false, PointerSize));
+                src_value = CreateValue(null, new IntType(false, PointerSize));
 
                 block.Add((new Load(src_value, mem), addr));
                 break;
@@ -651,7 +615,7 @@ public class SSABuilder(byte PointerSize)
         {
             case X86OperandType.Register:
                 {
-                    Value reg = GetRegister(dest.Register, addr);
+                    Value reg = GetRegister(dest.Register);
                     Value res = CreateValue("arith", type);
 
                     block.Add((new BinaryOperation(op, res, reg, src_value), addr));
@@ -660,7 +624,7 @@ public class SSABuilder(byte PointerSize)
                 }
             case X86OperandType.Memory:
                 {
-                    Value load_val = CreateValue(generic_name, new IntType(false, dest.Size));
+                    Value load_val = CreateValue(null, new IntType(false, dest.Size));
                     Value mem = ComputeMemAddr(dest.Memory, addr);
 
                     Value res = CreateValue("arith", type);
@@ -690,7 +654,8 @@ public class SSABuilder(byte PointerSize)
             throw new InvalidEncodingException(instr);
 
         if (state.LastComparison == null)
-            throw new Exception("A Jcc must be preceded with a cmp or a test");
+            return;
+            //throw new Exception($"0x{addr:X8}: Jcc must be preceded with a cmp or a test");
 
         Value cmp_val = CreateValue("cmp", new BooleanType());
         block.Add((
@@ -699,9 +664,4 @@ public class SSABuilder(byte PointerSize)
         ));
         AddBlock((new CBranch(cmp_val, new TargetRelative(ParseImmediate(dest.Immediate, true, dest.Size, addr)), null, null), addr));
     }
-
-    /*public static Instruction ParseMov(X86Instruction instr, bool zero_extend)
-    {
-
-    }*/
 }
