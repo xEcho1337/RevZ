@@ -92,7 +92,7 @@ public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand 
         };
 }
 
-public record Call(Value? Result, OperatorTarget Target, SSABuilder.FreezedState State) : Instruction;
+public record Call(Value? Result, OperatorTarget Target, SSABuilder.FreezedBlockState State) : Instruction;
 
 public record Syscall(Value Result, Value Number, IReadOnlyList<Value> Arguments) : Instruction;
 
