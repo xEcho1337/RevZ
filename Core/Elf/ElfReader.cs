@@ -1,12 +1,14 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using Revbro.Core.Elf.Parser;
 
 namespace Revbro.Core.Elf;
 
 public static class ElfReader
 {
+    public class InvalidElfFile(string msg) : Exception(msg)
+    { }
+
     public static ElfFile Load(string path)
     {
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read);

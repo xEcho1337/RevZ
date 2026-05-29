@@ -32,24 +32,22 @@ public class MainViewModel : ViewModelBase
     {
         var path = await FileUtils.OpenFileAsync();
         if (string.IsNullOrWhiteSpace(path))
-        {
             return;
-        }
 
-        if (!BinaryUtils.IsElf(path))
+        if (RecentFiles.Any(file => file.Path == path))
+            return;
+
+        try
+        {
+            var file = ElfReader.Load(path);
+
+            Console.WriteLine($"Disassembling {path}...");
+            RecentFiles.Add(new RecentFile(path, file));
+        }
+        catch (ElfReader.InvalidElfFile)
         {
             await DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;
         }
-
-        if (RecentFiles.Any(file => file.Path == path))
-        {
-            return;
-        }
-
-        var file = ElfReader.Load(path);
-
-        Console.WriteLine("Disassembling " + path + "...");
-        RecentFiles.Add(new RecentFile(path, file));
     }
 }

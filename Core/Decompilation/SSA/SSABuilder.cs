@@ -37,17 +37,17 @@ public class SSABuilder(byte PointerSize)
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
 
-    public class FreezedState(FrozenDictionary<Registers.X86Register, Value> _regs, LastComparison? _last_comparison)
+    public class FreezedBlockState(FrozenDictionary<Registers.X86Register, Value> _regs, LastComparison? _last_comparison)
     {
         public FrozenDictionary<Registers.X86Register, Value> Regs => _regs;
         public LastComparison? LastCmp => _last_comparison;
     }
-    sealed class State()
+    sealed class BlockState()
     {
         public Dictionary<Registers.X86Register, Value> Regs = [];
         public LastComparison? LastComparison;
 
-        public FreezedState Freeze()
+        public FreezedBlockState Freeze()
             => new(Regs.ToFrozenDictionary(), LastComparison);
     }
 
@@ -57,7 +57,7 @@ public class SSABuilder(byte PointerSize)
     // Current block
     private List<(Instruction, SourceInfo)> block = [];
 
-    private State state = new();
+    private BlockState state = new();
 
     private readonly string generic_name = "x";
     // Dictionary<variable name, variable number>

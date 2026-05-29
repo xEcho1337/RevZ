@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text;
 using static System.Text.Rune;
@@ -9,20 +8,6 @@ namespace Revbro.Core.Utils;
 
 public static class BinaryUtils
 {
-    public static bool IsElf(string path)
-    {
-        using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read);
-        if (fileStream.Length < 4)
-        {
-            return false;
-        }
-
-        using var binaryStream = new BinaryReader(fileStream);
-
-        var magic = binaryStream.ReadBytes(4);
-        return magic.Length == 4 && magic[0] == 0x7F && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
-    }
-    
     public static bool IsPrintable(char c)
     {
         if (!TryCreate(c, out var rune)) return false; 
