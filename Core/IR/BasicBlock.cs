@@ -3,9 +3,6 @@ using System.Diagnostics;
 
 namespace Revbro.Core.IR;
 
-// Address of where the assembly instruction lives
-using SourceInfo = nuint;
-
 // Start and end address of block is not required since they are stored in the tuple
 // with the instructions.
 public class BasicBlock
