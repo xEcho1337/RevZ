@@ -1,17 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
-public static class ControlFlowGraphBuilder
+public class ControlFlowGraphBuilder(List<Function> _functions)
 {
+    private List<Function> functions = _functions;
+
     public static BasicBlock? ResolveBasicBlock(OperatorTarget target, Function func)
     {
         switch (target)
         {
-            case TargetMemAddress:
-                // TODO: if addr does not depend on registers we can get the block
-                break;
-
             case TargetAbsolute v:
                 SourceInfo addr = v.Value switch
                 {
@@ -25,29 +25,57 @@ public static class ControlFlowGraphBuilder
         return null;
     }
 
-    public static void Run(Function func)
+    public Function? ResolveFunction(OperatorTarget target)
     {
-        for (int i = 0; i < func.Blocks.Count; i++)
+        switch (target)
         {
-            var block = func.Blocks[i];
+            // TODO: implement the others
 
-            switch (block.Terminator.Item1)
+            case TargetAbsolute v:
+                SourceInfo addr = v.Value switch
+                {
+                    Const c => c.Immediate,
+                    _ => throw new NotImplementedException(),
+                };
+
+                return functions.Find(f => f.StartAddress() == addr);
+        }
+
+        return null;
+    }
+
+    public void Run()
+    {
+        foreach (var func in functions)
+        {
+            for (int i = 0; i < func.Blocks.Count; i++)
             {
-                case Unreachable:
-                case Return:
-                    break;
+                var block = func.Blocks[i];
 
-                case Branch v:
-                    v.BlockTarget = ResolveBasicBlock(v.Target, func);
-                    break;
+                foreach (var (instr, _) in block.Instructions.FindAll(i => i.Item1 is Call))
+                {
+                    var call = (Call)instr;
+                    call.FunctionTarget = ResolveFunction(call.Target);
+                }
 
-                case CBranch v:
-                    v.TrueTarget = ResolveBasicBlock(v.Target, func);
+                switch (block.Terminator.Item1)
+                {
+                    case Unreachable:
+                    case Return:
+                        break;
 
-                    if (func.Blocks.Count == (i + 1))
-                        throw new NotImplementedException("fallthrough to next function");
-                    v.FalseTarget = func.Blocks[i + 1];
-                    break;
+                    case Branch v:
+                        v.BlockTarget = ResolveBasicBlock(v.Target, func);
+                        break;
+
+                    case CBranch v:
+                        v.TrueTarget = ResolveBasicBlock(v.Target, func);
+
+                        if (func.Blocks.Count == (i + 1))
+                            throw new NotImplementedException("fallthrough to next function");
+                        v.FalseTarget = func.Blocks[i + 1];
+                        break;
+                }
             }
         }
     }

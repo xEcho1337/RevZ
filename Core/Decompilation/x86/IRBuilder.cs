@@ -443,7 +443,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        block.Add((new Call(null, call_target, null), addr));
+                        block.Add((new Call(null, call_target, null, regs.ToFrozenDictionary(), null), addr));
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
@@ -503,11 +503,12 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         }
 
         if (block.Count != 0)
-            AddBlock((new Unreachable(), asm[^-1].Address));
+            AddBlock((new Unreachable(), asm[^1].Address));
 
         return new(function_name)
         {
             Blocks = blocks,
+            Values = values,
         };
     }
 

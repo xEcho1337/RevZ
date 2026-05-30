@@ -16,6 +16,8 @@ public abstract class IRBuilder
     protected List<BasicBlock> blocks = [];
     protected List<(BasicBlock, FrozenDictionary<Register, Value>)> predecessors = [];
 
+    protected readonly List<Value> values = [];
+
     // Current block
     protected List<(Instruction, SourceInfo)> block = [];
 
@@ -26,7 +28,7 @@ public abstract class IRBuilder
     const string GENERIC_VALUE_NAME = "x";
 
     // Dictionary<variable name, variable number>
-    protected Dictionary<string, uint> vars = [];
+    protected readonly Dictionary<string, uint> vars = [];
 
     protected Value CreateValue(string? _name, TypeInfo type_info)
     {
@@ -34,7 +36,9 @@ public abstract class IRBuilder
 
         var version = vars.GetValueOrDefault(name);
         vars[name] = ++version;
-        return new(name, version, type_info);
+
+        values.Add(new Value(name, version, type_info));
+        return values[^1];
     }
 
     protected Const CreateConstValue(string? _name, bool? signed, byte size, long immediate)
@@ -43,22 +47,28 @@ public abstract class IRBuilder
 
         var version = vars.GetValueOrDefault(name);
         vars[name] = ++version;
-        return new(name, version, signed, size, immediate);
+
+        values.Add(new Const(name, version, signed, size, immediate));
+        return (Const)values[^1];
     }
 
-    protected InitialRegisterValue CreateInitialRegisterValue(string reg_name, TypeInfo type_info)
+    protected InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo type_info)
     {
+        var reg_name = reg.ToString();
         var version = vars.GetValueOrDefault(reg_name);
         vars[reg_name] = ++version;
-        return new(reg_name, version, type_info);
+
+        values.Add(new InitialRegisterValue(reg, version, type_info));
+        return (InitialRegisterValue)values[^1];
     }
-    protected Phi CreatePhiValue(string reg_name, TypeInfo type_info, FrozenSet<Value> inputs)
+    private Phi CreatePhiValue(string reg_name, TypeInfo type_info, FrozenSet<Value> inputs)
     {
         var name = $"phi_{reg_name}";
 
         Debug.Assert(!vars.ContainsKey(name), $"already created a phi value ({name}) for {reg_name}");
 
-        return new(name, 0, type_info, inputs);
+        values.Add(new Phi(name, 0, type_info, inputs));
+        return (Phi)values[^1];
     }
 
     private static Value[] FlattenPhi(Phi v)
@@ -102,7 +112,7 @@ public abstract class IRBuilder
         {
             // If the register was not found in the predecessors create a value
             case 0:
-                v = CreateInitialRegisterValue(reg.ToString(), new UnknownType(reg.Size));
+                v = CreateInitialRegisterValue(reg, new UnknownType(reg.Size));
                 break;
             case 1:
                 v = reg_list.First();

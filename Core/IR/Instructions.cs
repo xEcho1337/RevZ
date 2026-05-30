@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
+using Revbro.Core.IR.IRBuilder;
 
 namespace Revbro.Core.IR;
 
@@ -16,7 +19,7 @@ public abstract record Instruction
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
-            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {v.Target}{(v.Arguments != null ? $"({string.Join(", ", v.Arguments.Select(a => a))})" : "")}",
+            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {v.Target}{(v.Arguments != null ? $"({string.Join(", ", v.Arguments)})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
@@ -70,7 +73,10 @@ public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand 
         };
 }
 
-public record Call(Value? Result, OperatorTarget Target, IReadOnlyList<Value>? Arguments) : Instruction;
+public record Call(Value? Result, OperatorTarget Target, Function? FunctionTarget, FrozenDictionary<Register, Value> Regs, ImmutableArray<Value>? Arguments) : Instruction
+{
+    public Function? FunctionTarget { get; set; } = FunctionTarget;
+}
 
 public record Syscall(Value Result, Value Number, IReadOnlyList<Value> Arguments) : Instruction;
 

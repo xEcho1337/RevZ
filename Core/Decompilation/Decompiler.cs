@@ -23,12 +23,14 @@ public class Decompiler(ElfFile file)
         _already_ran = true;
 #endif
 
-        Module mod = new();
+        Module mod;
         switch (File.Architecture)
         {
             case ElfArch.x86:
             case ElfArch.x64:
                 {
+                    mod = new(x86.CallingConventions.Conventions);
+
                     const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
 
@@ -50,10 +52,11 @@ public class Decompiler(ElfFile file)
             default:
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
+        mod.FinishIR();
 
         foreach (var func in mod.Functions)
         {
-            Console.WriteLine($"\n--# FUNCTION: {func.Name} #--");
+            Console.WriteLine($"\n--# FUNCTION: {func.Name} callconv({(func.CallConv != null ? $"{func.CallConv.Value.Item1.Name} with {func.CallConv.Value.Item2} args passed" : "UNKNOWN")})#--");
             for (int i = 0; i < func.Blocks.Count; i++)
             {
                 var block = func.Blocks[i];

@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Linq;
+using Revbro.Core.IR.IRBuilder;
 
 namespace Revbro.Core.IR;
 
@@ -32,6 +33,6 @@ public record Value(string Name, uint Version, TypeInfo Type)
 
 public record Const(string Name, uint Version, bool? _signed, byte _size, long Immediate) : Value(Name, Version, new IntType(_signed, _size));
 
-public record InitialRegisterValue(string Name, uint Version, TypeInfo Type) : Value(Name, Version, Type);
+public record InitialRegisterValue(Register Register, uint Version, TypeInfo Type) : Value(Register.Name, Version, Type);
 
 public record Phi(string Name, uint Version, TypeInfo Type, FrozenSet<Value> Inputs) : Value(Name, Version, Type);

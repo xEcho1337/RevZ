@@ -17,31 +17,31 @@ sealed class ModRm
 
 public static class Registers
 {
-    public static readonly Register RIP = new("rip", 8);
+    public static readonly Register RIP = new("rip", 8, false);
 
-    public static readonly Register RAX = new("rax", 8);
-    public static readonly Register RBX = new("rbx", 8);
-    public static readonly Register RCX = new("rcx", 8);
-    public static readonly Register RDX = new("rdx", 8);
-    public static readonly Register RSI = new("rsi", 8);
-    public static readonly Register RDI = new("rdi", 8);
-    public static readonly Register RSP = new("rsp", 8);
-    public static readonly Register RBP = new("rbp", 8);
-    public static readonly Register R8 = new("r8", 8);
-    public static readonly Register R9 = new("r9", 8);
-    public static readonly Register R10 = new("r10", 8);
-    public static readonly Register R11 = new("r11", 8);
-    public static readonly Register R12 = new("r12", 8);
-    public static readonly Register R13 = new("r13", 8);
-    public static readonly Register R14 = new("r14", 8);
-    public static readonly Register R15 = new("r15", 8);
+    public static readonly Register RAX = new("rax", 8, false);
+    public static readonly Register RBX = new("rbx", 8, false);
+    public static readonly Register RCX = new("rcx", 8, false);
+    public static readonly Register RDX = new("rdx", 8, false);
+    public static readonly Register RSI = new("rsi", 8, false);
+    public static readonly Register RDI = new("rdi", 8, false);
+    public static readonly Register RSP = new("rsp", 8, true);
+    public static readonly Register RBP = new("rbp", 8, true);
+    public static readonly Register R8 = new("r8", 8, false);
+    public static readonly Register R9 = new("r9", 8, false);
+    public static readonly Register R10 = new("r10", 8, false);
+    public static readonly Register R11 = new("r11", 8, false);
+    public static readonly Register R12 = new("r12", 8, false);
+    public static readonly Register R13 = new("r13", 8, false);
+    public static readonly Register R14 = new("r14", 8, false);
+    public static readonly Register R15 = new("r15", 8, false);
 
-    public static readonly Register CS = new("cs", 2);
-    public static readonly Register DS = new("ds", 2);
-    public static readonly Register SS = new("ss", 2);
-    public static readonly Register ES = new("es", 2);
-    public static readonly Register FS = new("fs", 2);
-    public static readonly Register GS = new("gs", 2);
+    public static readonly Register CS = new("cs", 2, false);
+    public static readonly Register DS = new("ds", 2, false);
+    public static readonly Register SS = new("ss", 2, false);
+    public static readonly Register ES = new("es", 2, false);
+    public static readonly Register FS = new("fs", 2, false);
+    public static readonly Register GS = new("gs", 2, false);
 
     public static readonly Register[] SyscallCallingConvention = [RDI, RSI, RDX, R10, R8, R9];
 
