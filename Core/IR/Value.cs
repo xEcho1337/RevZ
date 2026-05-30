@@ -22,12 +22,15 @@ public record Value(string Name, uint Version, TypeInfo Type)
     public sealed override string ToString() =>
         this switch
         {
+            Const v => $"{v.Immediate}",
             InitialRegisterValue v => $"INITIAL({v.GetNameVersion()})",
             Phi v => $"PHI({string.Join(", ", v.Inputs.Select(i => i.GetNameVersion()))})",
 
             Value v => v.GetNameVersion(),
         };
 }
+
+public record Const(string Name, uint Version, bool? _signed, byte _size, long Immediate) : Value(Name, Version, new IntType(_signed, _size));
 
 public record InitialRegisterValue(string Name, uint Version, TypeInfo Type) : Value(Name, Version, Type);
 

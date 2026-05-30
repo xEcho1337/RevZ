@@ -1,5 +1,5 @@
 // Address of where the assembly instruction lives
-global using SourceInfo = nuint;
+global using SourceInfo = long;
 //
 
 using System.Collections.Frozen;
@@ -9,13 +9,7 @@ using System.Diagnostics;
 using System.Linq;
 using AvaloniaEdit.Utils;
 
-namespace Revbro.Core.IR;
-
-public readonly record struct Register(string Name, byte Size)
-{
-    public override string ToString()
-        => Name;
-}
+namespace Revbro.Core.IR.IRBuilder;
 
 public abstract class IRBuilder
 {
@@ -41,6 +35,15 @@ public abstract class IRBuilder
         var version = vars.GetValueOrDefault(name);
         vars[name] = ++version;
         return new(name, version, type_info);
+    }
+
+    protected Const CreateConstValue(string? _name, bool? signed, byte size, long immediate)
+    {
+        var name = _name ?? "c";
+
+        var version = vars.GetValueOrDefault(name);
+        vars[name] = ++version;
+        return new(name, version, signed, size, immediate);
     }
 
     protected InitialRegisterValue CreateInitialRegisterValue(string reg_name, TypeInfo type_info)

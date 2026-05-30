@@ -11,7 +11,6 @@ public abstract record Instruction
         => this switch
         {
             Copy v => $"{v.Result.Type} {v.Result} = {v.Src}",
-            Const v => $"{v.Result.Type} {v.Result} = {v.Immediate}",
             Load v => $"{v.Result.Type} {v.Result} = LOAD({v.Address})",
             Store v => $"{v.Address} = STORE({v.Data})",
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
@@ -23,8 +22,8 @@ public abstract record Instruction
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
 
             Unreachable => "UNREACHABLE",
-            Branch v => $"GOTO {v.Target}",
-            CBranch v => $"IF ({v.Cmp}) GOTO {(v.TrueTarget != null ? v.TrueTarget.ToString() : v.Target.ToString())}{(v.FalseTarget != null ? $" ELSE {v.FalseTarget}" : "")}",
+            Branch v => $"GOTO {(v.BlockTarget != null ? v.BlockTarget.GetLabel() : v.Target)}",
+            CBranch v => $"IF ({v.Cmp}) GOTO {(v.TrueTarget != null ? v.TrueTarget.GetLabel() : v.Target.ToString())}{(v.FalseTarget != null ? $" ELSE {v.FalseTarget.GetLabel()}" : "")}",
             Return => "RET",
 
             _ => throw new NotImplementedException(),
@@ -34,8 +33,6 @@ public abstract record Instruction
 public abstract record Terminator : Instruction;
 
 public record Copy(Value Result, Value Src) : Instruction;
-
-public record Const(Value Result, long Immediate) : Instruction;
 
 public record Load(Value Result, Value Address) : Instruction;
 
@@ -109,10 +106,17 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
 
 public record Unreachable() : Terminator;
 
-public record Branch(OperatorTarget Target) : Terminator;
+public record Branch(OperatorTarget Target, BasicBlock? BlockTarget) : Terminator
+{
+    public BasicBlock? BlockTarget { get; set; } = BlockTarget;
+}
 
 // `TrueTarget` and `FalseTarget` are assigned to a non-null value on CFG construction
-public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, BasicBlock? FalseTarget) : Terminator;
+public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, BasicBlock? FalseTarget) : Terminator
+{
+    public BasicBlock? TrueTarget { get; set; } = TrueTarget;
+    public BasicBlock? FalseTarget { get; set; } = FalseTarget;
+}
 
 // TODO:
 public record Return() : Terminator;

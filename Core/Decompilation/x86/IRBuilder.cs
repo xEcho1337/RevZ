@@ -19,7 +19,7 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize) : IR.IRBuilder
+public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
@@ -86,18 +86,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
 
     private void CreateComparison(Value lhs, Value? _rhs, SourceInfo address)
     {
-        Value rhs;
-        if (_rhs == null)
-        {
-            rhs = CreateValue("imm", new UnknownType(TypeInfo.Bit8 /* why not? */));
-            block.Add((new Const(rhs, 0), address));
-        }
-        else
-        {
-            rhs = _rhs;
-        }
-
-        last_comparison = new(lhs, rhs, address);
+        last_comparison = new(lhs, _rhs ?? CreateConstValue("imm", null, TypeInfo.Bit8, 0), address);
     }
 
     private Value GetRegister(CapstoneX86Register cs_reg)
@@ -133,10 +122,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         }
 
         if (mem.Displacement != 0)
-        {
-            values[idx] = CreateValue("disp_mem", new IntType(true, PointerSize));
-            block.Add((new Const(values[idx++], mem.Displacement), address));
-        }
+            values[idx] = CreateConstValue("disp_mem", true, PointerSize, mem.Displacement);
 
         TypeInfo ret_type = new PointerType(new IntType(false, PointerSize), PointerSize);
         switch (idx)
@@ -184,37 +170,26 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         }
     }
 
-    public Value ParseImmediate(long immediate, bool? signed, byte size, SourceInfo address)
+    public Value ParseImmediate(long immediate, bool? signed, byte size)
     {
-        Value imm_val = CreateValue("imm", (signed != null) ? new IntType(signed.Value, size) : new UnknownType(size));
-        block.Add((new Const(imm_val, immediate), address));
-
-        return imm_val;
+        return CreateConstValue("imm", signed, size, immediate);
     }
 
     public Value SignExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
     {
-        Value imm_val = CreateValue("imm", new IntType(true, fromSize));
+        Value imm_val = CreateConstValue("imm", true, fromSize, immediate);
         Value sext_val = CreateValue("sext", new IntType(true, toSize));
 
-        block.AddRange([
-            (new Const(imm_val, immediate), address),
-            (new SignExtend(sext_val, imm_val, toSize), address)
-        ]);
-
+        block.Add((new SignExtend(sext_val, imm_val, toSize), address));
         return sext_val;
     }
 
     public Value ZeroExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
     {
-        Value imm_val = CreateValue("imm", new IntType(false, fromSize));
+        Value imm_val = CreateConstValue("imm", true, fromSize, immediate);
         Value zext_val = CreateValue("zext", new IntType(false, toSize));
 
-        block.AddRange([
-            (new Const(imm_val, immediate), address),
-            (new SignExtend(zext_val, imm_val, toSize), address)
-        ]);
-
+        block.AddRange((new SignExtend(zext_val, imm_val, toSize), address));
         return zext_val;
     }
 
@@ -223,7 +198,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         foreach (var instr in asm)
         {
             var details = instr.Details;
-            var addr = (nuint)instr.Address;
+            SourceInfo addr = instr.Address;
 
             switch (instr.Id)
             {
@@ -254,10 +229,10 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 }
                                 else
                                 {
-                                    rel = ParseImmediate(op.Immediate, true, op.Size, addr);
+                                    rel = ParseImmediate(op.Immediate, true, op.Size);
                                 }
 
-                                jmp_target = new TargetRelative(rel);
+                                jmp_target = new TargetAbsolute(rel);
                                 break;
 
                             case X86OperandType.Memory:
@@ -268,7 +243,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        AddBlock((new Branch(jmp_target), addr));
+                        AddBlock((new Branch(jmp_target, null), addr));
                         break;
                     }
 
@@ -309,7 +284,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 }
                                 else
                                 {
-                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size, addr);
+                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size);
                                 }
                                 break;
                             case X86OperandType.Memory:
@@ -366,7 +341,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 }
                                 else
                                 {
-                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size, addr);
+                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size);
                                 }
                                 break;
                             case X86OperandType.Memory:
@@ -407,7 +382,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 else if (details.Opcode.SequenceEqual(new byte[] { 0xC7 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + C7 /0 id
                                     src_value = SignExtendImmediate(src.Immediate, src.Size, IntType.Bit64, addr);
                                 else
-                                    src_value = ParseImmediate(src.Immediate, null, src.Size, addr);
+                                    src_value = ParseImmediate(src.Immediate, null, src.Size);
 
                                 break;
 
@@ -455,9 +430,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                             case X86OperandType.Immediate:
                                 // TODO: check for REX.W + FF /3, FF /3
                                 if (details.Opcode.SequenceEqual(new byte[] { 0xE8 }) && op.Size == 4) // E8 cd (THE FOLLOWING HAPPENS IN LONG MODE)
-                                    call_target = new TargetRelative(SignExtendImmediate(op.Immediate, IntType.Bit32, IntType.Bit64, addr));
+                                    call_target = new TargetAbsolute(SignExtendImmediate(op.Immediate, IntType.Bit32, IntType.Bit64, addr));
                                 else
-                                    call_target = new TargetRelative(ParseImmediate(op.Immediate, true, op.Size, addr));
+                                    call_target = new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size));
                                 break;
 
                             case X86OperandType.Memory:
@@ -528,7 +503,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         }
 
         if (block.Count != 0)
-            AddBlock((new Unreachable(), (nuint)asm.Last().Address));
+            AddBlock((new Unreachable(), asm[^-1].Address));
 
         return new(function_name)
         {
@@ -538,7 +513,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
     {
-        nuint addr = (nuint)instr.Address;
+        SourceInfo addr = instr.Address;
         var details = instr.Details;
 
         var src = instr.Details.Operands[1]; // source operand
@@ -583,7 +558,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                 if (sign_extends)
                     src_value = SignExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
                 else
-                    src_value = ParseImmediate(src.Immediate, false, src.Size, addr);
+                    src_value = ParseImmediate(src.Immediate, false, src.Size);
 
                 break;
             case X86OperandType.Memory:
@@ -642,7 +617,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
 
     public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)
     {
-        var addr = (nuint)instr.Address;
+        SourceInfo addr = instr.Address;
 
         var op = info.Item1;
         var signed = info.Item2;
@@ -659,6 +634,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             new Comparison(cmp_val, last_comparison.LHS, last_comparison.RHS, op, signed),
             last_comparison.Address
         ));
-        AddBlock((new CBranch(cmp_val, new TargetRelative(ParseImmediate(dest.Immediate, true, dest.Size, addr)), null, null), addr));
+        // Capstone (or Capstone.NET) already "convert" the relative immediate into absolute addresses
+        AddBlock((new CBranch(cmp_val, new TargetAbsolute(ParseImmediate(dest.Immediate, true, dest.Size)), null, null), addr));
     }
 }

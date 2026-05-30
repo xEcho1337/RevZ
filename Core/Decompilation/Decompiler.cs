@@ -42,7 +42,7 @@ public class Decompiler(ElfFile file)
                         int offset = (int)(func.Address - section.Header.Address);
                         var instructions = disassembler.Disassemble(section.Data.Skip(offset).ToArray(), (long)func.Address);
 
-                        mod.Functions.Add(new x86.IRBuilder(pointer_size).Build(func.Name, instructions));
+                        mod.Add(new x86.IRBuilder(pointer_size).Build(func.Name, instructions));
                     }
                 }
                 break;
@@ -58,7 +58,7 @@ public class Decompiler(ElfFile file)
             {
                 var block = func.Blocks[i];
 
-                Console.WriteLine($"  START OF BLOCK {i}:\t\t# pred: {string.Join(", ", block.Predecessors.Select(p => $"{p.StartAddress():X8}"))}");
+                Console.WriteLine($"  {block.GetLabel()}:\t\t# pred: {string.Join(", ", block.Predecessors.Select(p => p.GetLabel()))}");
                 foreach (var instr in block.Instructions)
                     Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
                 Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");

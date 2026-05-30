@@ -14,7 +14,7 @@ public abstract record TypeInfo(byte Size)
         => this switch
         {
             UnknownType v => $"_unknown{v.Size}",
-            IntType v => $"{(v.Signed ? "i" : "u")}{v.Size * 8}",
+            IntType v => $"{(v.Signed != null ? (v.Signed.Value ? "i" : "u") : "i/u")}{v.Size * 8}",
             BooleanType => "bool",
             PointerType v => $"*{v.Inner}",
 
@@ -23,6 +23,6 @@ public abstract record TypeInfo(byte Size)
 }
 
 public record UnknownType(byte Size) : TypeInfo(Size);
-public record IntType(bool Signed, byte Size) : TypeInfo(Size);
+public record IntType(bool? Signed, byte Size) : TypeInfo(Size);
 public record BooleanType() : TypeInfo(1);
 public record PointerType(TypeInfo Inner, byte Size) : TypeInfo(Size);

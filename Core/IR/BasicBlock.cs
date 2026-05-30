@@ -38,4 +38,7 @@ public class BasicBlock
         else
             return Instructions[0].Item2;
     }
+
+    public string GetLabel()
+        => $"LABEL_{StartAddress():X}";
 }
