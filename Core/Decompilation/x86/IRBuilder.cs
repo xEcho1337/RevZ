@@ -24,14 +24,14 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
 
-    sealed class BlockState()
+    sealed class State()
     {
         public Dictionary<Registers.X86Register, Value> Regs = [];
         public LastComparison? LastComparison;
     }
 
     public byte PointerSize { get; init; } = PointerSize;
-    private BlockState state = new();
+    private State state = new();
 
     // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
@@ -42,6 +42,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             [X86InstructionId.X86_INS_AND] = BinaryOperation.Operator.And,
             [X86InstructionId.X86_INS_OR] = BinaryOperation.Operator.Or,
             [X86InstructionId.X86_INS_XOR] = BinaryOperation.Operator.Xor,
+
+            [X86InstructionId.X86_INS_SAL] = BinaryOperation.Operator.LShift,
+            [X86InstructionId.X86_INS_SAR] = BinaryOperation.Operator.RShift,
         }.ToFrozenDictionary();
 
     // JCXZ, JECXZ and JRCXZ are not included (storing also a nullable register just for implementing three instruction)
@@ -91,6 +94,22 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         blocks.Add(new(block, terminator));
         vars = [];
         block = [];
+    }
+
+    private void CreateComparison(Value lhs, Value? _rhs, SourceInfo address)
+    {
+        Value rhs;
+        if (_rhs == null)
+        {
+            rhs = CreateValue("imm", new UnknownType(TypeInfo.Bit8 /* why not? */));
+            block.Add((new Const(rhs, 0), address));
+        }
+        else
+        {
+            rhs = _rhs;
+        }
+
+        state.LastComparison = new(lhs, rhs, address);
     }
 
     private Value GetRegister(Registers.X86Register reg)
@@ -337,11 +356,10 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        Value zero = CreateValue("imm", new UnknownType(TypeInfo.Bit8 /* why not? */));
-                        block.Add((new Const(zero, 0), addr));
+                        Value res = CreateValue("test", new UnknownType(TypeInfo.Bit64));
+                        block.Add((new BinaryOperation(BinaryOperation.Operator.And, res, lhs_value, rhs_value), addr));
 
-                        Value res = CreateValue("test", new UnknownType(TypeInfo.Bit32 /* EFLAGS size */));
-                        state.LastComparison = new(res, zero, addr);
+                        CreateComparison(res, null, addr);
                         break;
                     }
                 case X86InstructionId.X86_INS_CMP:
@@ -395,7 +413,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        state.LastComparison = new(lhs_value, rhs_value, addr);
+                        CreateComparison(lhs_value, rhs_value, addr);
                         break;
                     }
 
@@ -589,6 +607,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                         || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
                         || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
 
+                    X86InstructionId.X86_INS_SAL => false,
+                    X86InstructionId.X86_INS_SAR => false,
+
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
 
@@ -611,26 +632,27 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
 
 
         IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
+        Value dest_value;
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
-                    Value reg = GetRegister(dest.Register);
+                    dest_value = GetRegister(dest.Register);
                     Value res = CreateValue("arith", type);
 
-                    block.Add((new BinaryOperation(op, res, reg, src_value), addr));
+                    block.Add((new BinaryOperation(op, res, dest_value, src_value), addr));
                     state.Regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
                 {
-                    Value load_val = CreateValue(null, new IntType(false, dest.Size));
+                    dest_value = CreateValue(null, new IntType(false, dest.Size));
                     Value mem = ComputeMemAddr(dest.Memory, addr);
 
                     Value res = CreateValue("arith", type);
                     block.AddRange([
-                        (new Load(load_val, mem), addr),
-                        (new BinaryOperation(op, res, load_val, src_value), addr),
+                        (new Load(dest_value, mem), addr),
+                        (new BinaryOperation(op, res, dest_value, src_value), addr),
                         (new Store(mem, res), addr),
                     ]);
                     break;
@@ -640,6 +662,15 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                 throw new InvalidEncodingException(instr);
         }
 
+        switch (instr.Id)
+        {
+            case X86InstructionId.X86_INS_ADD:
+            case X86InstructionId.X86_INS_SUB:
+            case X86InstructionId.X86_INS_SAL:
+            case X86InstructionId.X86_INS_SAR:
+                CreateComparison(dest_value, src_value, addr);
+                break;
+        }
     }
 
     public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)
@@ -654,8 +685,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             throw new InvalidEncodingException(instr);
 
         if (state.LastComparison == null)
-            return;
-            //throw new Exception($"0x{addr:X8}: Jcc must be preceded with a cmp or a test");
+            throw new Exception($"0x{addr:X8}: Jcc must be preceded with an instruction that \"produces\" flags");
 
         Value cmp_val = CreateValue("cmp", new BooleanType());
         block.Add((

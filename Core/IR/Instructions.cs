@@ -85,6 +85,7 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
         Sub,
 
         LShift,
+        RShift,
 
         And,
         Or,
@@ -98,6 +99,7 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
             Operator.Sub => "-",
 
             Operator.LShift => "<<",
+            Operator.RShift => ">>",
 
             Operator.And => "&",
             Operator.Or => "|",
