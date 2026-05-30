@@ -1,16 +1,17 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace Revbro.Core.IR;
 
-// Start and end address of block is not required since they are stored in the tuple
-// with the instructions.
 public class BasicBlock
 {
+    public FrozenSet<BasicBlock> Predecessors { get; }
+
     public List<(Instruction, SourceInfo)> Instructions { get; }
     public (Instruction, SourceInfo) Terminator { get; }
 
-    public BasicBlock(List<(Instruction, SourceInfo)> _instructions, (Instruction, SourceInfo) _terminator)
+    public BasicBlock(List<BasicBlock> _predecessors, List<(Instruction, SourceInfo)> _instructions, (Instruction, SourceInfo) _terminator)
     {
 #if DEBUG
         foreach (var instr in _instructions)
@@ -24,7 +25,17 @@ public class BasicBlock
         Debug.Assert(_terminator.Item1 is Terminator, "Terminator instruction is wrong");
 #endif
 
+        Predecessors = _predecessors.ToFrozenSet();
+
         Instructions = _instructions;
         Terminator = _terminator;
+    }
+
+    public SourceInfo StartAddress()
+    {
+        if (Instructions.Count == 0)
+            return Terminator.Item2;
+        else
+            return Instructions[0].Item2;
     }
 }

@@ -19,19 +19,14 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize) : IR.IRBuilder
+public class IRBuilder(byte PointerSize) : IRBuilder<Registers.X86Register>
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
 
-    sealed class State()
-    {
-        public Dictionary<Registers.X86Register, Value> Regs = [];
-        public LastComparison? LastComparison;
-    }
+    public LastComparison? last_comparison;
 
     public byte PointerSize { get; init; } = PointerSize;
-    private State state = new();
 
     // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
@@ -89,13 +84,6 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             // TODO: JC
         }.ToFrozenDictionary();
 
-    private void AddBlock((IR.Instruction, SourceInfo) terminator)
-    {
-        blocks.Add(new(block, terminator));
-        vars = [];
-        block = [];
-    }
-
     private void CreateComparison(Value lhs, Value? _rhs, SourceInfo address)
     {
         Value rhs;
@@ -109,24 +97,64 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             rhs = _rhs;
         }
 
-        state.LastComparison = new(lhs, rhs, address);
+        last_comparison = new(lhs, rhs, address);
     }
 
     private Value GetRegister(Registers.X86Register reg)
     {
-        if (!state.Regs.TryGetValue(reg, out var v))
+        // Check if the register was already assign in this block
+        if (regs.TryGetValue(reg, out var reg_v))
+            return reg_v;
+
+        HashSet<Value> reg_list = [];
+        bool all_types_equal = true;
+        byte max_type_size = 0;
+
         {
-            v = CreateInitialRegisterValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
-            state.Regs[reg] = v;
+            TypeInfo? last_type = null;
+            foreach (var (_, pred_regs) in predecessors)
+            {
+                if (pred_regs.TryGetValue(reg, out var preg_v))
+                {
+                    if (last_type == null)
+                        last_type = preg_v.Type;
+
+                    if (all_types_equal && preg_v.Type != last_type)
+                        all_types_equal = false;
+
+                    if (preg_v.Type.Size > max_type_size)
+                        max_type_size = preg_v.Type.Size;
+
+                    reg_list.Add(preg_v);
+                }
+            }
         }
 
+        Value v;
+        switch (reg_list.Count)
+        {
+            // If the register was not found in the predecessors create a value
+            case 0:
+                v = CreateInitialRegisterValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
+                break;
+            case 1:
+                v = reg_list.First();
+                break;
+
+            // Create Phi
+            default:
+                TypeInfo type = all_types_equal ? reg_list.First().Type : new UnknownType(max_type_size);
+                v = CreatePhiValue(Registers.ToString(reg), type, reg_list.ToFrozenSet());
+                break;
+        }
+
+        regs[reg] = v;
         return v;
     }
 
     private Value GetRegister(CapstoneX86Register cs_reg)
     {
-        var reg = Registers.GetRegister(cs_reg);
-        return GetRegister(reg);
+        return GetRegister(Registers.GetRegister(cs_reg));
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, SourceInfo address)
@@ -162,7 +190,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
             block.Add((new Const(values[idx++], mem.Displacement), address));
         }
 
-        TypeInfo ret_type = new PointerType(new IntType(false, PointerSize));
+        TypeInfo ret_type = new PointerType(new IntType(false, PointerSize), PointerSize);
         switch (idx)
         {
             case 1:
@@ -240,15 +268,6 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         ]);
 
         return zext_val;
-    }
-
-    public void Reset()
-    {
-        block = [];
-        blocks = [];
-
-        vars = [];
-        state = new();
     }
 
     public IR.Function Build(string function_name, X86Instruction[] asm)
@@ -464,7 +483,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                                 Value res = CreateValue(Registers.ToString(dest_reg), new UnknownType(src.Size));
 
                                 block.Add((new Copy(res, src_value), addr));
-                                state.Regs[dest_reg] = src_value;
+                                regs[dest_reg] = src_value;
                                 break;
 
                             default:
@@ -528,7 +547,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                         Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
-                        state.Regs[Registers.X86Register.RAX] = ret;
+                        regs[Registers.X86Register.RAX] = ret;
                         break;
                     }
 
@@ -543,7 +562,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                         if (dest.Type != X86OperandType.Register)
                             throw new InvalidEncodingException(instr);
 
-                        state.Regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, addr);
+                        regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, addr);
                         break;
                     }
 
@@ -641,7 +660,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
                     Value res = CreateValue("arith", type);
 
                     block.Add((new BinaryOperation(op, res, dest_value, src_value), addr));
-                    state.Regs[Registers.GetRegister(dest.Register)] = res;
+                    regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
@@ -684,13 +703,13 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder
         if (dest.Type != X86OperandType.Immediate)
             throw new InvalidEncodingException(instr);
 
-        if (state.LastComparison == null)
+        if (last_comparison == null)
             throw new Exception($"0x{addr:X8}: Jcc must be preceded with an instruction that \"produces\" flags");
 
         Value cmp_val = CreateValue("cmp", new BooleanType());
         block.Add((
-            new Comparison(cmp_val, state.LastComparison.LHS, state.LastComparison.RHS, op, signed),
-            state.LastComparison.Address
+            new Comparison(cmp_val, last_comparison.LHS, last_comparison.RHS, op, signed),
+            last_comparison.Address
         ));
         AddBlock((new CBranch(cmp_val, new TargetRelative(ParseImmediate(dest.Immediate, true, dest.Size, addr)), null, null), addr));
     }

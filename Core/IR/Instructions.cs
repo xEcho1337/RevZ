@@ -106,6 +106,7 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
             Operator.Xor => "^",
         };
 }
+
 public record Unreachable() : Terminator;
 
 public record Branch(OperatorTarget Target) : Terminator;

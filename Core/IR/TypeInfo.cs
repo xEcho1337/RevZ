@@ -3,7 +3,7 @@ using System;
 namespace Revbro.Core.IR;
 
 // TODO: when C# 15 will be released use a union
-public abstract record TypeInfo
+public abstract record TypeInfo(byte Size)
 {
     public const byte Bit8 = 1;
     public const byte Bit16 = 2;
@@ -22,7 +22,7 @@ public abstract record TypeInfo
         };
 }
 
-public record UnknownType(byte Size) : TypeInfo;
-public record IntType(bool Signed, byte Size) : TypeInfo;
-public record BooleanType() : TypeInfo;
-public record PointerType(TypeInfo Inner) : TypeInfo;
+public record UnknownType(byte Size) : TypeInfo(Size);
+public record IntType(bool Signed, byte Size) : TypeInfo(Size);
+public record BooleanType() : TypeInfo(1);
+public record PointerType(TypeInfo Inner, byte Size) : TypeInfo(Size);
