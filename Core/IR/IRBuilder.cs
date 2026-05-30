@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
+using AvaloniaEdit.Utils;
 
 namespace Revbro.Core.IR;
 
@@ -57,6 +58,9 @@ public abstract class IRBuilder
         return new(name, 0, type_info, inputs);
     }
 
+    private static Value[] FlattenPhi(Phi v)
+        => v.Inputs.SelectMany(i => i is Phi phi ? FlattenPhi(phi) : [i]).ToArray();
+
     protected Value GetRegister(Register reg)
     {
         // Check if the register was already assign in this block
@@ -82,7 +86,10 @@ public abstract class IRBuilder
                     if (preg_v.Type.Size > max_type_size)
                         max_type_size = preg_v.Type.Size;
 
-                    reg_list.Add(preg_v);
+                    if (preg_v is Phi phi)
+                        reg_list.AddRange(FlattenPhi(phi));
+                    else
+                        reg_list.Add(preg_v);
                 }
             }
         }
