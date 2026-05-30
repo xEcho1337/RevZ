@@ -14,13 +14,18 @@ public record Value(string Name, uint Version, TypeInfo Type)
         Type = new_type;
     }
 
+    public string GetNameVersion()
+    {
+        return $"{(char.IsDigit(Name[^1]) ? $"{Name}_" : Name)}{Version}";
+    }
+
     public sealed override string ToString() =>
         this switch
         {
-            InitialRegisterValue v => $"INITIAL({v.Name}{v.Version})",
-            Phi v => $"PHI({string.Join(", ", v.Inputs.Select(i => i))})",
+            InitialRegisterValue v => $"INITIAL({v.GetNameVersion()})",
+            Phi v => $"PHI({string.Join(", ", v.Inputs.Select(i => i.GetNameVersion()))})",
 
-            Value v => $"{v.Name}{v.Version}",
+            Value v => v.GetNameVersion(),
         };
 }
 

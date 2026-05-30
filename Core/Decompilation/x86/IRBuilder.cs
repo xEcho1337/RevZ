@@ -19,7 +19,7 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize) : IRBuilder<Registers.X86Register>
+public class IRBuilder(byte PointerSize) : IR.IRBuilder
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
@@ -98,58 +98,6 @@ public class IRBuilder(byte PointerSize) : IRBuilder<Registers.X86Register>
         }
 
         last_comparison = new(lhs, rhs, address);
-    }
-
-    private Value GetRegister(Registers.X86Register reg)
-    {
-        // Check if the register was already assign in this block
-        if (regs.TryGetValue(reg, out var reg_v))
-            return reg_v;
-
-        HashSet<Value> reg_list = [];
-        bool all_types_equal = true;
-        byte max_type_size = 0;
-
-        {
-            TypeInfo? last_type = null;
-            foreach (var (_, pred_regs) in predecessors)
-            {
-                if (pred_regs.TryGetValue(reg, out var preg_v))
-                {
-                    if (last_type == null)
-                        last_type = preg_v.Type;
-
-                    if (all_types_equal && preg_v.Type != last_type)
-                        all_types_equal = false;
-
-                    if (preg_v.Type.Size > max_type_size)
-                        max_type_size = preg_v.Type.Size;
-
-                    reg_list.Add(preg_v);
-                }
-            }
-        }
-
-        Value v;
-        switch (reg_list.Count)
-        {
-            // If the register was not found in the predecessors create a value
-            case 0:
-                v = CreateInitialRegisterValue(Registers.ToString(reg), new UnknownType(Registers.GetSize(reg)));
-                break;
-            case 1:
-                v = reg_list.First();
-                break;
-
-            // Create Phi
-            default:
-                TypeInfo type = all_types_equal ? reg_list.First().Type : new UnknownType(max_type_size);
-                v = CreatePhiValue(Registers.ToString(reg), type, reg_list.ToFrozenSet());
-                break;
-        }
-
-        regs[reg] = v;
-        return v;
     }
 
     private Value GetRegister(CapstoneX86Register cs_reg)
@@ -480,7 +428,7 @@ public class IRBuilder(byte PointerSize) : IRBuilder<Registers.X86Register>
 
                             case X86OperandType.Register:
                                 var dest_reg = Registers.GetRegister(dest.Register);
-                                Value res = CreateValue(Registers.ToString(dest_reg), new UnknownType(src.Size));
+                                Value res = CreateValue(dest_reg.ToString(), new UnknownType(src.Size));
 
                                 block.Add((new Copy(res, src_value), addr));
                                 regs[dest_reg] = src_value;
@@ -543,11 +491,11 @@ public class IRBuilder(byte PointerSize) : IRBuilder<Registers.X86Register>
                         foreach (var reg in Registers.SyscallCallingConvention)
                             args.Add(GetRegister(reg));
 
-                        var number = GetRegister(Registers.X86Register.RAX);
+                        var number = GetRegister(Registers.RAX);
                         Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
-                        regs[Registers.X86Register.RAX] = ret;
+                        regs[Registers.RAX] = ret;
                         break;
                     }
 

@@ -10,17 +10,22 @@ using System.Linq;
 
 namespace Revbro.Core.IR;
 
-public abstract class IRBuilder<TRegister>
-    where TRegister : notnull
+public readonly record struct Register(string Name, byte Size)
+{
+    public override string ToString()
+        => Name;
+}
+
+public abstract class IRBuilder
 {
     protected List<BasicBlock> blocks = [];
-    protected List<(BasicBlock, FrozenDictionary<TRegister, Value>)> predecessors = [];
+    protected List<(BasicBlock, FrozenDictionary<Register, Value>)> predecessors = [];
 
     // Current block
     protected List<(Instruction, SourceInfo)> block = [];
 
-    protected Dictionary<TRegister, Value> regs = [];
-    protected Dictionary<(BasicBlock, TRegister), Phi> phi = [];
+    protected Dictionary<Register, Value> regs = [];
+    protected Dictionary<(BasicBlock, Register), Phi> phi = [];
 
 
     const string GENERIC_VALUE_NAME = "x";
@@ -50,6 +55,58 @@ public abstract class IRBuilder<TRegister>
         Debug.Assert(!vars.ContainsKey(name), $"already created a phi value ({name}) for {reg_name}");
 
         return new(name, 0, type_info, inputs);
+    }
+
+    protected Value GetRegister(Register reg)
+    {
+        // Check if the register was already assign in this block
+        if (regs.TryGetValue(reg, out var reg_v))
+            return reg_v;
+
+        HashSet<Value> reg_list = [];
+        bool all_types_equal = true;
+        byte max_type_size = 0;
+
+        {
+            TypeInfo? last_type = null;
+            foreach (var (_, pred_regs) in predecessors)
+            {
+                if (pred_regs.TryGetValue(reg, out var preg_v))
+                {
+                    if (last_type == null)
+                        last_type = preg_v.Type;
+
+                    if (all_types_equal && preg_v.Type != last_type)
+                        all_types_equal = false;
+
+                    if (preg_v.Type.Size > max_type_size)
+                        max_type_size = preg_v.Type.Size;
+
+                    reg_list.Add(preg_v);
+                }
+            }
+        }
+
+        Value v;
+        switch (reg_list.Count)
+        {
+            // If the register was not found in the predecessors create a value
+            case 0:
+                v = CreateInitialRegisterValue(reg.ToString(), new UnknownType(reg.Size));
+                break;
+            case 1:
+                v = reg_list.First();
+                break;
+
+            // Create Phi
+            default:
+                TypeInfo type = all_types_equal ? reg_list.First().Type : new UnknownType(max_type_size);
+                v = CreatePhiValue(reg.ToString(), type, reg_list.ToFrozenSet());
+                break;
+        }
+
+        regs[reg] = v;
+        return v;
     }
 
     protected void AddBlock((Instruction, SourceInfo) terminator)
