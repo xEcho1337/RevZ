@@ -175,24 +175,6 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         return CreateConstValue("imm", signed, size, immediate);
     }
 
-    public Value SignExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
-    {
-        Value imm_val = CreateConstValue("imm", true, fromSize, immediate);
-        Value sext_val = CreateValue("sext", new IntType(true, toSize));
-
-        block.Add((new SignExtend(sext_val, imm_val, toSize), address));
-        return sext_val;
-    }
-
-    public Value ZeroExtendImmediate(long immediate, byte fromSize, byte toSize, SourceInfo address)
-    {
-        Value imm_val = CreateConstValue("imm", true, fromSize, immediate);
-        Value zext_val = CreateValue("zext", new IntType(false, toSize));
-
-        block.AddRange((new SignExtend(zext_val, imm_val, toSize), address));
-        return zext_val;
-    }
-
     public IR.Function Build(string function_name, X86Instruction[] asm)
     {
         foreach (var instr in asm)
@@ -212,36 +194,14 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     {
                         var op = details.Operands[0];
 
-                        OperatorTarget jmp_target;
-                        switch (op.Type)
+                        OperatorTarget jmp_target = op.Type switch
                         {
-                            case X86OperandType.Register:
-                                jmp_target = new TargetRegister(GetRegister(op.Register));
-                                break;
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register)),
+                            X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
+                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
-                            case X86OperandType.Immediate:
-                                Value rel;
-                                if (details.Opcode.SequenceEqual(new byte[] { 0xEB }) // EB cb
-                                   || details.Opcode.SequenceEqual(new byte[] { 0xE9 }) // E9 cd
-                                )
-                                {
-                                    rel = SignExtendImmediate(op.Immediate, op.Size, TypeInfo.Bit64, addr);
-                                }
-                                else
-                                {
-                                    rel = ParseImmediate(op.Immediate, true, op.Size);
-                                }
-
-                                jmp_target = new TargetAbsolute(rel);
-                                break;
-
-                            case X86OperandType.Memory:
-                                jmp_target = new TargetMemAddress(ComputeMemAddr(op.Memory, addr));
-                                break;
-
-                            default:
-                                throw new InvalidEncodingException(instr);
-                        }
+                            _ => throw new InvalidEncodingException(instr),
+                        };
 
                         AddBlock((new Branch(jmp_target, null), addr));
                         break;
@@ -276,16 +236,10 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 rhs_value = GetRegister(rhs.Register);
                                 break;
                             case X86OperandType.Immediate:
-                                if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
-                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + F7 /0 id
-                                )
-                                {
-                                    rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
-                                }
-                                else
-                                {
-                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size);
-                                }
+                                bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRm.GetReg(details.ModRm) == 0)); // REX.W + F7 /0 id
+
+                                rhs_value = ParseImmediate(rhs.Immediate, sign_extend, rhs.Size);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
@@ -333,16 +287,10 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 rhs_value = GetRegister(rhs.Register);
                                 break;
                             case X86OperandType.Immediate:
-                                if ((Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
-                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 7)) // REX.W + 81 /7 id
-                                )
-                                {
-                                    rhs_value = SignExtendImmediate(rhs.Immediate, rhs.Size, lhs.Size, addr);
-                                }
-                                else
-                                {
-                                    rhs_value = ParseImmediate(rhs.Immediate, null, rhs.Size);
-                                }
+                                bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
+                                    || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 7)); // REX.W + 81 /7 id
+
+                                rhs_value = ParseImmediate(rhs.Immediate, sign_extend, rhs.Size);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(rhs.Memory, addr);
@@ -378,9 +326,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                     throw new InvalidEncodingException(instr);
 
                                 if (details.Opcode.SequenceEqual(new byte[] { 0x8C }) && (details.ModRm != 0)) // REX.W + 8C /r, 8C /r
-                                    src_value = ZeroExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
+                                    src_value = ParseImmediate(src.Immediate, false, src.Size);
                                 else if (details.Opcode.SequenceEqual(new byte[] { 0xC7 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + C7 /0 id
-                                    src_value = SignExtendImmediate(src.Immediate, src.Size, IntType.Bit64, addr);
+                                    src_value = ParseImmediate(src.Immediate, true, src.Size);
                                 else
                                     src_value = ParseImmediate(src.Immediate, null, src.Size);
 
@@ -420,28 +368,14 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     {
                         var op = details.Operands[0];
 
-                        OperatorTarget call_target;
-                        switch (op.Type)
+                        OperatorTarget call_target = op.Type switch
                         {
-                            case X86OperandType.Register:
-                                call_target = new TargetRegister(GetRegister(op.Register));
-                                break;
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register)),
+                            X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
+                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
-                            case X86OperandType.Immediate:
-                                // TODO: check for REX.W + FF /3, FF /3
-                                if (details.Opcode.SequenceEqual(new byte[] { 0xE8 }) && op.Size == 4) // E8 cd (THE FOLLOWING HAPPENS IN LONG MODE)
-                                    call_target = new TargetAbsolute(SignExtendImmediate(op.Immediate, IntType.Bit32, IntType.Bit64, addr));
-                                else
-                                    call_target = new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size));
-                                break;
-
-                            case X86OperandType.Memory:
-                                call_target = new TargetMemAddress(ComputeMemAddr(op.Memory, addr));
-                                break;
-
-                            default:
-                                throw new InvalidEncodingException(instr);
-                        }
+                            _ => throw new InvalidEncodingException(instr),
+                        };
 
                         block.Add((new Call(null, call_target, null, regs.ToFrozenDictionary(), null), addr));
                         break;
@@ -527,7 +461,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                 src_value = GetRegister(src.Register);
                 break;
             case X86OperandType.Immediate:
-                bool sign_extends = instr.Id switch
+                bool sign_extend = instr.Id switch
                 {
                     X86InstructionId.X86_INS_ADD =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
@@ -556,11 +490,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
 
-                if (sign_extends)
-                    src_value = SignExtendImmediate(src.Immediate, src.Size, dest.Size, addr);
-                else
-                    src_value = ParseImmediate(src.Immediate, false, src.Size);
-
+                src_value = ParseImmediate(src.Immediate, sign_extend, src.Size);
                 break;
             case X86OperandType.Memory:
                 var mem = ComputeMemAddr(src.Memory, addr);
