@@ -9,7 +9,7 @@ public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingC
     private readonly List<Function> functions = _functions;
     private readonly ImmutableArray<CallingConvention> call_convs = _call_convs;
 
-    private void Resolve(Function func)
+    private (CallingConvention, byte) FindCallConv(Function func)
     {
         var initial_reg_values = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
 
@@ -32,13 +32,22 @@ public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingC
         }
 
         var winner = match.MaxBy(kvp => kvp.Value);
-        if (winner.Value != 0)
-            func.CallConv = (winner.Key, winner.Value);
+        return (winner.Key, winner.Value);
     }
 
     public void Run()
     {
         foreach (var func in functions)
-            Resolve(func);
+        {
+            var res = FindCallConv(func);
+            func.CallConv = res.Item1;
+
+            // TODO: create params in the right way. This is just a test
+            var parameters = new (TypeInfo, string)[res.Item2];
+            for (var i = 0; i < res.Item2; i++)
+                parameters[i] = (new IntType(null, TypeInfo.Bit64), $"param{i}");
+
+            func.Parameters = parameters.ToImmutableArray();
+        }
     }
 }

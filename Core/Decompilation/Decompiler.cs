@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
+using Revbro.Core.AST;
 using Revbro.Core.Elf;
 using Revbro.Core.IR;
 
@@ -54,18 +55,11 @@ public class Decompiler(ElfFile file)
         }
         mod.FinishIR();
 
-        foreach (var func in mod.Functions)
-        {
-            Console.WriteLine($"\n--# FUNCTION: {func.Name} callconv({(func.CallConv != null ? $"{func.CallConv.Value.Item1.Name} with {func.CallConv.Value.Item2} args passed" : "UNKNOWN")})#--");
-            for (int i = 0; i < func.Blocks.Count; i++)
-            {
-                var block = func.Blocks[i];
+        mod.Print();
+        PhiElimination.Run(mod);
+        //mod.Print();
 
-                Console.WriteLine($"  {block.GetLabel()}:\t\t# pred: {string.Join(", ", block.Predecessors.Select(p => p.GetLabel()))}");
-                foreach (var instr in block.Instructions)
-                    Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
-                Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");
-            }
-        }
+        var ast = new ASTBuilder(mod).Build();
+        ast.Print();
     }
 }

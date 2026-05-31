@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using Revbro.Core.IR.IRBuilder;
 using Revbro.Core.IR.IRBuilder.Steps;
 
@@ -22,5 +24,22 @@ public class Module(ImmutableArray<CallingConvention> _call_convs)
     {
         new ControlFlowGraphBuilder(_functions).Run();
         new FunctionResolver(_functions, CallConvs).Run();
+    }
+
+    public void Print()
+    {
+        foreach (var func in Functions)
+        {
+            Console.WriteLine($"\n--# FUNCTION: {func.Name} callconv({(func.CallConv != null ? $"{func.CallConv.Name} with {func.Parameters.Length} args passed" : "UNKNOWN")})#--");
+            for (int i = 0; i < func.Blocks.Count; i++)
+            {
+                var block = func.Blocks[i];
+
+                Console.WriteLine($"  {block.GetLabel()}:\t\t# pred: {string.Join(", ", block.Predecessors.Select(p => p.GetLabel()))}");
+                foreach (var instr in block.Instructions)
+                    Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
+                Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");
+            }
+        }
     }
 }

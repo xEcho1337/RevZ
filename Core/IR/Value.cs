@@ -6,14 +6,9 @@ namespace Revbro.Core.IR;
 
 public record Value(string Name, uint Version, TypeInfo Type)
 {
-    public string Name { get; init; } = Name;
-    public uint Version { get; init; } = Version;
+    public string Name { get; set; } = Name;
+    public uint Version { get; set; } = Version;
     public TypeInfo Type { get; set; } = Type;
-
-    public void ChangeType(TypeInfo new_type)
-    {
-        Type = new_type;
-    }
 
     public string GetNameVersion()
     {
