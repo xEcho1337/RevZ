@@ -1,4 +1,3 @@
-using System.Linq;
 using Revbro.Core.IR;
 
 namespace Revbro.Core.Decompilation;
@@ -9,24 +8,22 @@ public static class PhiElimination
     {
         foreach (var func in mod.Functions)
         {
-            // If we loop normally and, at the end, remove Phi nodes then if a next Phi requires
-            // a `Value`s that was reassigned we perform more work.
-            // So loop in reverse order, since we reassigned immediatly all `Value`s referenced
-            // by a Phi node.
-            for (int i = func.Values.Count - 1; i >= 0; i--)
+            // Loop in reverse order, so we can remove the instructions at the
+            // end for the iteration without any problem.
+            for (int i = func.Blocks.Count - 1; i >= 0; i--)
             {
-                if (func.Values[i] is not Phi)
-                    continue;
-
-                var phi = (Phi)func.Values[i];
-                foreach (var v in phi.Inputs)
+                var func_block = func.Blocks[i];
+                for (int j = func_block.Instructions.Count - 1; j >= 0; j--)
                 {
-                    v.Name = phi.Name;
-                    v.Version = phi.Version;
-                }
+                    if (func_block.Instructions[j].Item1 is not Phi)
+                        continue;
 
-                func.Values[i] = new Value(phi.Name, phi.Version, phi.Type);
-                //func.Values.RemoveAt(i);
+                    var phi = (Phi)func_block.Instructions[j].Item1;
+                    foreach (var (block, val) in phi.Inputs)
+                        block.Instructions.Add((new Copy(phi.Result, val), -1 /* TODO: choose what address to use */));
+
+                    func_block.Instructions.RemoveAt(j);
+                }
             }
         }
     }

@@ -13,6 +13,7 @@ public abstract record Instruction
     public sealed override string ToString()
         => this switch
         {
+            Phi v => $"{v.Result.Type} {v.Result} = PHI({string.Join(", ", v.Inputs.Select(i => i.Item2))})",
             Copy v => $"{v.Result.Type} {v.Result} = {v.Src}",
             Load v => $"{v.Result.Type} {v.Result} = LOAD({v.Address})",
             Store v => $"{v.Address} = STORE({v.Data})",
@@ -33,7 +34,7 @@ public abstract record Instruction
         };
 }
 
-public abstract record Terminator : Instruction;
+public record Phi(Value Result, FrozenSet<(BasicBlock, Value)> Inputs) : Instruction;
 
 public record Copy(Value Result, Value Src) : Instruction;
 
@@ -109,6 +110,8 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
             Operator.Xor => "^",
         };
 }
+
+public abstract record Terminator : Instruction;
 
 public record Unreachable() : Terminator;
 

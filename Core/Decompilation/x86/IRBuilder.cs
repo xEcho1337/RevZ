@@ -89,9 +89,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         last_comparison = new(lhs, _rhs ?? CreateConstValue("imm", null, TypeInfo.Bit8, 0), address);
     }
 
-    private Value GetRegister(CapstoneX86Register cs_reg)
+    private Value GetRegister(CapstoneX86Register cs_reg, SourceInfo address)
     {
-        return GetRegister(Registers.GetRegister(cs_reg));
+        return GetRegister(Registers.GetRegister(cs_reg), address);
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, SourceInfo address)
@@ -107,14 +107,14 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         byte idx = 0;
 
         if (mem.Segment != null)
-            values[idx++] = GetRegister(mem.Segment);
+            values[idx++] = GetRegister(mem.Segment, address);
 
         if (mem.Base != null)
-            values[idx++] = GetRegister(mem.Base);
+            values[idx++] = GetRegister(mem.Base, address);
 
         if (mem.Index != null)
         {
-            Value index = GetRegister(mem.Index);
+            Value index = GetRegister(mem.Index, address);
             Value scale = CreateValue("scale_mem", new IntType(false, PointerSize));
 
             values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
@@ -196,7 +196,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
                         OperatorTarget jmp_target = op.Type switch
                         {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register)),
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
                             X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
                             X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
@@ -216,7 +216,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register);
+                                lhs_value = GetRegister(lhs.Register, addr);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
@@ -233,7 +233,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register);
+                                rhs_value = GetRegister(rhs.Register, addr);
                                 break;
                             case X86OperandType.Immediate:
                                 bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
@@ -267,7 +267,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register);
+                                lhs_value = GetRegister(lhs.Register, addr);
                                 break;
                             case X86OperandType.Memory:
                                 var mem_addr = ComputeMemAddr(lhs.Memory, addr);
@@ -284,7 +284,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register);
+                                rhs_value = GetRegister(rhs.Register, addr);
                                 break;
                             case X86OperandType.Immediate:
                                 bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
@@ -318,7 +318,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (src.Type)
                         {
                             case X86OperandType.Register:
-                                src_value = GetRegister(src.Register);
+                                src_value = GetRegister(src.Register, addr);
                                 break;
 
                             case X86OperandType.Immediate:
@@ -370,7 +370,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
                         OperatorTarget call_target = op.Type switch
                         {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register)),
+                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, addr)),
                             X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
                             X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, addr)),
 
@@ -398,9 +398,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     {
                         List<Value> args = [];
                         foreach (var reg in Registers.SyscallCallingConvention)
-                            args.Add(GetRegister(reg));
+                            args.Add(GetRegister(reg, addr));
 
-                        var number = GetRegister(Registers.RAX);
+                        var number = GetRegister(Registers.RAX, addr);
                         Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
 
                         block.Add((new Syscall(ret, number, args), addr));
@@ -458,7 +458,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         switch (src.Type)
         {
             case X86OperandType.Register:
-                src_value = GetRegister(src.Register);
+                src_value = GetRegister(src.Register, addr);
                 break;
             case X86OperandType.Immediate:
                 bool sign_extend = instr.Id switch
@@ -510,7 +510,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         {
             case X86OperandType.Register:
                 {
-                    dest_value = GetRegister(dest.Register);
+                    dest_value = GetRegister(dest.Register, addr);
                     Value res = CreateValue("arith", type);
 
                     block.Add((new BinaryOperation(op, res, dest_value, src_value), addr));

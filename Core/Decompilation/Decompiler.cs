@@ -53,11 +53,11 @@ public class Decompiler(ElfFile file)
             default:
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
-        mod.FinishIR();
 
         mod.Print();
+
         PhiElimination.Run(mod);
-        //mod.Print();
+        mod.FinishIR();
 
         var ast = new ASTBuilder(mod).Build();
         ast.Print();

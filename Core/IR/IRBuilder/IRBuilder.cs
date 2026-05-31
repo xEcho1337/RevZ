@@ -5,9 +5,7 @@ global using SourceInfo = long;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Linq;
-using AvaloniaEdit.Utils;
 
 namespace Revbro.Core.IR.IRBuilder;
 
@@ -22,8 +20,6 @@ public abstract class IRBuilder
     protected List<(Instruction, SourceInfo)> block = [];
 
     protected Dictionary<Register, Value> regs = [];
-    protected Dictionary<(BasicBlock, Register), Phi> phi = [];
-
 
     const string GENERIC_VALUE_NAME = "x";
 
@@ -61,32 +57,28 @@ public abstract class IRBuilder
         values.Add(new InitialRegisterValue(reg, version, type_info));
         return (InitialRegisterValue)values[^1];
     }
-    private Phi CreatePhiValue(string reg_name, TypeInfo type_info, FrozenSet<Value> inputs)
+    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, FrozenSet<(BasicBlock, Value)> inputs, SourceInfo address)
     {
         var name = $"phi_{reg_name}";
+        var v = CreateValue(name, type_info);
 
-        Debug.Assert(!vars.ContainsKey(name), $"already created a phi value ({name}) for {reg_name}");
-
-        values.Add(new Phi(name, 0, type_info, inputs));
-        return (Phi)values[^1];
+        block.Add((new Phi(v, inputs), address));
+        return v;
     }
 
-    private static Value[] FlattenPhi(Phi v)
-        => v.Inputs.SelectMany(i => i is Phi phi ? FlattenPhi(phi) : [i]).ToArray();
-
-    protected Value GetRegister(Register reg)
+    protected Value GetRegister(Register reg, SourceInfo address)
     {
         // Check if the register was already assign in this block
         if (regs.TryGetValue(reg, out var reg_v))
             return reg_v;
 
-        HashSet<Value> reg_list = [];
+        HashSet<(BasicBlock, Value)> reg_list = [];
         bool all_types_equal = true;
         byte max_type_size = 0;
 
         {
             TypeInfo? last_type = null;
-            foreach (var (_, pred_regs) in predecessors)
+            foreach (var (pred_block, pred_regs) in predecessors)
             {
                 if (pred_regs.TryGetValue(reg, out var preg_v))
                 {
@@ -99,10 +91,7 @@ public abstract class IRBuilder
                     if (preg_v.Type.Size > max_type_size)
                         max_type_size = preg_v.Type.Size;
 
-                    if (preg_v is Phi phi)
-                        reg_list.AddRange(FlattenPhi(phi));
-                    else
-                        reg_list.Add(preg_v);
+                    reg_list.Add((pred_block, preg_v));
                 }
             }
         }
@@ -115,13 +104,13 @@ public abstract class IRBuilder
                 v = CreateInitialRegisterValue(reg, new UnknownType(reg.Size));
                 break;
             case 1:
-                v = reg_list.First();
+                v = reg_list.First().Item2;
                 break;
 
             // Create Phi
             default:
-                TypeInfo type = all_types_equal ? reg_list.First().Type : new UnknownType(max_type_size);
-                v = CreatePhiValue(reg.ToString(), type, reg_list.ToFrozenSet());
+                TypeInfo type = all_types_equal ? reg_list.First().Item2.Type : new UnknownType(max_type_size);
+                v = CreatePhiInstruction(reg.ToString(), type, reg_list.ToFrozenSet(), address);
                 break;
         }
 
@@ -138,6 +127,5 @@ public abstract class IRBuilder
 
         block = [];
         regs = [];
-        phi = [];
     }
 }
