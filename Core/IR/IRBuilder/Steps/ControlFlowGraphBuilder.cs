@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
 public class ControlFlowGraphBuilder(List<Function> _functions)
 {
-    private List<Function> functions = _functions;
+    private readonly List<Function> functions = _functions;
 
     public static BasicBlock? ResolveBasicBlock(OperatorTarget target, Function func)
     {
@@ -32,13 +31,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             // TODO: implement the others
 
             case TargetAbsolute v:
-                SourceInfo addr = v.Value switch
-                {
-                    Const c => c.Immediate,
-                    _ => throw new NotImplementedException(),
-                };
-
-                return functions.Find(f => f.StartAddress() == addr);
+                return functions.Find(f => f.StartAddress == v.Value.Immediate);
         }
 
         return null;

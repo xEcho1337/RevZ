@@ -170,7 +170,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         }
     }
 
-    public Value ParseImmediate(long immediate, bool? signed, byte size)
+    public Const ParseImmediate(long immediate, bool? signed, byte size)
     {
         return CreateConstValue("imm", signed, size, immediate);
     }
@@ -439,7 +439,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         if (block.Count != 0)
             AddBlock((new Unreachable(), asm[^1].Address));
 
-        return new(function_name)
+        return new(function_name, asm[0].Address)
         {
             Blocks = blocks,
             Values = values,
