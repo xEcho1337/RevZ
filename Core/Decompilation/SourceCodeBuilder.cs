@@ -2,37 +2,13 @@ using System;
 using System.Linq;
 using System.Text;
 using Revbro.Core.AST;
+using Revbro.Core.Utils;
 
 namespace Revbro.Core.Decompilation;
 
 public class SourceCodeBuilder
 {
     private readonly StringBuilder _buf = new();
-
-    private static string EscapeCharLiteral(byte c, bool is_string)
-    {
-        return c switch
-        {
-            (byte)'\\' => @"\\",
-            (byte)'"' => is_string ? "\\\"" : "\"",
-            (byte)'\'' => is_string ? "'" : "\\'",
-            (byte)'\n' => "\\n",
-            (byte)'\r' => "\\r",
-            (byte)'\t' => "\\t",
-            (byte)'\0' => "\\0",
-
-            _ => c.ToString(),
-        };
-    }
-
-    private static string EscapeStringLiteral(string value)
-    {
-        var sb = new StringBuilder(value.Length);
-        foreach (var c in value)
-            sb.Append(EscapeCharLiteral((byte)c, true));
-
-        return sb.ToString();
-    }
 
     private void Write(string text, int indent)
     {
@@ -168,10 +144,10 @@ public class SourceCodeBuilder
                 break;
 
             case StringLiteral v:
-                Write(EscapeStringLiteral(v.String), i);
+                Write(TextEscaper.StringLiteral(v.String), i);
                 break;
             case CharLiteral v:
-                Write(EscapeCharLiteral(v.Char, false), i);
+                Write(TextEscaper.CharLiteral(v.Char, false), i);
                 break;
             case NumberLiteral v:
                 if (v.Number > 1024)

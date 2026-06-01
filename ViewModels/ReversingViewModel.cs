@@ -434,7 +434,7 @@ public partial class ReversingViewModel : ViewModelBase
             if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
             {
                 var consumed = text.Length + 1;
-                var escaped = EscapeStringLiteral(text);
+                var escaped = TextEscaper.StringLiteral(text);
                 
                 yield return new DataEntry
                 {
@@ -465,33 +465,5 @@ public partial class ReversingViewModel : ViewModelBase
 
             offset += count;
         }
-    }
-
-    private static string EscapeStringLiteral(string value)
-    {
-        var sb = new StringBuilder(value.Length);
-        foreach (var ch in value)
-        {
-            switch (ch)
-            {
-                case '\\':
-                    sb.Append(@"\\");
-                    break;
-                case '"':
-                    sb.Append("\\\"");
-                    break;
-                case '\t':
-                    sb.Append("\\t");
-                    break;
-                case '\0':
-                    sb.Append("\\0");
-                    break;
-                default:
-                    sb.Append(ch);
-                    break;
-            }
-        }
-
-        return sb.ToString();
     }
 }
