@@ -32,7 +32,7 @@ public record MemAddress(Node Value) : Node;
 
 public abstract record Literal() : Node;
 public record StringLiteral(string String) : Literal;
-public record CharLiteral(char Char) : Literal;
+public record CharLiteral(byte Char) : Literal;
 public record NumberLiteral(long Number) : Literal;
 public record BooleanLiteral(bool Boolean) : Literal;
 

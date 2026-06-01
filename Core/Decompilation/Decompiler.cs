@@ -61,5 +61,8 @@ public class Decompiler(ElfFile file)
 
         var ast = new ASTBuilder(mod).Build();
         ast.Print();
+
+        var c_code = new SourceCodeBuilder().Build(ast);
+        Console.Write(c_code);
     }
 }

@@ -30,19 +30,36 @@ public class ASTBuilder(Module mod)
         {
             case Const v:
                 if (v.Type is IntType { Size: TypeInfo.Bit8, Signed: false })
-                    return new CharLiteral((char)v.Immediate);
+                    return new CharLiteral((byte)v.Immediate);
                 else if (v.Type is IntType)
                     return new NumberLiteral(v.Immediate);
                 else
                     goto default;
 
             case InitialRegisterValue v:
-                // TODO: search for function params
-                Symbol sym = new(SymbolKind.Variable, v.GetNameVersion(), v.Type);
-                return new Identifier(sym);
+                {
+                    // TODO: search for function params
+                    var sym = syms.Get(v.GetNameVersion());
+                    if (sym != null)
+                    {
+                        return new Identifier(sym);
+                    }
+                    else
+                    {
+                        sym = new(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                        syms.Add(sym);
+                        return new Identifier(sym);
+                    }
+                }
 
             case Value v:
-                return new Identifier(syms.Get(v.GetNameVersion())!);
+                {
+                    var sym = syms.Get(v.GetNameVersion());
+                    if (sym != null)
+                        return new Identifier(sym);
+                    else
+                        throw new Exception($"Cannot find symbol {v.GetNameVersion()}");
+                }
 
             default:
                 throw new NotImplementedException($"{val.GetType().Name}: {val}");
@@ -137,7 +154,7 @@ public class ASTBuilder(Module mod)
                     if (v.TrueTarget != null)
                         true_node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
                     else
-                        true_node = Translate(syms, v.Target);
+                        true_node = new Goto(Translate(syms, v.Target));
 
                     Node? false_node;
                     if (v.FalseTarget != null)
