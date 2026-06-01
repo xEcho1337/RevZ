@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using Revbro.Core.Utils;
 using Revbro.Core;
+using Avalonia.Interactivity;
 
 namespace Revbro.Views.Panels;
 
@@ -22,6 +23,11 @@ public partial class DisassemblyToolView : UserControl
         InitializeComponent();
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
+    }
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        ScrollToSelectedFunction();
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
