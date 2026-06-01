@@ -37,7 +37,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
         return null;
     }
 
-    public void Run()
+    public void ResolveTargets()
     {
         foreach (var func in functions)
         {
@@ -71,5 +71,16 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
                 }
             }
         }
+    }
+
+    public void FindLoops()
+    {
+
+    }
+
+    public void Run()
+    {
+        ResolveTargets();
+        FindLoops();
     }
 }

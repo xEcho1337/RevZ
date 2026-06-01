@@ -10,11 +10,25 @@ namespace Revbro.Core.AST;
 // TODO: when C# 15 will be released use a union
 public abstract record Node();
 
-public record Block(ImmutableArray<Node> Nodes) : Node;
-public record Function(string Name, TypeInfo Type, ImmutableArray<(TypeInfo, string)> Parameters, CallingConvention CallConv, Block Body) : Node;
-public record VarDecl(bool Constant, Node Value) : Node;
-public record IfStmt(Node Condition, Block True, Block False) : Node;
+public record Block(SymbolTable SymbolTable, ImmutableArray<Node> Nodes) : Node;
+public record Function(Symbol Symbol, ImmutableArray<(TypeInfo, string)> Parameters, CallingConvention CallConv, Block Body) : Node;
+
+public record Identifier(Symbol Symbol) : Node;
+public record Condition(IR.Comparison.Operand Op, Node LHS, Node RHS) : Node;
+public record BinaryOperation(IR.BinaryOperation.Operator Op, Node LHS, Node RHS) : Node;
+public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
+public record Assign(Node LHS, Node RHS) : Node;
+public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
+
+// Or the Symbol to a function or a Node describing an Identifier or a MemAddress
+public record CallFunction(Symbol? Symbol, Node? Node) : Node; // TODO: finish implementing
+
 public record Return(Node? Value) : Node;
+
+public record Label(Symbol Symbol) : Node;
+public record Goto(Node Node) : Node;
+
+public record MemAddress(Node Value) : Node;
 
 public abstract record Literal() : Node;
 public record StringLiteral(string String) : Literal;
@@ -22,9 +36,9 @@ public record CharLiteral(char Char) : Literal;
 public record NumberLiteral(long Number) : Literal;
 public record BooleanLiteral(bool Boolean) : Literal;
 
-public class AST
+public class AST(SymbolTable syms)
 {
-    public List<Node> Nodes = [];
+    public SymbolTable RootSyms = syms;
     public List<Node> RootNodes = [];
 
     private static void PrintIndent(string s, int indent)
@@ -46,25 +60,75 @@ public class AST
 
         switch (n)
         {
-            case Function v:
-                PrintIndent($"|> name: {v.Name}", i);
-                PrintIndent($"|  type: {v.Type}", i);
-                PrintIndent($"|  parameters {v.Parameters.Length}: {string.Join(", ", v.Parameters.Select(p => $"{p.Item1} {p.Item2}"))}", i);
-                PrintIndent("|  body:", i);
-                PrintNode(v.Body, i);
-                break;
             case Block v:
                 PrintIndent($"|> nodes {v.Nodes.Length}", i);
                 foreach (var bn in v.Nodes)
                     PrintNode(bn, i);
                 break;
+            case Function v:
+                PrintIndent($"|> name: {v.Symbol.Name}", i);
+                PrintIndent($"|  type: {v.Symbol.Type}", i);
+                PrintIndent($"|  parameters {v.Parameters.Length}: {string.Join(", ", v.Parameters.Select(p => $"{p.Item1} {p.Item2}"))}", i);
+                PrintIndent("|  body:", i);
+                PrintNode(v.Body, i);
+                break;
+
+            case Identifier v:
+                PrintIndent($"|> name: {v.Symbol.Name}", i);
+                PrintIndent($"|  type: {v.Symbol.Type}", i);
+                break;
+
+            case Condition v:
+                PrintIndent($"|> operator: {v.Op}", i);
+                PrintIndent("|  LHS:", i);
+                PrintNode(v.LHS, i);
+                PrintIndent("|  RHS:", i);
+                PrintNode(v.RHS, i);
+                break;
+            case BinaryOperation v:
+                PrintIndent($"|> operator: {v.Op}", i);
+                PrintIndent("|  LHS:", i);
+                PrintNode(v.LHS, i);
+                PrintIndent("|  RHS:", i);
+                PrintNode(v.RHS, i);
+                break;
+
+            case VarDecl v:
+                PrintIndent($"|> costant: {v.Constant}", i);
+                PrintIndent($"|  name: {v.Symbol.Name}", i);
+                PrintIndent($"|  type: {v.Symbol.Type}", i);
+                PrintIndent("|  Value:", i);
+                PrintNode(v.Value, i);
+                break;
+            case Assign v:
+                PrintIndent("|> LHS:", i);
+                PrintNode(v.LHS, i);
+                PrintIndent("|  RHS:", i);
+                PrintNode(v.RHS, i);
+                break;
+
             case IfStmt v:
                 PrintIndent("|> condition:", i);
                 PrintNode(v.Condition, i);
                 PrintIndent("|  true branch:", i);
                 PrintNode(v.True, i);
-                PrintIndent("|  false branch:", i);
-                PrintNode(v.False, i);
+                if (v.False != null)
+                {
+                    PrintIndent("|  false branch:", i);
+                    PrintNode(v.False, i);
+                }
+                break;
+
+            case CallFunction v:
+                if (v.Symbol != null)
+                {
+                    PrintIndent($"|> target name: {v.Symbol.Name}", i);
+                }
+                else
+                {
+                    PrintIndent("|> target node:", i);
+                    PrintNode(v.Node!, i);
+                }
                 break;
             case Return v:
                 if (v.Value != null)
@@ -72,6 +136,17 @@ public class AST
                     PrintIndent("|> value:", i);
                     PrintNode(v.Value, i);
                 }
+                break;
+
+            case Label v:
+                PrintIndent($"|> name: {v.Symbol.Name}", i);
+                break;
+            case Goto v:
+                PrintNode(v.Node, i);
+                break;
+
+            case MemAddress v:
+                PrintNode(v.Value, i);
                 break;
 
             case StringLiteral l:
@@ -88,7 +163,7 @@ public class AST
                 break;
 
             default:
-                throw new NotImplementedException(n.ToString());
+                throw new NotImplementedException(n.GetType().Name);
         }
     }
 

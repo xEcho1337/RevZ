@@ -9,38 +9,184 @@ public class ASTBuilder(Module mod)
 {
     private readonly Module Mod = mod;
 
+    private readonly SymbolTable root_syms = new(null);
     private readonly List<Node> root_nodes = [];
 
-    private static Node Translate(IR.Instruction instr)
+    private static Node Translate(SymbolTable syms, OperatorTarget target)
+    {
+        return target switch
+        {
+            TargetAbsolute t => new MemAddress(Translate(syms, t.Value)),
+            TargetRegister t => Translate(syms, t.Value),
+            TargetMemAddress t => new MemAddress(Translate(syms, t.Address)),
+
+            _ => throw new Exception("unreachable"),
+        };
+    }
+
+    private static Node Translate(SymbolTable syms, Value val)
+    {
+        switch (val)
+        {
+            case Const v:
+                if (v.Type is IntType { Size: TypeInfo.Bit8, Signed: false })
+                    return new CharLiteral((char)v.Immediate);
+                else if (v.Type is IntType)
+                    return new NumberLiteral(v.Immediate);
+                else
+                    goto default;
+
+            case InitialRegisterValue v:
+                // TODO: search for function params
+                Symbol sym = new(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                return new Identifier(sym);
+
+            case Value v:
+                return new Identifier(syms.Get(v.GetNameVersion())!);
+
+            default:
+                throw new NotImplementedException($"{val.GetType().Name}: {val}");
+        }
+    }
+
+    private static Node Translate(SymbolTable syms, IR.Instruction instr)
     {
         switch (instr)
         {
+            case Copy v:
+                {
+                    var val = Translate(syms, v.Src);
+                    var sym = syms.Get(v.Result.GetNameVersion());
+
+                    if (sym != null)
+                    {
+                        return new Assign(Translate(syms, v.Result), val);
+                    }
+                    else
+                    {
+                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                        syms.Add(sym);
+                        return new VarDecl(sym, val is Literal, val);
+                    }
+
+                }
+            case Load v:
+                {
+                    var sym = syms.Get(v.Result.GetNameVersion());
+                    if (sym != null)
+                    {
+                        return new Assign(Translate(syms, v.Result), Translate(syms, v.Address));
+                    }
+                    else
+                    {
+                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                        syms.Add(sym);
+                        return new VarDecl(sym, /*TODO:*/ false, Translate(syms, v.Address));
+                    }
+                }
+            case Store v:
+                return new Assign(
+                    new MemAddress(Translate(syms, v.Address)),
+                    Translate(syms, v.Data)
+                );
+            case Comparison v:
+                {
+                    Symbol sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    syms.Add(sym);
+                    return new VarDecl(sym, true, new Condition(v.Op, Translate(syms, v.LHS), Translate(syms, v.RHS)));
+                }
+            case Call v:
+                // TODO: finish implementing
+                if (v.FunctionTarget != null)
+                    return new CallFunction(syms.Get(v.FunctionTarget.Name), null);
+
+                return new CallFunction(null, Translate(syms, v.Target));
+            case IR.BinaryOperation v:
+                {
+                    var sym = syms.Get(v.Result.GetNameVersion());
+                    var node = new BinaryOperation(
+                            v.Op,
+                            Translate(syms, v.LHS),
+                            Translate(syms, v.RHS)
+                        );
+
+                    if (sym != null)
+                    {
+                        return node;
+                    }
+                    else
+                    {
+                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                        syms.Add(sym);
+                        return new VarDecl(sym, /*TODO:*/ false, node);
+                    }
+                }
+            case Branch v:
+                {
+                    Node node;
+                    if (v.BlockTarget != null)
+                        node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.BlockTarget.GetLabel(), new VoidType())));
+                    else
+                        node = Translate(syms, v.Target);
+
+                    return new Goto(node);
+                }
+            case CBranch v:
+                {
+                    Node true_node;
+                    if (v.TrueTarget != null)
+                        true_node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
+                    else
+                        true_node = Translate(syms, v.Target);
+
+                    Node? false_node;
+                    if (v.FalseTarget != null)
+                        false_node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
+                    else
+                        false_node = null;
+
+                    return new IfStmt(
+                        Translate(syms, v.Cmp),
+                        true_node,
+                        false_node
+                    );
+                }
+
             case IR.Return:
                 return new Return(null);
 
             default:
-                throw new NotImplementedException(instr.ToString());
+                throw new NotImplementedException($"{instr.GetType().Name}: {instr}");
         }
     }
 
     private void BuildFunc(IR.Function func)
     {
+        SymbolTable syms = new(root_syms);
+        foreach (var param in func.Parameters)
+            syms.Add(new(SymbolKind.FunctionParam, param.Item2, param.Item1));
+
         List<Node> nodes = [];
         foreach (var block in func.Blocks)
         {
-            foreach (var instr in block.Instructions)
-                nodes.Add(Translate(instr.Item1));
+            nodes.Add(
+                new Label(
+                    syms.GetOrAdd(new(SymbolKind.Label, block.GetLabel(), new VoidType()))
+                )
+            );
 
-            nodes.Add(Translate(block.Terminator.Item1));
+            foreach (var instr in block.Instructions)
+                nodes.Add(Translate(syms, instr.Item1));
+
+            nodes.Add(Translate(syms, block.Terminator.Item1));
         }
 
         root_nodes.Add(
             new Function(
-                func.Name,
-                func.Type,
+                root_syms.Get(func.Name)!,
                 func.Parameters,
                 func.CallConv!,
-                new Block(nodes.ToImmutableArray())
+                new Block(syms, nodes.ToImmutableArray())
             )
         );
     }
@@ -48,12 +194,14 @@ public class ASTBuilder(Module mod)
     public AST Build()
     {
         foreach (var func in Mod.Functions)
+            root_syms.Add(new(SymbolKind.Function, func.Name, func.Type));
+
+        foreach (var func in Mod.Functions)
             BuildFunc(func);
 
-        return new()
+        return new(root_syms)
         {
             RootNodes = root_nodes,
         };
     }
 }
-

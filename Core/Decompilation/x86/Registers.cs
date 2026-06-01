@@ -17,8 +17,6 @@ sealed class ModRm
 
 public static class Registers
 {
-    public static readonly Register RIP = new("rip", 8, false);
-
     public static readonly Register RAX = new("rax", 8, false);
     public static readonly Register RBX = new("rbx", 8, false);
     public static readonly Register RCX = new("rcx", 8, false);
@@ -49,8 +47,6 @@ public static class Registers
     {
         return reg.Id switch
         {
-            X86RegisterId.X86_REG_RIP => RIP,
-
             X86RegisterId.X86_REG_RAX => RAX,
             X86RegisterId.X86_REG_RBX => RBX,
             X86RegisterId.X86_REG_RCX => RCX,
@@ -76,8 +72,6 @@ public static class Registers
             X86RegisterId.X86_REG_GS => GS,
 
             // 32-bit to 64-bit
-
-            X86RegisterId.X86_REG_EIP => RIP,
 
             X86RegisterId.X86_REG_EAX => RAX,
             X86RegisterId.X86_REG_EBX => RBX,
