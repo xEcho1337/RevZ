@@ -11,7 +11,9 @@ public class OperandReferenceProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
-        if (file.Instructions.Count == 0) return;
+        /*
+        if (file.Instructions.Count == 0)
+            return;
 
         var symbolMap = file.Symbols
             .Where(s => !string.IsNullOrWhiteSpace(s.Name))
@@ -82,8 +84,10 @@ public class OperandReferenceProcessor : IProcessor
             var refComment = string.Join(", ", referencedAddresses.OrderBy(a => a).Select(a => $"0x{a:X}"));
             AppendComment(instruction, refComment);
         }
+        */
     }
 
+    /*
     private static bool TryResolveReference(
         ulong address,
         Dictionary<ulong, string> symbolMap,
@@ -140,4 +144,5 @@ public class OperandReferenceProcessor : IProcessor
 
         instruction.Comment = $"{instruction.Comment} | {comment}";
     }
+    */
 }

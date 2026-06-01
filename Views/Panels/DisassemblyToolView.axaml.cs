@@ -166,7 +166,6 @@ public partial class DisassemblyToolView : UserControl
             switch (item)
             {
                 case InstructionEntry ins:
-                {
                     // formats as 0x00401000  mov eax, ebx  ; comment
                     sb.Append($"{ins.AddressFormatted.PadRight(12)}");
                     sb.Append($"{ins.Instruction?.Mnemonic.PadRight(8)}");
@@ -174,12 +173,11 @@ public partial class DisassemblyToolView : UserControl
                     var operands = string.Join(", ", ins.Instruction?.Operands.Select(OperandFormatter.Format) ?? []);
                     sb.Append(operands);
 
-                    if (ins.Instruction is { HasComment: true })
-                        sb.Append($"  ; {ins.Instruction.Comment}");
+                    if (ins.HasComment)
+                        sb.Append($"  ; {ins.Comment}");
 
                     sb.AppendLine();
                     break;
-                }
                 case FunctionEntry label:
                     sb.AppendLine($"{label.AddressFormatted.PadRight(12)}{label.Name}:");
                     break;

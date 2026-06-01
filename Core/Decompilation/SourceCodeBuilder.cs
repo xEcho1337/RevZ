@@ -147,7 +147,7 @@ public class SourceCodeBuilder
                 Write(TextEscaper.StringLiteral(v.String), i);
                 break;
             case CharLiteral v:
-                Write(TextEscaper.CharLiteral(v.Char, false), i);
+                Write(TextEscaper.CharLiteral((char)v.Char, false), i);
                 break;
             case NumberLiteral v:
                 if (v.Number > 1024)
@@ -169,6 +169,12 @@ public class SourceCodeBuilder
         foreach (var node in ast.RootNodes)
             Print(node, 0, false);
 
+        return _buf.ToString();
+    }
+
+    public string Build(Node node)
+    {
+        Print(node, 0, false);
         return _buf.ToString();
     }
 }

@@ -18,7 +18,7 @@
                  <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
     
                  <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
-                     <TextBlock Text="{Binding Register}" 
+                     <TextBlock Text="{Binding Name}" 
                                 Foreground="#4EC9B0" 
                                 VerticalAlignment="Center"/>
                  </DataTemplate>

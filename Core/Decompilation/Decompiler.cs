@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Gee.External.Capstone;
@@ -11,7 +12,12 @@ namespace Revbro.Core.Decompilation;
 
 public class Decompiler(ElfFile file)
 {
-    private ElfFile File => file;
+    public ElfFile File { get; } = file;
+
+    public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
+
+    private AST.AST? _ast;
+    public AST.AST Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 
 #if DEBUG
     private bool _already_ran;
@@ -41,9 +47,11 @@ public class Decompiler(ElfFile file)
                     byte pointer_size = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
                     foreach (var func in File.GetFunctions())
                     {
-                        var section = File.Sections[func.SectionIdx];
+                        var section = File.Sections[func.SectionIndex];
                         int offset = (int)(func.Address - section.Header.Address);
                         var instructions = disassembler.Disassemble(section.Data.Skip(offset).ToArray(), (long)func.Address);
+
+                        Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
 
                         mod.Add(new x86.IRBuilder(pointer_size).Build(func.Name, instructions));
                     }
@@ -54,15 +62,12 @@ public class Decompiler(ElfFile file)
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
 
-        mod.Print();
+        //mod.Print();
 
         PhiElimination.Run(mod);
         mod.FinishIR();
 
-        var ast = new ASTBuilder(mod).Build();
-        ast.Print();
-
-        var c_code = new SourceCodeBuilder().Build(ast);
-        Console.Write(c_code);
+        _ast = new ASTBuilder(mod).Build();
+        //_ast.Print();
     }
 }

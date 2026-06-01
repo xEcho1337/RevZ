@@ -14,7 +14,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             case TargetAbsolute v:
                 SourceInfo addr = v.Value switch
                 {
-                    Const c => c.Immediate,
+                    Const c => (SourceInfo)c.Immediate,
                     _ => throw new NotImplementedException(),
                 };
 
@@ -31,7 +31,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             // TODO: implement the others
 
             case TargetAbsolute v:
-                return functions.Find(f => f.StartAddress == v.Value.Immediate);
+                return functions.Find(f => f.StartAddress == (SourceInfo)v.Value.Immediate);
         }
 
         return null;

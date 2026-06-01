@@ -20,7 +20,7 @@ public static class PhiElimination
 
                     var phi = (Phi)func_block.Instructions[j].Item1;
                     foreach (var (block, val) in phi.Inputs)
-                        block.Instructions.Add((new Copy(phi.Result, val), -1 /* TODO: choose what address to use */));
+                        block.Instructions.Add((new Copy(phi.Result, val), SourceInfo.MaxValue /* TODO: choose what address to use */));
 
                     func_block.Instructions.RemoveAt(j);
                 }

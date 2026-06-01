@@ -4,17 +4,17 @@ namespace Revbro.Core.Utils;
 
 public static class TextEscaper
 {
-    public static string CharLiteral(byte c, bool is_string)
+    public static string CharLiteral(char c, bool is_string)
     {
         return c switch
         {
-            (byte)'\\' => @"\\",
-            (byte)'"' => is_string ? "\\\"" : "\"",
-            (byte)'\'' => is_string ? "'" : "\\'",
-            (byte)'\n' => "\\n",
-            (byte)'\r' => "\\r",
-            (byte)'\t' => "\\t",
-            (byte)'\0' => "\\0",
+            '\\' => @"\\",
+            '"' => is_string ? "\\\"" : "\"",
+            '\'' => is_string ? "'" : "\\'",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            '\0' => "\\0",
 
             _ => c.ToString(),
         };
@@ -24,7 +24,7 @@ public static class TextEscaper
     {
         var sb = new StringBuilder(value.Length);
         foreach (var c in value)
-            sb.Append(CharLiteral((byte)c, true));
+            sb.Append(CharLiteral(c, true));
 
         return sb.ToString();
     }

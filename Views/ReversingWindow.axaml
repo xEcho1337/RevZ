@@ -16,7 +16,7 @@
     
     <Window.Resources>
         <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
-            <TextBlock Text="{Binding Register}" Foreground="#4EC9B0"/>
+            <TextBlock Text="{Binding Name}" Foreground="#4EC9B0"/>
         </DataTemplate>
         <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
             <TextBlock Text="{Binding Value}" Foreground="#B5CEA8"/>

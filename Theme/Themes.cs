@@ -1,8 +1,8 @@
 namespace Revbro.Theme;
 
-public struct Themes
+public readonly struct Themes
 {
-    public static readonly DecompilerTheme GitHubDark = new()
+    public static readonly DecompilerTheme GitHubDark = new("GitHub Dark")
     {
         Default = "#e6edf3",
         FunctionCalls = "#d2a8ff",
@@ -17,7 +17,7 @@ public struct Themes
         Segments = "#ffb8f8"
     };
 
-    public static readonly DecompilerTheme HelloKitty = new()
+    public static readonly DecompilerTheme HelloKitty = new("Hello Kitty")
     {
         Default = "#ffffff",
         FunctionCalls = "#ff69b4",
@@ -32,8 +32,8 @@ public struct Themes
         Variables = "#ffffff",
         Segments = "#ff7b72"
     };
-    
-    public static readonly DecompilerTheme Ocean = new()
+
+    public static readonly DecompilerTheme Ocean = new("Ocean")
     {
         Default = "#b8deff",
         FunctionCalls = "#5acca6",
@@ -48,10 +48,18 @@ public struct Themes
         Variables = "#b8deff",
         Segments = "#ffb8f8"
     };
+
+    public static readonly DecompilerTheme[] All = [
+        GitHubDark,
+        HelloKitty,
+        Ocean,
+    ];
 }
 
-public sealed class DecompilerTheme
+public sealed class DecompilerTheme(string name)
 {
+    public string Name { get; } = name;
+
     public required string Default { get; init; }
     public required string FunctionCalls { get; init; }
     public required string Signatures { get; init; }

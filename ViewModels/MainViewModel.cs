@@ -1,10 +1,8 @@
-using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Revbro.Core.Decompilation.Function;
-using Revbro.Core.Elf;
+using Revbro.Core.Elf.Parser;
 using Revbro.Core.Utils;
 using Revbro.Utils;
 
@@ -20,12 +18,9 @@ public class MainViewModel : ViewModelBase
     public MainViewModel()
     {
         OpenFileCommand = new AsyncRelayCommand(OpenFileAsync);
-        FunctionResolver.ReadSignatures();
+        //FunctionResolver.ReadSignatures();
 
-        RecentFiles.CollectionChanged += (_, __) =>
-        {
-            OnPropertyChanged(nameof(NoRecentFiles));
-        };
+        RecentFiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoRecentFiles));
     }
 
     private async Task OpenFileAsync()
@@ -39,12 +34,10 @@ public class MainViewModel : ViewModelBase
 
         try
         {
-            var file = ElfReader.Load(path);
-
-            Console.WriteLine($"Disassembling {path}...");
+            var file = new ElfParser(path);
             RecentFiles.Add(new RecentFile(path, file));
         }
-        catch (ElfReader.InvalidElfFile)
+        catch (ElfParser.InvalidElfFile)
         {
             await DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;

@@ -90,6 +90,7 @@ public static class ControlFlowGraphBuilder
         */
     }
 
+    /*
     private static bool TryGetJumpTarget(Instruction instr, IEnumerable<ulong> knownTargets, out ulong target)
     {
         target = 0;
@@ -138,4 +139,5 @@ public static class ControlFlowGraphBuilder
 
         return false;
     }
+    */
 }

@@ -11,6 +11,9 @@ public static class ThemeManager
         get => _current;
         set
         {
+            if (ReferenceEquals(_current, value))
+                return;
+
             _current = value;
             ThemeChanged?.Invoke();
         }

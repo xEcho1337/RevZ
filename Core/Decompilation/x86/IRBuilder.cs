@@ -94,7 +94,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         if (cs_reg.Id == X86RegisterId.X86_REG_RIP)
             return CreateConstValue("rip", false, TypeInfo.Bit64, instr.Address + instr.Bytes.Length);
         else
-            return GetRegister(Registers.GetRegister(cs_reg), instr.Address);
+            return GetRegister(Registers.GetRegister(cs_reg), (SourceInfo)instr.Address);
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, X86Instruction instr)
@@ -105,6 +105,8 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         {
             throw new Exception("invalid encoding of memory address");
         }
+
+        var addr = (SourceInfo)instr.Address;
 
         Value[] values = new Value[4];
         byte idx = 0;
@@ -121,7 +123,8 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
             Value scale = CreateConstValue("scale_mem", false, IntType.Bit8 /* 2-bit field */, mem.Scale);
 
             values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
-            block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), instr.Address));
+            // TODO: do this in C#, not IR
+            block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), addr));
         }
 
         if (mem.Displacement != 0)
@@ -133,37 +136,37 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
             case 1:
                 {
                     Value ret = CreateValue("mem", ret_type);
-                    block.Add((new Copy(ret, values[0]), instr.Address));
+                    block.Add((new Copy(ret, values[0]), addr));
 
                     return ret;
                 }
             case 2:
                 {
                     Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]), addr));
 
                     return ret;
                 }
             case 3:
                 {
                     Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), addr));
 
                     Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), addr));
 
                     return ret;
                 }
             case 4:
                 {
                     Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), addr));
 
                     Value v2 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), addr));
 
                     Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), instr.Address));
+                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), addr));
 
                     return ret;
                 }
@@ -183,7 +186,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         foreach (var instr in asm)
         {
             var details = instr.Details;
-            SourceInfo addr = instr.Address;
+            SourceInfo addr = (SourceInfo)instr.Address;
 
             switch (instr.Id)
             {
@@ -440,9 +443,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         }
 
         if (block.Count != 0)
-            AddBlock((new Unreachable(), asm[^1].Address));
+            AddBlock((new Unreachable(), (SourceInfo)asm[^1].Address));
 
-        return new(function_name, asm[0].Address)
+        return new(function_name, (SourceInfo)asm[0].Address)
         {
             Blocks = blocks,
             Values = values,
@@ -451,7 +454,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
     {
-        SourceInfo addr = instr.Address;
+        var addr = (SourceInfo)instr.Address;
         var details = instr.Details;
 
         var src = instr.Details.Operands[1]; // source operand
@@ -551,7 +554,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
     public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)
     {
-        SourceInfo addr = instr.Address;
+        var addr = (SourceInfo)instr.Address;
 
         var op = info.Item1;
         var signed = info.Item2;

@@ -1,5 +1,5 @@
 // Address of where the assembly instruction lives
-global using SourceInfo = long;
+global using SourceInfo = ulong;
 //
 
 using System.Collections.Frozen;

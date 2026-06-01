@@ -10,6 +10,7 @@ namespace Revbro.Core.Decompilation.Function;
 
 public static class FunctionResolver
 {
+    /*
     private static readonly Dictionary<string, FunctionPrototype> Library = new()
     {
         ["printf"] = new FunctionPrototype
@@ -325,7 +326,7 @@ public static class FunctionResolver
         return args;
     }
 
-    public static string? ResolveFunctionName(Instruction instr, BlockContext context, DataResolver dataResolver)
+    public static string? ResolveFunctionName(AsmInstruction instr, BlockContext context, DataResolver dataResolver)
     {
         return instr.Operands[0] switch
         {
@@ -345,4 +346,5 @@ public static class FunctionResolver
 
         return dataResolver.ResolveAddress(regVal.NumericValue).Representation;
     }
+    */
 }

@@ -1,16 +1,16 @@
-using Revbro.Core.Elf;
+using Revbro.Core.Elf.Parser;
 using Revbro.Utils;
 
 namespace Revbro.Core.Utils;
 
-public class RecentFile(string path, ElfFile file)
+public class RecentFile(string path, ElfParser parser)
 {
     public string Name { get; } = System.IO.Path.GetFileName(path);
     public string Path { get; } = path;
-    public ElfFile File { get; } = file;
+    public ElfParser Parser { get; } = parser;
 
     public void Show()
     {
-        WindowUtils.Show(File, Path);
+        WindowUtils.Show(Parser, Path);
     }
 }

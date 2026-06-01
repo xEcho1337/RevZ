@@ -6,11 +6,11 @@ using System.Text;
 
 public static class OperandFormatter
 {
-    public static string Format(IOperand op)
+    public static string Format(IAsmOperand op)
     {
         return op switch
         {
-            RegisterOperand r => FormatRegister(r),
+            RegisterOperand r => r.Name,
             ImmediateOperand i => FormatImmediate(i),
             MemoryOperand m => FormatMemory(m),
             LabelOperand l => FormatLabel(l),
@@ -18,38 +18,10 @@ public static class OperandFormatter
         };
     }
 
-    private static string FormatRegister(RegisterOperand r)
-    {
-        return (r.Register, r.Size) switch
-        {
-            (RegisterId.RAX, 64) => "rax",
-            (RegisterId.RAX, 32) => "eax",
-            (RegisterId.RAX, 16) => "ax",
-            (RegisterId.RAX, 8) => "al",
-
-            (RegisterId.RBX, 64) => "rbx",
-            (RegisterId.RBX, 32) => "ebx",
-            (RegisterId.RBX, 16) => "bx",
-            (RegisterId.RBX, 8) => "bl",
-
-            (RegisterId.RCX, 64) => "rcx",
-            (RegisterId.RCX, 32) => "ecx",
-            (RegisterId.RCX, 16) => "cx",
-            (RegisterId.RCX, 8) => "cl",
-
-            (RegisterId.RDX, 64) => "rdx",
-            (RegisterId.RDX, 32) => "edx",
-            (RegisterId.RDX, 16) => "dx",
-            (RegisterId.RDX, 8) => "dl",
-
-            _ => r.Register.ToString().ToLower()
-        };
-    }
-
     private static string FormatImmediate(ImmediateOperand i)
     {
         if (!string.IsNullOrWhiteSpace(i.ReferenceName))
-            return i.ReferenceName!;
+            return i.ReferenceName;
 
         return i.Value < 0
             ? $"-0x{-i.Value:X}"
@@ -64,24 +36,23 @@ public static class OperandFormatter
         var sb = new StringBuilder();
 
         if (m.Segment != null)
-        {
-            sb.Append(m.Segment.ToString()?.ToLower() + ":");
-        }
+            sb.Append(m.Segment.Name.ToLower() + ":");
 
         sb.Append('[');
         var first = true;
 
         if (m.Base != null)
         {
-            sb.Append(m.Base.ToString()!.ToLower());
+            sb.Append(m.Base.Name.ToLower());
             first = false;
         }
 
         if (m.Index != null)
         {
-            if (!first) sb.Append(" + ");
+            if (!first)
+                sb.Append(" + ");
 
-            sb.Append(m.Index.ToString()!.ToLower());
+            sb.Append(m.Index.Name.ToLower());
 
             if (m.Scale != 1)
                 sb.Append($"*{m.Scale}");
@@ -104,7 +75,7 @@ public static class OperandFormatter
     private static string FormatLabel(LabelOperand l)
     {
         var name = !string.IsNullOrWhiteSpace(l.ReferenceName)
-            ? l.ReferenceName!
+            ? l.ReferenceName
             : $"0x{l.Address:X}";
 
         return l.IsMemory ? $"[{name}]" : name;

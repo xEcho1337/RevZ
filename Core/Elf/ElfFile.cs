@@ -80,11 +80,6 @@ public class ElfFile
     public List<ElfFunction> Functions { get; } = [];
 
     /// <summary>
-    /// A list of all the instructions contained in the ELF file
-    /// </summary>
-    public List<Instruction> Instructions { get; } = [];
-
-    /// <summary>
     /// A list of all the symbols contained in the ELF file
     /// </summary>
     public List<ElfSymbol> Symbols { get; } = [];

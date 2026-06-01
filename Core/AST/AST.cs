@@ -41,6 +41,15 @@ public class AST(SymbolTable syms)
     public SymbolTable RootSyms = syms;
     public List<Node> RootNodes = [];
 
+    public Function? GetFunctionNode(string name)
+    {
+        var node = RootNodes.Find(n => n is Function && ((Function)n).Symbol.Name == name);
+        if (node != null)
+            return (Function)node;
+        else
+            return null;
+    }
+
     private static void PrintIndent(string s, int indent)
     {
         var i = indent;
