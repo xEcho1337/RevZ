@@ -15,10 +15,9 @@ public static class PhiElimination
                 var func_block = func.Blocks[i];
                 for (int j = func_block.Instructions.Count - 1; j >= 0; j--)
                 {
-                    if (func_block.Instructions[j].Item1 is not Phi)
+                    if (func_block.Instructions[j].Item1 is not Phi phi)
                         continue;
 
-                    var phi = (Phi)func_block.Instructions[j].Item1;
                     foreach (var (block, val) in phi.Inputs)
                         block.Instructions.Add((new Copy(phi.Result, val), SourceInfo.MaxValue /* TODO: choose what address to use */));
 

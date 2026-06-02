@@ -17,6 +17,7 @@ public class Function(string name, SourceInfo start_address)
 
     public List<BasicBlock> Blocks { get; set; } = [];
 
+    // TODO: remove
     public List<Value> Values { get; set; } = [];
 
     public List<Loop> Loops { get; init; } = [];

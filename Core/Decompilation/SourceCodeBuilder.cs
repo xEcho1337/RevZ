@@ -58,7 +58,7 @@ public class SourceCodeBuilder
                     if (v.Signed != null)
                         return $"{(v.Signed.Value ? "" : "unsigned ") + CIntTypes[v.Size]}";
                     else
-                        return $"_X {CIntTypes[v.Size]}";
+                        return $"@{CIntTypes[v.Size]}";
                 }
             case BooleanType:
                 return "bool";

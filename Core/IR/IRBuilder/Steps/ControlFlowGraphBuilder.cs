@@ -31,7 +31,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             // TODO: implement the others
 
             case TargetAbsolute v:
-                return functions.Find(f => f.StartAddress == (SourceInfo)v.Value.Immediate);
+                return functions.Find(f => f.StartAddress == (SourceInfo)((Const)v.Value).Immediate);
         }
 
         return null;

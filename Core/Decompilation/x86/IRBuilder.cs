@@ -119,11 +119,11 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
         if (mem.Index != null)
         {
-            Value index = GetRegister(mem.Index, instr);
-            Value scale = CreateConstValue("scale_mem", false, IntType.Bit8 /* 2-bit field */, mem.Scale);
+            var index = GetRegister(mem.Index, instr);
+            var scale = CreateConstValue("scale_mem", false, IntType.Bit8 /* 2-bit field */, mem.Scale);
 
             values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
-            block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), addr));
+            Add(new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), [index, scale], addr);
         }
 
         if (mem.Displacement != 0)
@@ -134,38 +134,62 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         {
             case 1:
                 {
-                    Value ret = CreateValue("mem", ret_type);
-                    block.Add((new Copy(ret, values[0]), addr));
+                    var ret = CreateValue("mem", ret_type);
+                    Add(new Copy(ret, values[0]), values[0], addr);
 
                     return ret;
                 }
             case 2:
                 {
-                    Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]), addr));
+                    var ret = CreateValue("mem", ret_type);
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]),
+                        [values[0], values[1]],
+                        addr
+                    );
 
                     return ret;
                 }
             case 3:
                 {
-                    Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), addr));
+                    var v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]),
+                        [values[0], values[1]],
+                        addr
+                    );
 
-                    Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]), addr));
+                    var ret = CreateValue("mem", ret_type);
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]),
+                        [v1, values[2]],
+                        addr
+                    );
 
                     return ret;
                 }
             case 4:
                 {
-                    Value v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]), addr));
+                    var v1 = CreateValue("comp_mem", new IntType(false, PointerSize));
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]),
+                        [values[0], values[1]],
+                        addr
+                    );
 
-                    Value v2 = CreateValue("comp_mem", new IntType(false, PointerSize));
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]), addr));
+                    var v2 = CreateValue("comp_mem", new IntType(false, PointerSize));
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]),
+                        [v1, values[2]],
+                        addr
+                    );
 
-                    Value ret = CreateValue("mem", ret_type);
-                    block.Add((new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]), addr));
+                    var ret = CreateValue("mem", ret_type);
+                    Add(
+                        new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]),
+                        [v2, values[3]],
+                        addr
+                    );
 
                     return ret;
                 }
@@ -175,9 +199,35 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         }
     }
 
-    public Const ParseImmediate(long immediate, bool? signed, byte size)
+    private Const ParseImmediate(long immediate, bool? signed, byte size)
     {
         return CreateConstValue("imm", signed, size, immediate);
+    }
+
+    private (OperatorTarget, Value) GetOperatorTarget(X86Instruction instr, X86Operand op)
+    {
+        OperatorTarget target;
+        Value value_used;
+        switch (op.Type)
+        {
+            case X86OperandType.Register:
+                value_used = GetRegister(op.Register, instr);
+                target = new TargetRegister(value_used);
+                break;
+            case X86OperandType.Immediate:
+                value_used = ParseImmediate(op.Immediate, true, op.Size);
+                target = new TargetAbsolute((Const)value_used);
+                break;
+            case X86OperandType.Memory:
+                value_used = ComputeMemAddr(op.Memory, instr);
+                target = new TargetMemAddress(value_used);
+                break;
+
+            default:
+                throw new InvalidEncodingException(instr);
+        }
+
+        return (target, value_used);
     }
 
     public IR.Function Build(string function_name, X86Instruction[] asm)
@@ -197,18 +247,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
                 case X86InstructionId.X86_INS_JMP:
                     {
-                        var op = details.Operands[0];
+                        var (jmp_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
 
-                        OperatorTarget jmp_target = op.Type switch
-                        {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, instr)),
-                            X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
-                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, instr)),
-
-                            _ => throw new InvalidEncodingException(instr),
-                        };
-
-                        AddBlock((new Branch(jmp_target, null), addr));
+                        AddBlock(new Branch(jmp_target, null), value_used, addr);
                         break;
                     }
 
@@ -227,7 +268,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 var mem_addr = ComputeMemAddr(lhs.Memory, instr);
                                 lhs_value = CreateValue(null, new UnknownType(lhs.Size));
 
-                                block.Add((new Load(lhs_value, mem_addr), addr));
+                                Add(new Load(lhs_value, mem_addr), mem_addr, addr);
                                 break;
 
                             default:
@@ -250,15 +291,15 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 var mem_addr = ComputeMemAddr(rhs.Memory, instr);
                                 rhs_value = CreateValue(null, new UnknownType(rhs.Size));
 
-                                block.Add((new Load(rhs_value, mem_addr), addr));
+                                Add(new Load(rhs_value, mem_addr), mem_addr, addr);
                                 break;
 
                             default:
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        Value res = CreateValue("test", new UnknownType(TypeInfo.Bit64));
-                        block.Add((new BinaryOperation(BinaryOperation.Operator.And, res, lhs_value, rhs_value), addr));
+                        var res = CreateValue("test", new UnknownType(TypeInfo.Bit64));
+                        Add(new BinaryOperation(BinaryOperation.Operator.And, res, lhs_value, rhs_value), [lhs_value, rhs_value], addr);
 
                         CreateComparison(res, null, addr);
                         break;
@@ -278,7 +319,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 var mem_addr = ComputeMemAddr(lhs.Memory, instr);
                                 lhs_value = CreateValue(null, new UnknownType(lhs.Size));
 
-                                block.Add((new Load(lhs_value, mem_addr), addr));
+                                Add(new Load(lhs_value, mem_addr), mem_addr, addr);
                                 break;
 
                             default:
@@ -301,7 +342,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                                 var mem_addr = ComputeMemAddr(rhs.Memory, instr);
                                 rhs_value = CreateValue(null, new UnknownType(rhs.Size));
 
-                                block.Add((new Load(rhs_value, mem_addr), addr));
+                                Add(new Load(rhs_value, mem_addr), mem_addr, addr);
                                 break;
 
                             default:
@@ -341,7 +382,9 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
                             case X86OperandType.Memory:
                                 src_value = CreateValue(null, new UnknownType(src.Size));
-                                block.Add((new Load(src_value, ComputeMemAddr(src.Memory, instr)), addr));
+                                var mem_addr = ComputeMemAddr(src.Memory, instr);
+
+                                Add(new Load(src_value, mem_addr), mem_addr, addr);
                                 break;
 
                             default:
@@ -351,14 +394,16 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                         switch (dest.Type)
                         {
                             case X86OperandType.Memory:
-                                block.Add((new Store(ComputeMemAddr(dest.Memory, instr), src_value), addr));
+                                var mem_addr = ComputeMemAddr(dest.Memory, instr);
+
+                                Add(new Store(mem_addr, src_value), [mem_addr, src_value], addr);
                                 break;
 
                             case X86OperandType.Register:
                                 var dest_reg = Registers.GetRegister(dest.Register);
-                                Value res = CreateValue(dest_reg.ToString(), new UnknownType(src.Size));
+                                var res = CreateValue(dest_reg.ToString(), new UnknownType(src.Size));
 
-                                block.Add((new Copy(res, src_value), addr));
+                                Add(new Copy(res, src_value), src_value, addr);
                                 regs[dest_reg] = src_value;
                                 break;
 
@@ -371,22 +416,13 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
                 case X86InstructionId.X86_INS_CALL:
                     {
-                        var op = details.Operands[0];
+                        var (call_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
 
-                        OperatorTarget call_target = op.Type switch
-                        {
-                            X86OperandType.Register => new TargetRegister(GetRegister(op.Register, instr)),
-                            X86OperandType.Immediate => new TargetAbsolute(ParseImmediate(op.Immediate, true, op.Size)),
-                            X86OperandType.Memory => new TargetMemAddress(ComputeMemAddr(op.Memory, instr)),
-
-                            _ => throw new InvalidEncodingException(instr),
-                        };
-
-                        block.Add((new Call(null, call_target, null, regs.ToFrozenDictionary(), null), addr));
+                        Add(new Call(null, call_target, null, regs.ToFrozenDictionary(), null), value_used, addr);
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
-                    AddBlock((new Return(), addr));
+                    AddBlock(new Return(), null, addr);
                     break;
 
                 case X86InstructionId.X86_INS_INT:
@@ -401,16 +437,19 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                 case X86InstructionId.X86_INS_SYSENTER:
                 case X86InstructionId.X86_INS_SYSCALL:
                     {
-                        List<Value> args = [];
-                        foreach (var reg in Registers.SyscallCallingConvention)
-                            args.Add(GetRegister(reg, addr));
-
-                        var number = GetRegister(Registers.RAX, addr);
-                        Value ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
-
-                        block.Add((new Syscall(ret, number, args), addr));
-                        regs[Registers.RAX] = ret;
+                        // TODO: just save register state. Then there is the
+                        // SyscallResolver pass.
                         break;
+                        //List<Value> args = [];
+                        //foreach (var reg in Registers.SyscallCallingConvention)
+                        //    args.Add(GetRegister(reg, addr));
+
+                        //var number = GetRegister(Registers.RAX, addr);
+                        //var ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
+
+                        //block.Add((new Syscall(ret, number, args), addr));
+                        //regs[Registers.RAX] = ret;
+                        //break;
                     }
 
                 case X86InstructionId.X86_INS_LEA:
@@ -441,8 +480,8 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
         }
 
-        if (block.Count != 0)
-            AddBlock((new Unreachable(), (SourceInfo)asm[^1].Address));
+        if (!IsBlockEmpty())
+            AddBlock(new Unreachable(), null, (SourceInfo)asm[^1].Address);
 
         return new(function_name, (SourceInfo)asm[0].Address)
         {
@@ -501,7 +540,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                 var mem = ComputeMemAddr(src.Memory, instr);
                 src_value = CreateValue(null, new IntType(false, PointerSize));
 
-                block.Add((new Load(src_value, mem), addr));
+                Add(new Load(src_value, mem), mem, addr);
                 break;
 
             default:
@@ -516,23 +555,26 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
             case X86OperandType.Register:
                 {
                     dest_value = GetRegister(dest.Register, instr);
-                    Value res = CreateValue("arith", type);
+                    var res = CreateValue("arith", type);
 
-                    block.Add((new BinaryOperation(op, res, dest_value, src_value), addr));
+                    Add(new BinaryOperation(op, res, dest_value, src_value), [dest_value, src_value], addr);
                     regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
                 {
                     dest_value = CreateValue(null, new IntType(false, dest.Size));
-                    Value mem = ComputeMemAddr(dest.Memory, instr);
+                    var mem = ComputeMemAddr(dest.Memory, instr);
 
-                    Value res = CreateValue("arith", type);
-                    block.AddRange([
-                        (new Load(dest_value, mem), addr),
-                        (new BinaryOperation(op, res, dest_value, src_value), addr),
-                        (new Store(mem, res), addr),
-                    ]);
+                    var res = CreateValue("arith", type);
+                    AddRange(
+                        [
+                            (new Load(dest_value, mem), [mem]),
+                            (new BinaryOperation(op, res, dest_value, src_value), [dest_value, src_value]),
+                            (new Store(mem, res), [mem, res]),
+                        ],
+                        addr
+                    );
                     break;
                 }
 
@@ -565,12 +607,15 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         if (last_comparison == null)
             throw new Exception($"0x{addr:X8}: Jcc must be preceded with an instruction that \"produces\" flags");
 
-        Value cmp_val = CreateValue("cmp", new BooleanType());
-        block.Add((
+        var cmp_val = CreateValue("cmp", new BooleanType());
+        Add(
             new Comparison(cmp_val, last_comparison.LHS, last_comparison.RHS, op, signed),
+            [last_comparison.LHS, last_comparison.RHS],
             last_comparison.Address
-        ));
+        );
+
         // Capstone (or Capstone.NET) already "convert" the relative immediate into absolute addresses
-        AddBlock((new CBranch(cmp_val, new TargetAbsolute(ParseImmediate(dest.Immediate, true, dest.Size)), null, null), addr));
+        var jump_to = ParseImmediate(dest.Immediate, true, dest.Size);
+        AddBlock(new CBranch(cmp_val, new TargetAbsolute(jump_to), null, null), jump_to, addr);
     }
 }

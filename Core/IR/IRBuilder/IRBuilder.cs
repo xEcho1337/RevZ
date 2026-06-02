@@ -17,7 +17,7 @@ public abstract class IRBuilder
     protected readonly List<Value> values = [];
 
     // Current block
-    protected List<(Instruction, SourceInfo)> block = [];
+    private List<(Instruction, SourceInfo)> block = [];
 
     protected Dictionary<Register, Value> regs = [];
 
@@ -57,7 +57,7 @@ public abstract class IRBuilder
         values.Add(new InitialRegisterValue(reg, version, type_info));
         return (InitialRegisterValue)values[^1];
     }
-    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, FrozenSet<(BasicBlock, Value)> inputs, SourceInfo address)
+    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, (BasicBlock, Value)[] inputs, SourceInfo address)
     {
         var name = $"phi_{reg_name}";
         var v = CreateValue(name, type_info);
@@ -110,7 +110,7 @@ public abstract class IRBuilder
             // Create Phi
             default:
                 TypeInfo type = all_types_equal ? reg_list.First().Item2.Type : new UnknownType(max_type_size);
-                v = CreatePhiInstruction(reg.ToString(), type, reg_list.ToFrozenSet(), address);
+                v = CreatePhiInstruction(reg.ToString(), type, reg_list.ToArray(), address);
                 break;
         }
 
@@ -118,14 +118,44 @@ public abstract class IRBuilder
         return v;
     }
 
-    protected void AddBlock((Instruction, SourceInfo) terminator)
+    protected bool IsBlockEmpty()
+        => block.Count == 0;
+
+    protected void AddBlock(Instruction terminator, Value? value_used, SourceInfo address)
     {
-        BasicBlock b = new(predecessors.Select(p => p.Item1).ToList(), block, terminator);
+        value_used?.UsedBy.Add(terminator);
+
+        BasicBlock b = new(
+            predecessors
+                .Select(p => p.Item1)
+                .ToList(),
+            block,
+            (terminator, address)
+        );
 
         blocks.Add(b);
         predecessors.Add((b, regs.ToFrozenDictionary()));
 
         block = [];
         regs = [];
+    }
+
+    protected void Add(Instruction instruction, Value value_used, SourceInfo address)
+    {
+        value_used.UsedBy.Add(instruction);
+        block.Add((instruction, address));
+    }
+
+    protected void Add(Instruction instruction, Value[] values_used, SourceInfo address)
+    {
+        foreach (var v in values_used)
+            v.UsedBy.Add(instruction);
+        block.Add((instruction, address));
+    }
+
+    protected void AddRange((Instruction, Value[])[] array, SourceInfo address)
+    {
+        foreach (var (instr, values) in array)
+            Add(instr, values, address);
     }
 }

@@ -1,15 +1,35 @@
 using System;
 using System.Collections.Frozen;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Revbro.Core.IR.IRBuilder;
 
 namespace Revbro.Core.IR;
 
 // TODO: when C# 15 will be released use a union
-public abstract record Instruction
+public abstract record Instruction(Value[] Operands)
 {
+    public void UpdateOperand(Value oldValue, Value newValue)
+    {
+        int index = Array.IndexOf(Operands, oldValue);
+        //    if (index == -1)
+        //        throw new Exception("Given operand not found");
+
+        if (index == -1)
+        {
+            Console.WriteLine(this);
+            Console.WriteLine($"Missing operand {oldValue}");
+            Console.WriteLine(
+                $"Operands ({Operands.Length}): {string.Join(", ", Operands)}"
+            );
+
+            throw new Exception("Given operand not found");
+        }
+
+        Operands[index] = newValue;
+    }
+
+    public bool HasSideEffects { get; }
+
     public sealed override string ToString()
         => this switch
         {
@@ -21,7 +41,7 @@ public abstract record Instruction
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
             Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments != null ? $"({string.Join(", ", v.Arguments)})" : "")}",
-            Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Number}({string.Join(", ", v.Arguments.Select(a => a))})",
+            Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Operands[0]}({string.Join(", ", v.Operands.Skip(1).Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
 
@@ -34,21 +54,40 @@ public abstract record Instruction
         };
 }
 
-public record Phi(Value Result, FrozenSet<(BasicBlock, Value)> Inputs) : Instruction;
+public abstract record InstructionValue(Value Result, Value[] Operands) : Instruction(Operands);
 
-public record Copy(Value Result, Value Src) : Instruction;
+public record Phi(Value Result, (BasicBlock, Value)[] Inputs) : InstructionValue(Result, Inputs.Select(i => i.Item2).ToArray())
+{
+    public new void UpdateOperand(Value oldValue, Value newValue)
+    {
+        int index = Array.IndexOf(Operands, oldValue);
+        if (index == -1)
+            throw new Exception("Given operand not found");
 
-public record Load(Value Result, Value Address) : Instruction;
+        Operands[index] = newValue;
+        Inputs[index].Item2 = newValue;
+    }
+}
 
-public record Store(Value Address, Value Data) : Instruction;
+public record Copy(Value Result, Value Src) : InstructionValue(Result, [Src]);
+
+public record Load(Value Result, Value Address) : InstructionValue(Result, [Address])
+{
+    public new bool HasSideEffects { get; } = true;
+}
+
+public record Store(Value Address, Value Data) : Instruction([Address, Data])
+{
+    public new bool HasSideEffects { get; } = true;
+}
 
 // Zero-extends an integer
-public record ZeroExtend(Value Result, Value Int, byte ToSize) : Instruction;
+public record ZeroExtend(Value Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
 
 // Sign-extends an integer
-public record SignExtend(Value Result, Value Int, byte ToSize) : Instruction;
+public record SignExtend(Value Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
 
-public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand Op, bool Signed) : Instruction
+public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand Op, bool Signed) : InstructionValue(Result, [LHS, RHS])
 {
     public enum Operand
     {
@@ -74,14 +113,38 @@ public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand 
         };
 }
 
-public record Call(Value? Result, OperatorTarget Target, Function? FunctionTarget, FrozenDictionary<Register, Value> Regs, ImmutableArray<Value>? Arguments) : Instruction
+// Not an `InstructionValue` because Result can be null and is not necessary for copy propagation.
+// The first operand is the Value of OperatorTarget
+public record Call(Value? Result, OperatorTarget Target, Function? FunctionTarget, FrozenDictionary<Register, Value> Regs, Value[]? Arguments) : Instruction(Arguments?.Append(Target.Value).ToArray() ?? [Target.Value])
 {
     public Function? FunctionTarget { get; set; } = FunctionTarget;
+
+    public new bool HasSideEffects { get; } = true;
+
+    public new void UpdateOperand(Value oldValue, Value newValue)
+    {
+        if (ReferenceEquals(Target.Value, oldValue))
+        {
+            Operands[^1] = newValue;
+            Target.Value = newValue;
+        }
+
+        int index = Array.IndexOf(Operands, oldValue);
+        if (index == -1)
+            throw new Exception("Given operand not found");
+
+        Operands[index] = newValue;
+        Arguments?[index] = newValue;
+    }
 }
 
-public record Syscall(Value Result, Value Number, IReadOnlyList<Value> Arguments) : Instruction;
+// The first operand is the syscall number
+public record Syscall(Value Result, Value[] Operands) : InstructionValue(Result, Operands)
+{
+    public new bool HasSideEffects { get; } = true;
+}
 
-public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value LHS, Value RHS) : Instruction
+public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value LHS, Value RHS) : Instruction([LHS, RHS])
 {
     public enum Operator
     {
@@ -111,21 +174,49 @@ public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value L
         };
 }
 
-public abstract record Terminator : Instruction;
+public abstract record Terminator(Value[] Operands) : Instruction(Operands);
 
-public record Unreachable() : Terminator;
+public record Unreachable() : Terminator([]);
 
-public record Branch(OperatorTarget Target, BasicBlock? BlockTarget) : Terminator
+public record Branch(OperatorTarget Target, BasicBlock? BlockTarget) : Terminator([Target.Value])
 {
     public BasicBlock? BlockTarget { get; set; } = BlockTarget;
+
+    public new bool HasSideEffects { get; } = true;
+
+    public new void UpdateOperand(Value oldValue, Value newValue)
+    {
+        if (!ReferenceEquals(Target.Value, oldValue))
+            throw new Exception("Given operand not found");
+
+        Operands[0] = newValue;
+        Target.Value = newValue;
+    }
 }
 
 // `TrueTarget` and `FalseTarget` are assigned to a non-null value on CFG construction
-public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, BasicBlock? FalseTarget) : Terminator
+// The first operand is the Value of OperatorTarget
+public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, BasicBlock? FalseTarget) : Terminator([Cmp, Target.Value])
 {
+    public Value Cmp { get; set; } = Cmp;
     public BasicBlock? TrueTarget { get; set; } = TrueTarget;
     public BasicBlock? FalseTarget { get; set; } = FalseTarget;
+
+    public new bool HasSideEffects { get; } = true;
+
+    public new void UpdateOperand(Value oldValue, Value newValue)
+    {
+        base.UpdateOperand(oldValue, newValue);
+
+        if (ReferenceEquals(Cmp, oldValue))
+            Cmp = newValue;
+        else
+            Target.Value = newValue;
+    }
 }
 
 // TODO:
-public record Return() : Terminator;
+public record Return() : Terminator([])
+{
+    public new bool HasSideEffects { get; } = true;
+}

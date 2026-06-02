@@ -16,14 +16,29 @@ public class Module(ImmutableArray<CallingConvention> _call_convs)
 
     public void Add(Function func)
     {
-        // TODO: dead code removal, constant folding
         _functions.Add(func);
     }
 
     public void FinishIR()
     {
         new ControlFlowGraphBuilder(_functions).Run();
+
         new FunctionResolver(_functions, CallConvs).Run();
+        // SyscallResolver
+
+        foreach (var func in _functions)
+        {
+            int previousInstructionCount;
+            do
+            {
+                previousInstructionCount = func.Blocks.Sum(b => b.Instructions.Count);
+
+                CopyPropagation.Run(func);
+                ConstantPropagation.Run(func);
+                ConstantFolding.Run(func);
+                DeadCodeElimination.Run(func);
+            } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
+        }
     }
 
     public void Print()
