@@ -99,6 +99,11 @@
             
                 <MenuItem Header="_View" CornerRadius="5">
                     <MenuItem Header="_Themes" x:Name="ThemesSubMenuPlaceholder" />
+                    <MenuItem Header="_Prefer stdint.h types" IsChecked="{Binding PreferStdint}">
+                        <MenuItem.Icon>
+                            <CheckBox IsChecked="{Binding PreferStdint}" BorderThickness="0"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="_Graph Mode" IsChecked="{Binding IsGraphMode}">
                         <MenuItem.Icon>
                             <CheckBox IsChecked="{Binding IsGraphMode}" BorderThickness="0" IsHitTestVisible="False"/>

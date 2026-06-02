@@ -83,6 +83,24 @@ public partial class ReversingViewModel : ViewModelBase
         }
     }
 
+    private bool _preferStdint;
+    public bool PreferStdint
+    {
+        get => _preferStdint;
+        set
+        {
+            _preferStdint = value;
+            OnPropertyChanged();
+
+            // Invalidate cache, as we need to rebuild the
+            // source code with "new" types.
+            _cachedDecompilations.Clear();
+
+            // Redraw current function
+            _ = OnFunctionSelected(_selectedFunction);
+        }
+    }
+
     public IRootDock Layout { get; set; }
     public DockFactory DockFactory { get; init; }
 
@@ -134,7 +152,16 @@ public partial class ReversingViewModel : ViewModelBase
             return;
         }
 
-        var pseudo_code = new SourceCodeBuilder().Build(func);
+        var pseudo_code = new SourceCodeBuilder()
+        {
+            Settings = new() { PreferStdintTypes = _preferStdint },
+            CIntTypes = _decompiler.File.Architecture switch
+            {
+                ElfArch.x64 => Core.Decompilation.x86.CTypes.IntTypes_x64,
+                _ => throw new NotImplementedException("CIntTypes not implemented"),
+            }
+        }.Build(func);
+
         if (_cachedDecompilations.Count == MAX_CACHED_DECOMPILATION)
         {
             var to_remove = _cachedDecompilations.First().Key;
@@ -261,6 +288,12 @@ public partial class ReversingViewModel : ViewModelBase
     public void SetTheme(DecompilerTheme theme)
     {
         CurrentTheme = theme;
+    }
+
+    [RelayCommand]
+    private void TogglePreferStdint()
+    {
+        PreferStdint = !_preferStdint;
     }
 
     [RelayCommand]

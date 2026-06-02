@@ -123,7 +123,6 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
             Value scale = CreateConstValue("scale_mem", false, IntType.Bit8 /* 2-bit field */, mem.Scale);
 
             values[idx] = CreateValue("lshift_mem", new IntType(false, PointerSize));
-            // TODO: do this in C#, not IR
             block.Add((new BinaryOperation(BinaryOperation.Operator.LShift, values[idx++], index, scale), addr));
         }
 

@@ -71,6 +71,20 @@ public partial class ReversingWindow : Window
         var themes = new NativeMenuItem("Themes") { Menu = themes_submenu };
         viewSub.Add(themes);
 
+        var preferStdint = new NativeMenuItem("Prefer stdint.h types")
+        {
+            IsEnabled = false,
+            IsChecked = _viewModel.PreferStdint,
+            Command = _viewModel.TogglePreferStdintCommand,
+        };
+        {
+            var binding = CompiledBinding.Create<ReversingViewModel, bool>(vm => vm.PreferStdint);
+            binding.Source = _viewModel;
+            binding.Mode = BindingMode.TwoWay;
+            preferStdint.Bind(MenuItem.IsCheckedProperty, binding);
+        }
+        viewSub.Add(preferStdint);
+
         var graphItem = new NativeMenuItem("Graph Mode")
         {
             IsEnabled = true,

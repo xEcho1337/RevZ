@@ -1,13 +1,24 @@
 using System;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Revbro.Core.AST;
+using Revbro.Core.IR;
 using Revbro.Core.Utils;
 
 namespace Revbro.Core.Decompilation;
 
+public class SourceCodeBuilderSettings
+{
+    public bool PreferStdintTypes { get; init; }
+}
+
 public class SourceCodeBuilder
 {
+    public SourceCodeBuilderSettings Settings { get; init; } = new();
+
+    public required ImmutableArray<string?> CIntTypes { get; init; }
+
     private readonly StringBuilder _buf = new();
 
     private void Write(string text, int indent)
@@ -26,6 +37,39 @@ public class SourceCodeBuilder
         Write(c.ToString() + '\n', indent);
     }
 
+    private string Stringify(TypeInfo type)
+    {
+        switch (type)
+        {
+            case UnknownType v:
+                return $"_unknown{v.Size * 8}{(Settings.PreferStdintTypes ? "_t" : "")}";
+            case VoidType:
+                return "void";
+            case IntType v:
+                if (Settings.PreferStdintTypes)
+                {
+                    if (v.Signed != null)
+                        return $"{(v.Signed.Value ? "" : "u")}int{v.Size * 8}_t";
+                    else
+                        return $"number{v.Size * 8}_t";
+                }
+                else
+                {
+                    if (v.Signed != null)
+                        return $"{(v.Signed.Value ? "" : "unsigned ") + CIntTypes[v.Size]}";
+                    else
+                        return $"_X {CIntTypes[v.Size]}";
+                }
+            case BooleanType:
+                return "bool";
+            case PointerType v:
+                return $"{Stringify(v.Inner)}*";
+
+            default:
+                throw new NotImplementedException();
+        }
+    }
+
     private void Print(Node node, int indent, bool inline)
     {
         var i = inline ? 0 : indent;
@@ -39,7 +83,7 @@ public class SourceCodeBuilder
                 WriteLine('}', i);
                 break;
             case AST.Function v:
-                Write($"{v.Symbol.Type} {v.Symbol.Name}({string.Join(", ", v.Parameters.Select(p => $"{p.Item1} {p.Item2}"))}) ", i);
+                Write($"{Stringify(v.Symbol.Type)} {v.Symbol.Name}({string.Join(", ", v.Parameters.Select(p => $"{Stringify(p.Item1)} {p.Item2}"))}) ", i);
                 Print(v.Body, i, false);
                 break;
 
@@ -52,14 +96,14 @@ public class SourceCodeBuilder
                 Write($" {IR.Comparison.GetOpChars(v.Op)} ", 0);
                 Print(v.RHS, i, true);
                 break;
-            case BinaryOperation v:
+            case AST.BinaryOperation v:
                 Print(v.LHS, i, false);
                 Write($" {IR.BinaryOperation.GetOpChars(v.Op)} ", 0);
                 Print(v.RHS, i, true);
                 break;
 
             case VarDecl v:
-                Write($"{(v.Constant ? "const " : "")}{v.Symbol.Type} {v.Symbol.Name} = ", i);
+                Write($"{(v.Constant ? "const " : "")}{Stringify(v.Symbol.Type)} {v.Symbol.Name} = ", i);
                 Print(v.Value, i, true);
                 WriteLine(';', 0);
                 break;
@@ -112,7 +156,7 @@ public class SourceCodeBuilder
                     WriteLine("();", 0);
                 }
                 break;
-            case Return v:
+            case AST.Return v:
                 if (v.Value != null)
                 {
                     Write("return ", i);
