@@ -249,7 +249,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     {
                         var (jmp_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
 
-                        AddBlock(new Branch(jmp_target, null), value_used, addr);
+                        AddBlock(new Branch(jmp_target, null), [value_used], addr);
                         break;
                     }
 
@@ -616,6 +616,6 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
         // Capstone (or Capstone.NET) already "convert" the relative immediate into absolute addresses
         var jump_to = ParseImmediate(dest.Immediate, true, dest.Size);
-        AddBlock(new CBranch(cmp_val, new TargetAbsolute(jump_to), null, null), jump_to, addr);
+        AddBlock(new CBranch(cmp_val, new TargetAbsolute(jump_to), null, null), [cmp_val, jump_to], addr);
     }
 }

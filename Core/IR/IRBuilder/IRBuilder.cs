@@ -121,9 +121,13 @@ public abstract class IRBuilder
     protected bool IsBlockEmpty()
         => block.Count == 0;
 
-    protected void AddBlock(Instruction terminator, Value? value_used, SourceInfo address)
+    protected void AddBlock(Instruction terminator, Value[]? value_used, SourceInfo address)
     {
-        value_used?.UsedBy.Add(terminator);
+        if (value_used != null)
+        {
+            foreach (var v in value_used)
+                v.UsedBy.Add(terminator);
+        }
 
         BasicBlock b = new(
             predecessors
