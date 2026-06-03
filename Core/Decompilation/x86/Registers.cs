@@ -43,6 +43,8 @@ public static class Registers
 
     public static readonly Register[] SyscallCallingConvention = [RDI, RSI, RDX, R10, R8, R9];
 
+    // We keep the same name, but different size because 1) they are the same "cells of memory"
+    // and 2) we keep a dictionary with Rxx registers as keys.
     public static Register GetRegister(CapstoneX86Register reg)
     {
         return reg.Id switch
@@ -71,24 +73,59 @@ public static class Registers
             X86RegisterId.X86_REG_FS => FS,
             X86RegisterId.X86_REG_GS => GS,
 
-            // 32-bit to 64-bit
+            X86RegisterId.X86_REG_EAX => RAX with { Size = 4 },
+            X86RegisterId.X86_REG_EBX => RBX with { Size = 4 },
+            X86RegisterId.X86_REG_ECX => RCX with { Size = 4 },
+            X86RegisterId.X86_REG_EDX => RDX with { Size = 4 },
+            X86RegisterId.X86_REG_ESI => RSI with { Size = 4 },
+            X86RegisterId.X86_REG_EDI => RDI with { Size = 4 },
+            X86RegisterId.X86_REG_ESP => RSP with { Size = 4 },
+            X86RegisterId.X86_REG_EBP => RBP with { Size = 4 },
+            X86RegisterId.X86_REG_R8D => R8 with { Size = 4 },
+            X86RegisterId.X86_REG_R9D => R9 with { Size = 4 },
+            X86RegisterId.X86_REG_R10D => R10 with { Size = 4 },
+            X86RegisterId.X86_REG_R11D => R11 with { Size = 4 },
+            X86RegisterId.X86_REG_R12D => R12 with { Size = 4 },
+            X86RegisterId.X86_REG_R13D => R13 with { Size = 4 },
+            X86RegisterId.X86_REG_R14D => R13 with { Size = 4 },
+            X86RegisterId.X86_REG_R15D => R15 with { Size = 4 },
 
-            X86RegisterId.X86_REG_EAX => RAX,
-            X86RegisterId.X86_REG_EBX => RBX,
-            X86RegisterId.X86_REG_ECX => RCX,
-            X86RegisterId.X86_REG_EDX => RDX,
-            X86RegisterId.X86_REG_ESI => RSI,
-            X86RegisterId.X86_REG_EDI => RDI,
-            X86RegisterId.X86_REG_ESP => RSP,
-            X86RegisterId.X86_REG_EBP => RBP,
-            X86RegisterId.X86_REG_R8D => R8,
-            X86RegisterId.X86_REG_R9D => R9,
-            X86RegisterId.X86_REG_R10D => R10,
-            X86RegisterId.X86_REG_R11D => R11,
-            X86RegisterId.X86_REG_R12D => R12,
-            X86RegisterId.X86_REG_R13D => R13,
-            X86RegisterId.X86_REG_R14D => R13,
-            X86RegisterId.X86_REG_R15D => R15,
+            X86RegisterId.X86_REG_AX => RAX with { Size = 2 },
+            X86RegisterId.X86_REG_BX => RBX with { Size = 2 },
+            X86RegisterId.X86_REG_CX => RCX with { Size = 2 },
+            X86RegisterId.X86_REG_DX => RDX with { Size = 2 },
+            X86RegisterId.X86_REG_SI => RSI with { Size = 2 },
+            X86RegisterId.X86_REG_DI => RDI with { Size = 2 },
+            X86RegisterId.X86_REG_SP => RSP with { Size = 2 },
+            X86RegisterId.X86_REG_BP => RBP with { Size = 2 },
+            X86RegisterId.X86_REG_R8W => R8 with { Size = 2 },
+            X86RegisterId.X86_REG_R9W => R9 with { Size = 2 },
+            X86RegisterId.X86_REG_R10W => R10 with { Size = 2 },
+            X86RegisterId.X86_REG_R11W => R11 with { Size = 2 },
+            X86RegisterId.X86_REG_R12W => R12 with { Size = 2 },
+            X86RegisterId.X86_REG_R13W => R13 with { Size = 2 },
+            X86RegisterId.X86_REG_R14W => R13 with { Size = 2 },
+            X86RegisterId.X86_REG_R15W => R15 with { Size = 2 },
+
+            // TODO: AH, BH, CH, DH (shift and then return)
+
+            X86RegisterId.X86_REG_AL => RAX with { Size = 1 },
+            X86RegisterId.X86_REG_BL => RBX with { Size = 1 },
+            X86RegisterId.X86_REG_CL => RCX with { Size = 1 },
+            X86RegisterId.X86_REG_DL => RDX with { Size = 1 },
+
+            X86RegisterId.X86_REG_SIL => RSI with { Size = 1 },
+            X86RegisterId.X86_REG_DIL => RDI with { Size = 1 },
+            X86RegisterId.X86_REG_SPL => RSP with { Size = 1 },
+            X86RegisterId.X86_REG_BPL => RBP with { Size = 1 },
+            X86RegisterId.X86_REG_R8B => R8 with { Size = 1 },
+            X86RegisterId.X86_REG_R9B => R9 with { Size = 1 },
+            X86RegisterId.X86_REG_R10B => R10 with { Size = 1 },
+            X86RegisterId.X86_REG_R11B => R11 with { Size = 1 },
+            X86RegisterId.X86_REG_R12B => R12 with { Size = 1 },
+            X86RegisterId.X86_REG_R13B => R13 with { Size = 1 },
+            X86RegisterId.X86_REG_R14B => R13 with { Size = 1 },
+            X86RegisterId.X86_REG_R15B => R15 with { Size = 1 },
 
             _ => throw new NotImplementedException(reg.Id.ToString()),
         };
