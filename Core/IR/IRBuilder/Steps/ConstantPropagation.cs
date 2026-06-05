@@ -1,24 +1,21 @@
+using System;
+
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
 public static class ConstantPropagation
 {
     public static void Run(Function function)
     {
-        foreach (var block in function.Blocks)
+        foreach (var _val in function.Values)
         {
-            for (var i = 0; i < block.Instructions.Count; i++)
-            {
-                var instr = block.Instructions[i].Item1;
+            if (_val is not Const v)
+                return;
 
-                switch (instr)
-                {
-                    case Copy v:
-                        break;
-                }
+            foreach (var used in v.UsedBy)
+                used.UpdateOperand(v, v);
 
-                //block.Instructions.RemoveAt(i);
-                //i--;
-            }
+            Console.WriteLine("AA");
+            v.UsedBy.Clear();
         }
     }
 }

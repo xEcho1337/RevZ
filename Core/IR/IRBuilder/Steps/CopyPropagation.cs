@@ -1,3 +1,5 @@
+using System;
+
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
 public static class CopyPropagation
@@ -8,12 +10,13 @@ public static class CopyPropagation
         {
             foreach (var (instr, _) in block.Instructions)
             {
-                if (instr is not Copy copy)
+                if (instr is not Copy copy || copy.Result.UsedBy.Count == 0)
                     continue;
 
-                for (var j = copy.Result.UsedBy.Count - 1; j >= 0; j--)
-                    copy.Result.UsedBy[j].UpdateOperand(copy.Result, copy.Src);
+                foreach (var used in copy.Result.UsedBy.ToArray())
+                    used.UpdateOperand(copy.Result, copy.Src);
 
+                Console.WriteLine($"CopyP {function.Name}: {copy.Result} = {instr.GetType().Name}");
                 copy.Result.UsedBy.Clear();
             }
         }

@@ -26,25 +26,20 @@ public abstract class IRBuilder
     // Dictionary<variable name, variable number>
     protected readonly Dictionary<string, uint> vars = [];
 
-    protected Value CreateValue(string? _name, TypeInfo type_info)
+    protected NamedValue CreateNamedValue(string? _name, TypeInfo type_info)
     {
         var name = _name ?? GENERIC_VALUE_NAME;
 
         var version = vars.GetValueOrDefault(name);
         vars[name] = ++version;
 
-        values.Add(new Value(name, version, type_info));
-        return values[^1];
+        values.Add(new NamedValue(name, version, type_info));
+        return (NamedValue)values[^1];
     }
 
-    protected Const CreateConstValue(string? _name, bool? signed, byte size, long immediate)
+    protected Const CreateConstValue(bool? signed, byte size, long immediate)
     {
-        var name = _name ?? "c";
-
-        var version = vars.GetValueOrDefault(name);
-        vars[name] = ++version;
-
-        values.Add(new Const(name, version, signed, size, immediate));
+        values.Add(new Const(signed, size, immediate));
         return (Const)values[^1];
     }
 
@@ -60,7 +55,7 @@ public abstract class IRBuilder
     private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, (BasicBlock, Value)[] inputs, SourceInfo address)
     {
         var name = $"phi_{reg_name}";
-        var v = CreateValue(name, type_info);
+        var v = CreateNamedValue(name, type_info);
 
         block.Add((new Phi(v, inputs), address));
         return v;

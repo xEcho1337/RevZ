@@ -8,22 +8,11 @@ namespace Revbro.Core.IR;
 // TODO: when C# 15 will be released use a union
 public abstract record Instruction(Value[] Operands)
 {
-    public void UpdateOperand(Value oldValue, Value newValue)
+    public virtual void UpdateOperand(Value oldValue, Value newValue)
     {
         int index = Array.IndexOf(Operands, oldValue);
-        //    if (index == -1)
-        //        throw new Exception("Given operand not found");
-
         if (index == -1)
-        {
-            Console.WriteLine(this);
-            Console.WriteLine($"Missing operand {oldValue}");
-            Console.WriteLine(
-                $"Operands ({Operands.Length}): {string.Join(", ", Operands)}"
-            );
-
             throw new Exception("Given operand not found");
-        }
 
         Operands[index] = newValue;
     }
@@ -54,24 +43,24 @@ public abstract record Instruction(Value[] Operands)
         };
 }
 
-public abstract record InstructionValue(Value Result, Value[] Operands) : Instruction(Operands);
+public abstract record InstructionValue(NamedValue Result, Value[] Operands) : Instruction(Operands);
 
-public record Phi(Value Result, (BasicBlock, Value)[] Inputs) : InstructionValue(Result, Inputs.Select(i => i.Item2).ToArray())
+public record Phi(NamedValue Result, (BasicBlock?, Value)[] Inputs) : InstructionValue(Result, Inputs.Select(i => i.Item2).ToArray())
 {
-    public new void UpdateOperand(Value oldValue, Value newValue)
+    public override void UpdateOperand(Value oldValue, Value newValue)
     {
         int index = Array.IndexOf(Operands, oldValue);
         if (index == -1)
             throw new Exception("Given operand not found");
 
         Operands[index] = newValue;
-        Inputs[index].Item2 = newValue;
+        Inputs[index] = (newValue is Const ? null : Inputs[index].Item1, newValue);
     }
 }
 
-public record Copy(Value Result, Value Src) : InstructionValue(Result, [Src]);
+public record Copy(NamedValue Result, Value Src) : InstructionValue(Result, [Src]);
 
-public record Load(Value Result, Value Address) : InstructionValue(Result, [Address])
+public record Load(NamedValue Result, Value Address) : InstructionValue(Result, [Address])
 {
     public new bool HasSideEffects { get; } = true;
 }
@@ -82,13 +71,16 @@ public record Store(Value Address, Value Data) : Instruction([Address, Data])
 }
 
 // Zero-extends an integer
-public record ZeroExtend(Value Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
+public record ZeroExtend(NamedValue Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
 
 // Sign-extends an integer
-public record SignExtend(Value Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
+public record SignExtend(NamedValue Result, Value Int, byte ToSize) : InstructionValue(Result, [Int]);
 
-public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand Op, bool Signed) : InstructionValue(Result, [LHS, RHS])
+public record Comparison(NamedValue Result, Value LHS, Value RHS, Comparison.Operand Op, bool Signed) : InstructionValue(Result, [LHS, RHS])
 {
+    public Value LHS { get; private set; } = LHS;
+    public Value RHS { get; private set; } = RHS;
+
     public enum Operand
     {
         Equal,
@@ -111,6 +103,16 @@ public record Comparison(Value Result, Value LHS, Value RHS, Comparison.Operand 
             Operand.Less => "<",
             Operand.LessEqual => "<=",
         };
+
+    public override void UpdateOperand(Value oldValue, Value newValue)
+    {
+        base.UpdateOperand(oldValue, newValue);
+
+        if (ReferenceEquals(LHS, oldValue))
+            LHS = newValue;
+        else
+            RHS = newValue;
+    }
 }
 
 // Not an `InstructionValue` because Result can be null and is not necessary for copy propagation.
@@ -121,12 +123,13 @@ public record Call(Value? Result, OperatorTarget Target, Function? FunctionTarge
 
     public new bool HasSideEffects { get; } = true;
 
-    public new void UpdateOperand(Value oldValue, Value newValue)
+    public override void UpdateOperand(Value oldValue, Value newValue)
     {
         if (ReferenceEquals(Target.Value, oldValue))
         {
             Operands[^1] = newValue;
             Target.Value = newValue;
+            return;
         }
 
         int index = Array.IndexOf(Operands, oldValue);
@@ -139,12 +142,12 @@ public record Call(Value? Result, OperatorTarget Target, Function? FunctionTarge
 }
 
 // The first operand is the syscall number
-public record Syscall(Value Result, Value[] Operands) : InstructionValue(Result, Operands)
+public record Syscall(NamedValue Result, Value[] Operands) : InstructionValue(Result, Operands)
 {
     public new bool HasSideEffects { get; } = true;
 }
 
-public record BinaryOperation(BinaryOperation.Operator Op, Value Result, Value LHS, Value RHS) : Instruction([LHS, RHS])
+public record BinaryOperation(BinaryOperation.Operator Op, NamedValue Result, Value LHS, Value RHS) : Instruction([LHS, RHS])
 {
     public enum Operator
     {
@@ -184,7 +187,7 @@ public record Branch(OperatorTarget Target, BasicBlock? BlockTarget) : Terminato
 
     public new bool HasSideEffects { get; } = true;
 
-    public new void UpdateOperand(Value oldValue, Value newValue)
+    public override void UpdateOperand(Value oldValue, Value newValue)
     {
         if (!ReferenceEquals(Target.Value, oldValue))
             throw new Exception("Given operand not found");
@@ -198,13 +201,13 @@ public record Branch(OperatorTarget Target, BasicBlock? BlockTarget) : Terminato
 // The first operand is the Value of OperatorTarget
 public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, BasicBlock? FalseTarget) : Terminator([Cmp, Target.Value])
 {
-    public Value Cmp { get; set; } = Cmp;
+    public Value Cmp { get; private set; } = Cmp;
     public BasicBlock? TrueTarget { get; set; } = TrueTarget;
     public BasicBlock? FalseTarget { get; set; } = FalseTarget;
 
     public new bool HasSideEffects { get; } = true;
 
-    public new void UpdateOperand(Value oldValue, Value newValue)
+    public override void UpdateOperand(Value oldValue, Value newValue)
     {
         base.UpdateOperand(oldValue, newValue);
 

@@ -52,7 +52,7 @@ public class ASTBuilder(Module mod)
                     }
                 }
 
-            case Value v:
+            case NamedValue v:
                 {
                     var sym = syms.Get(v.GetNameVersion());
                     if (sym != null)

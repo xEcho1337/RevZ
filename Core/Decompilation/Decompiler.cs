@@ -63,7 +63,7 @@ public class Decompiler(ElfFile file)
         }
         mod.FinishIR();
 
-        mod.Print();
+        //mod.Print();
 
         PhiElimination.Run(mod);
 
