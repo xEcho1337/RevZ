@@ -1,46 +1,5 @@
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Input;
-using Revbro.Core.Elf.Parser;
-using Revbro.Core.Utils;
-using Revbro.Utils;
-
 namespace Revbro.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {
-    public ObservableCollection<RecentFile> RecentFiles { get; } = [];
-    public bool NoRecentFiles => RecentFiles.Count == 0;
-
-    public IAsyncRelayCommand OpenFileCommand { get; }
-
-    public MainViewModel()
-    {
-        OpenFileCommand = new AsyncRelayCommand(OpenFileAsync);
-        //FunctionResolver.ReadSignatures();
-
-        RecentFiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoRecentFiles));
-    }
-
-    private async Task OpenFileAsync()
-    {
-        var path = await FileUtils.OpenFileAsync();
-        if (string.IsNullOrWhiteSpace(path))
-            return;
-
-        if (RecentFiles.Any(file => file.Path == path))
-            return;
-
-        try
-        {
-            var file = new ElfParser(path);
-            RecentFiles.Add(new RecentFile(path, file));
-        }
-        catch (ElfParser.InvalidElfFile)
-        {
-            await DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
-            return;
-        }
-    }
 }

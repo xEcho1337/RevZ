@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="using:Revbro.Views"
+             xmlns:utils="using:Revbro.Core.Utils"
+             mc:Ignorable="d"
+             d:DesignWidth="500" d:DesignHeight="500"
+             x:Class="Revbro.Views.WelcomeView"
+             x:DataType="views:WelcomeView"
+             Background="#0E1116">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Button.ide">
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Width" Value="370"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        
+        <Style Selector="Button.ide:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#181B21"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        </Style>
+    </UserControl.Styles>
+    
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+          VerticalAlignment="Center"
+          HorizontalAlignment="Center"
+          Margin="15, 10">
+
+        <TextBlock Grid.Row="0" Text="Welcome to Revbro"
+                   FontSize="25"
+                   VerticalAlignment="Center"
+                   Foreground="{StaticResource TextPrimary}"
+                   HorizontalAlignment="Center"
+                   Margin="0"/>
+            
+        <TextBlock Grid.Row="1" Text="The decompiler that feels like an IDE."
+                   FontSize="12"
+                   VerticalAlignment="Center"
+                   Foreground="{StaticResource TextPrimary}"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,20"/>
+            
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*"
+              Margin="0,36,0,8">
+            <TextBlock Grid.Column="0"
+                       Text="GET STARTED"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimary}"
+                       FontSize="11"
+                       Opacity="0.8"
+                       VerticalAlignment="Center"/>
+            <Border Grid.Column="1"
+                    Height="0.1"
+                    Margin="12,0,0,0"
+                    Background="#404040"
+                    VerticalAlignment="Center"/>
+        </Grid>
+            
+        <StackPanel Grid.Row="3" Spacing="0">
+            <Button Classes="ide" Click="OpenFile">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Viewbox Width="14" Stretch="Uniform">
+                        <Svg Path="/Assets/Icons/plus.svg"/>
+                    </Viewbox>
+                    <TextBlock Text="Open File" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button Classes="ide">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Viewbox Width="14" Stretch="Uniform">
+                        <Svg Path="/Assets/Icons/folder.svg"/>
+                    </Viewbox>
+                    <TextBlock Text="Open Folder" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+            
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*"
+              Margin="0,16,0,8">
+            <TextBlock Grid.Column="0"
+                       Text="RECENT"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimary}"
+                       FontSize="11"
+                       Opacity="0.8"
+                       VerticalAlignment="Center"/>
+            <Border Grid.Column="1"
+                    Height="0.1"
+                    Margin="12,0,0,0"
+                    Background="#404040"
+                    VerticalAlignment="Center"/>
+        </Grid>
+            
+        <ItemsControl Grid.Row="5" ItemsSource="{Binding RecentFiles}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="utils:RecentFile">
+                    <Button Classes="ide" Click="ShowRecentFile">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Viewbox Width="14" Stretch="Uniform">
+                                <Svg Path="/Assets/Icons/bug.svg"/>
+                            </Viewbox>
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+    </Grid>
+</UserControl>

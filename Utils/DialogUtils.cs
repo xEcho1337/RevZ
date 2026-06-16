@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
@@ -6,9 +5,9 @@ namespace Revbro.Utils;
 
 public static class DialogUtils
 {
-    public static async Task ShowErrorAsync(string title, string message)
+    public static void ShowErrorAsync(string title, string message)
     {
-        await MessageBoxManager
+        MessageBoxManager
             .GetMessageBoxStandard(title, message, ButtonEnum.Ok, Icon.Error)
             .ShowAsync();
     }

@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Revbro.Views.WorkspaceView"
+             Background="#0E1116">
+    
+    <Grid ColumnDefinitions="20*,60*,20*">
+
+        <Border Grid.Column="0"
+                BorderBrush="#23262D"
+                BorderThickness="0,0,1,0"/>
+
+        <GridSplitter Grid.Column="0"
+                      HorizontalAlignment="Right"
+                      Width="4"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
+
+        <Grid Grid.Column="1"
+              ColumnDefinitions="*,*">
+
+            <Border Grid.Column="0"
+                    BorderBrush="#23262D"
+                    BorderThickness="0,0,1,0"/>
+
+            <GridSplitter Grid.Column="0"
+                          HorizontalAlignment="Right"
+                          Width="4"
+                          Background="Transparent"
+                          ResizeDirection="Columns"/>
+
+            <Border Grid.Column="1"/>
+
+        </Grid>
+
+        <Border Grid.Column="2"
+                BorderBrush="#23262D"
+                BorderThickness="1,0,0,0"/>
+
+    </Grid>
+</UserControl>

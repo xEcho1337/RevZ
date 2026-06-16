@@ -1,124 +1,49 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Revbro.ViewModels"
+        xmlns:views="using:Revbro.Views"
         x:Class="Revbro.Views.MainWindow"
         x:Name="Root"
-        x:DataType="vm:MainViewModel"
-        Width="450" Height="600"
-        CanResize="False"
-        Background="#101010"
-        ExtendClientAreaToDecorationsHint="True"
+        x:DataType="views:MainWindow"
+        WindowState="Maximized"
+        MinWidth="500"
+        MinHeight="500"
         WindowStartupLocation="CenterScreen"
+        Background="#0E1116"
+        ExtendClientAreaToDecorationsHint="True"
         Title="Revbro">
-
-    <Design.DataContext>
-        <vm:MainViewModel/>
-    </Design.DataContext>
 
     <Window.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
-        <SolidColorBrush x:Key="Surface" Color="#151515"/>
-        <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
-        <SolidColorBrush x:Key="Accent" Color="#007acc"/>
-        <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
     </Window.Resources>
 
     <Window.Styles>
-        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource OpenFileHover}"/>
+        <Style Selector="Button.ide">
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Width" Value="370"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
         
-        <Style Selector="Button.secondary:pointerover">
-            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+        <Style Selector="Button.ide:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#181B21"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
     </Window.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*"
-          Margin="15, 10">
-        
-        <TextBlock Grid.Row="0" 
-                   HorizontalAlignment="Center"
-                   Foreground="{StaticResource TextPrimary}"
-                   Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                   Margin="0, 0, 0, 10"/>
+    <DockPanel LastChildFill="True">
+        <Grid>
+            <Grid IsVisible="{Binding IsWelcomeOpen}">
+                <views:WelcomeView/>
+            </Grid>
 
-        <!-- Title -->
-        <TextBlock Grid.Row="0" Text="Revbro"
-                   FontSize="30"
-                   FontWeight="Bold"
-                   VerticalAlignment="Center"
-                   Foreground="{StaticResource TextPrimary}"
-                   HorizontalAlignment="Center"
-                   Margin="0,80,0,20"/>
-
-        <!-- Open Button -->
-        <Button Grid.Row="1"
-                Classes="primary"
-                Content="Open File"
-                Width="200"
-                Height="35"
-                Background="{StaticResource Accent}"
-                Foreground="White"
-                CornerRadius="8"
-                VerticalContentAlignment="Center"
-                HorizontalContentAlignment="Center"
-                HorizontalAlignment="Center"
-                Command="{Binding OpenFileCommand}"/>
-
-        <!-- Recent Files -->
-        <Grid Grid.Row="2"
-              RowDefinitions="Auto,*"
-              Margin="0,40,0,0">
-
-            <!-- Section titles -->
-            <TextBlock Text="Recent Files"
-                       Padding="50,30,0,10"
-                       FontSize="15"
-                       Foreground="{StaticResource TextSecondary}"
-                       FontWeight="SemiBold"/>
-            
-            
-            <!-- Empty state -->
-            <TextBlock Grid.Row="1" Text="No files found"
-                       Foreground="{StaticResource TextSecondary}"
-                       HorizontalAlignment="Center"
-                       Padding="30"
-                       IsVisible="{Binding NoRecentFiles}"
-                       />
-
-            <!-- Scrollable list -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding RecentFiles}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Background="{StaticResource Surface}"
-                                    Classes="secondary"
-                                    BorderThickness="1"
-                                    BorderBrush="#44FFFFFF"
-                                    Padding="12"
-                                    Width="330"
-                                    Margin="0,6"
-                                    HorizontalContentAlignment="Stretch"
-                                    HorizontalAlignment="Center"
-                                    CornerRadius="10"
-                                    Command="{Binding Show}"
-                                    CommandParameter="{Binding}">
-                                
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="{Binding Name}"
-                                               Foreground="{StaticResource TextPrimary}"
-                                               FontWeight="SemiBold"/>
-                                    
-                                    <TextBlock Text="{Binding Path}"
-                                               FontSize="12"
-                                               Foreground="{StaticResource TextSecondary}"/>
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <Grid IsVisible="{Binding IsWorkSpaceOpen}">
+                <views:WorkspaceView/>
+            </Grid>
         </Grid>
-    </Grid>
+    </DockPanel>
 </Window>
