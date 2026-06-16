@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -8,15 +9,28 @@ using Revbro.Utils;
 
 namespace Revbro.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, INotifyPropertyChanged
 {
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
-    public ViewType Type = ViewType.Workspace;
+    public ViewType CurrentView
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentView)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWelcomeOpen)));
+        }
+    } = ViewType.Welcome;
 
-    public bool IsWorkSpaceOpen => Type == ViewType.Workspace;
-    public bool IsWelcomeOpen => Type == ViewType.Welcome;
+    public bool IsWorkSpaceOpen => CurrentView == ViewType.Workspace;
+    public bool IsWelcomeOpen => CurrentView == ViewType.Welcome;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
     
     public MainWindow()
     {
@@ -53,7 +67,8 @@ public partial class MainWindow : Window
     private void ShowRecentFile(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: RecentFile file })
-            file.Show();
+            CurrentView = ViewType.Workspace;
+        // file.Show();
     }
 
     public enum ViewType

@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Revbro.Core.Elf.Parser;
@@ -8,7 +11,7 @@ using Revbro.Utils;
 
 namespace Revbro.Views;
 
-public partial class WelcomeView : UserControl
+public partial class WelcomeView : UserControl, INotifyPropertyChanged
 {
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
@@ -17,7 +20,18 @@ public partial class WelcomeView : UserControl
     {
         InitializeComponent();
         DataContext = this;
+        RecentFiles.CollectionChanged += OnRecentFilesChanged;
     }
+
+    public bool HasRecentFiles => RecentFiles.Count > 0;
+
+    private void OnRecentFilesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasRecentFiles)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     private async void OpenFile(object? sender, RoutedEventArgs e)
     {
@@ -47,7 +61,10 @@ public partial class WelcomeView : UserControl
 
     private void ShowRecentFile(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: RecentFile file })
-            file.Show();
+        if (sender is not Button { DataContext: RecentFile })
+            return;
+
+        if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+            mainWindow.CurrentView = MainWindow.ViewType.Workspace;
     }
 }
