@@ -9,6 +9,11 @@ namespace Revbro.Core.Elf;
 public class ElfFile
 {
     /// <summary>
+    /// Specifies the original path where this file was opened
+    /// </summary>
+    public string Path { get; set; }
+    
+    /// <summary>
     /// Specifies the type of ELF file (exectuable, shared, etc)
     /// </summary>
     public ElfType Type { get; set; }

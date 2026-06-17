@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Avalonia.Controls;
 using Revbro.Core;
 using Revbro.Core.Decompilation;
-using Revbro.Core.Elf;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Utils;
 
@@ -25,6 +25,8 @@ public partial class WorkspaceView : UserControl
     {
         _decompiler = decompiler;
 
+        ChallengeName.Text = Path.GetFileNameWithoutExtension(decompiler.File.Path);
+        
         var functions = decompiler.File.GetFunctions()
             .OrderBy(f => f.Name)
             .Select(f => new FunctionItem(f.Name, f.Address))

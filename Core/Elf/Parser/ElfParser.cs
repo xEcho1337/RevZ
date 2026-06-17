@@ -30,6 +30,7 @@ public class ElfParser
         var bits = binaryReader.ReadByte(); // 1 = 32 bit, 2 = 64 bit
         var endianness = binaryReader.ReadByte(); // 1 = LE
 
+        file.Path = path;
         file.Is64Bit = bits == 2;
         file.IsLittleEndian = endianness == 1;
 

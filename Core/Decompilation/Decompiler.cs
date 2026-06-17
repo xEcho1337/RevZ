@@ -20,7 +20,7 @@ public class Decompiler(ElfFile file)
     public AST.AST Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 
 #if DEBUG
-    private bool _already_ran;
+    private bool _alreadyRan;
 #endif
 
     public void Disassemble()
@@ -70,8 +70,8 @@ public class Decompiler(ElfFile file)
     public void Run()
     {
 #if DEBUG
-        Debug.Assert(!_already_ran, "cannot run Decompiler twice");
-        _already_ran = true;
+        Debug.Assert(!_alreadyRan, "cannot run Decompiler twice");
+        _alreadyRan = true;
 #endif
 
         Module mod;
@@ -80,7 +80,7 @@ public class Decompiler(ElfFile file)
             case ElfArch.x86:
             case ElfArch.x64:
                 {
-                    mod = new(x86.CallingConventions.Conventions);
+                    mod = new Module(x86.CallingConventions.Conventions);
 
                     const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
