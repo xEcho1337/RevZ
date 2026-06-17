@@ -35,13 +35,29 @@ public class Decompiler(ElfFile file)
                 disassembler.EnableInstructionDetails = true;
                 disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-                foreach (var func in File.GetFunctions())
+                var functionsBySection = File.GetFunctions()
+                    .GroupBy(f => f.SectionIndex)
+                    .ToDictionary(g => g.Key, g => g.OrderBy(f => f.Address).ToList());
+
+                foreach (var (sectionIndex, functions) in functionsBySection)
                 {
-                    var section = File.Sections[func.SectionIndex];
-                    var offset = (int)(func.Address - section.Header.Address);
-                    var instructions = disassembler.Disassemble(
-                        section.Data.Skip(offset).ToArray(), (long)func.Address);
-                    Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
+                    var section = File.Sections[sectionIndex];
+                    var allInstructions = disassembler.Disassemble(
+                        section.Data, (long)section.Header.Address)
+                        .Select(x86.AsmInstruction.Translate)
+                        .ToList();
+
+                    for (var fi = 0; fi < functions.Count; fi++)
+                    {
+                        var func = functions[fi];
+                        var endAddress = fi + 1 < functions.Count
+                            ? functions[fi + 1].Address
+                            : section.Header.Address + (ulong)section.Data.Length;
+
+                        Asm[func] = allInstructions
+                            .Where(i => i.Address >= func.Address && i.Address < endAddress)
+                            .ToArray();
+                    }
                 }
             }
             break;

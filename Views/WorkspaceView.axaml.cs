@@ -50,15 +50,15 @@ public partial class WorkspaceView : UserControl
     {
         var displayList = new List<DisassemblyEntry>();
 
-        var sections = decompiler.File.Sections
-            .Where(s => s.Header.Size != 0)
-            .ToList();
+        var sections = decompiler.File.Sections;
 
         for (var i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
-            var isExec = (section.Header.Flags & 0x4) != 0;
+            if (section.Header.Size == 0)
+                continue;
 
+            var isExec = (section.Header.Flags & 0x4) != 0;
             if (isExec)
             {
                 displayList.Add(new CommentEntry
