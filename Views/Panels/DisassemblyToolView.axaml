@@ -50,7 +50,7 @@
                 </DataTemplate>
 
                 <DataTemplate DataType="core:FunctionEntry">
-                    <Grid ColumnDefinitions="100,*" Margin="0,30">
+                    <Grid ColumnDefinitions="100,*" Margin="0,15">
                         <TextBlock Grid.Column="0"
                                    Text="{Binding AddressFormatted}"
                                    FontFamily="{StaticResource CodeFont}"

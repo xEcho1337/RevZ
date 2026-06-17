@@ -32,7 +32,7 @@
         <Style Selector="ListBoxItem:selected">
             <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
         </Style>
-        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+        <Style Selector="ListBoxItem.Function:selected /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="{StaticResource TextAccent}"/>
             <Setter Property="BorderThickness" Value="2.5,0,0,0"/>
             <Setter Property="Padding" Value="-2.5"/>
@@ -61,7 +61,8 @@
                          SelectionChanged="FunctionSelected"
                          Background="Transparent"
                          BorderThickness="0"
-                         Padding="0">
+                         Padding="0"
+                         Classes="Function">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="views:FunctionItem">
                             <StackPanel Orientation="Horizontal"
