@@ -3,45 +3,20 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:views="using:Revbro.Views"
+             xmlns:panels="clr-namespace:Revbro.Views.Panels"
              mc:Ignorable="d" d:DesignWidth="1920" d:DesignHeight="1080"
              x:Class="Revbro.Views.WorkspaceView"
              Background="#0E1116">
 
     <UserControl.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
         <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
-        <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
         <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
-        <SolidColorBrush x:Key="TreeLine" Color="#30363d"/>
-        <SolidColorBrush x:Key="Primary" Color="#0E1116"/>
         <SolidColorBrush x:Key="Secondary" Color="#0d1117"/>
-        <SolidColorBrush x:Key="Third" Color="#1a1f26"/>
     </UserControl.Resources>
-    
+
     <UserControl.Styles>
-        <Style Selector="Border.RightPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
-            <Setter Property="IsHitTestVisible" Value="False"/>
-        </Style>
-        <Style Selector="Border.TopPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-        </Style>
-        
-        <Style Selector="Button.TitleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"></Setter>
-            <Setter Property="VerticalContentAlignment" Value="Center"></Setter>
-            <Setter Property="Margin" Value="0"></Setter>
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="CornerRadius" Value="0"/>
-        </Style>
-        
         <Style Selector="ListBox">
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
         </Style>
@@ -65,148 +40,80 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*">
-        <Grid RowDefinitions="32,40,*">
-    
-            <!-- Title Bar -->
-            <Border Grid.Row="0"
-                    Background="Transparent">
+    <Grid ColumnDefinitions="10*,60*,20*">
+        <Grid Grid.Column="0" Background="{StaticResource Secondary}">
+            <Grid RowDefinitions="Auto,*">
+                <StackPanel Grid.Row="0"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="8,10,8,6">
+                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                        <Svg Path="/Assets/Icons/google/code.svg"/>
+                    </Viewbox>
+                    <TextBlock Text="challenge"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
 
-                <Grid ColumnDefinitions="96,*,96" ColumnSpacing="0">
-                    <TextBlock Grid.Column="1" HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Foreground="White"
-                               FontSize="12" 
-                               Text="Revbro — /Users/echo/Downloads/challenge"/>
-
-                    <Grid Grid.Column="2" ColumnDefinitions="32,32,32" ColumnSpacing="0">
-                        
-                        <Button Grid.Column="0" Classes="TitleButton">
-                            _
-                        </Button>
-
-                        <Button Grid.Column="1" Classes="TitleButton">
-                            □
-                        </Button>
-
-                        <Button Grid.Column="2" Classes="TitleButton">
-                            ✕
-                        </Button>
-                    </Grid>
-
-                </Grid>
-            </Border>
-            
-            <!-- Search Bar -->
-            <Border Grid.Row="1"
-                    Classes="TopPanel">
-                <TextBox Width="300"
-                         HorizontalAlignment="Center"
-                         MinHeight="0" Height="30" 
-                         CornerRadius="6"
-                         IsReadOnly="False"
-                         VerticalContentAlignment="Center"
-                         BorderBrush="{StaticResource BorderSubtle}"
-                         PlaceholderText="Search a symbol, string, address..."
-                         Cursor="Ibeam"
-                         PlaceholderForeground="WhiteSmoke"
+                <ListBox Grid.Row="1"
+                         x:Name="FunctionsList"
+                         SelectionChanged="FunctionSelected"
                          Background="Transparent"
-                         MaxLines="1">
-                    <TextBox.InnerLeftContent>
-                        <Viewbox Margin="10,0,0,0" Width="18" Height="18" Stretch="Uniform">
-                            <Svg Path="/Assets/Icons/google/search.svg"/>
-                        </Viewbox>
-                    </TextBox.InnerLeftContent>
-                </TextBox>
+                         BorderThickness="0"
+                         Padding="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="views:FunctionItem">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        Margin="20,3,8,3"
+                                        VerticalAlignment="Center">
+                                <Viewbox Width="14" Height="14" Stretch="Uniform">
+                                    <Svg Path="/Assets/Icons/google/braces.svg"/>
+                                </Viewbox>
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextPrimary}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Column="0" Classes="RightPanel" MinWidth="20"/>
+
+        <GridSplitter Grid.Column="0"
+                      HorizontalAlignment="Right"
+                      Width="4"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
+
+        <Grid Grid.Column="1" ColumnDefinitions="*,*">
+            <Border Grid.Column="0" Classes="RightPanel" MinWidth="20">
+                <panels:DisassemblyToolView/>
             </Border>
 
-        </Grid>
-        
-        
-        <Grid Grid.Row="1" ColumnDefinitions="10*,60*,20*">
-                <Grid Grid.Column="0" Background="{StaticResource Secondary}">
-                    <!-- Full-height vertical tree line -->
-                    <!-- <Border Grid.Column="0" -->
-                    <!--         Width="1" -->
-                    <!--         HorizontalAlignment="Center" -->
-                    <!--         Background="{StaticResource TreeLine}" -->
-                    <!--         VerticalAlignment="Stretch" -->
-                    <!--         IsHitTestVisible="False"/> -->
-        
-                    <!-- Content -->
-                    <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                        <!-- Binary file name (TODO) -->
-                        <StackPanel Grid.Row="0"
-                                    Orientation="Horizontal"
-                                    Spacing="8"
-                                    Margin="8,10,8,6">
-                            <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                <Svg Path="/Assets/Icons/google/code.svg"/>
-                            </Viewbox>
-                            <TextBlock Text="challenge"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimary}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-        
-                        <!-- Function list -->
-                        <ListBox Grid.Row="1"
-                                 x:Name="FunctionsList"
-                                 SelectionChanged="FunctionSelected"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Padding="0">
+            <GridSplitter Grid.Column="0"
+                          HorizontalAlignment="Right"
+                          Width="4"
+                          Background="Transparent"
+                          ResizeDirection="Columns"/>
 
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="views:FunctionItem">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="8"
-                                                Margin="20,3,8,3"
-                                                VerticalAlignment="Center">
-                                        <Viewbox Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/braces.svg"/>
-                                        </Viewbox>
-                                        <TextBlock Text="{Binding Name}"
-                                                   FontSize="12"
-                                                   Foreground="{StaticResource TextPrimary}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Grid>
-                </Grid>
-        
-                <Border Grid.Column="0" Classes="RightPanel"/>
-        
-                <GridSplitter Grid.Column="0"
-                              HorizontalAlignment="Right"
-                              Width="4"
-                              Background="Transparent"
-                              ResizeDirection="Columns"/>
-        
-                <Grid Grid.Column="1" ColumnDefinitions="*,*">
-        
-                    <Border Grid.Column="0" Classes="RightPanel"/>
-        
-                    <GridSplitter Grid.Column="0"
-                                  HorizontalAlignment="Right"
-                                  Width="4"
-                                  Background="Transparent"
-                                  ResizeDirection="Columns"/>
-        
-                    <Border Grid.Column="1" Classes="RightPanel"/>
-                </Grid>
-                
-                <GridSplitter Grid.Column="1"
-                              HorizontalAlignment="Right"
-                              Width="4"
-                              Background="Transparent"
-                              ResizeDirection="Columns"/>
-                
-                <Border Grid.Column="2" Classes="RightPanel"/>
+            <Border Grid.Column="1" Classes="RightPanel" MinWidth="20">
+                <panels:DecompilerToolView/>
+            </Border>
         </Grid>
+
+        <GridSplitter Grid.Column="1"
+                      HorizontalAlignment="Right"
+                      Width="4"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
+
+        <Border Grid.Column="2" Classes="RightPanel" MinWidth="20"/>
     </Grid>
 </UserControl>

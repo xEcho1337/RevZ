@@ -1,20 +1,95 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Revbro.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+             xmlns:panels="using:Revbro.Views.Panels"
              x:Class="Revbro.Views.Panels.DecompilerToolView"
-             Background="#101010" Foreground="White">
+             x:DataType="panels:DecompilerToolView"
+             Background="#0D1117" Foreground="White">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="TabActiveBg" Color="#0D1117"/>
+        <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
+        <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>
+        <SolidColorBrush x:Key="TabHoverBg" Color="#1C2128"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Button.CloseTabButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.CloseTabButton:pointerover">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#343941"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="Auto,*">
-        <ae:TextEditor Grid.Row="1" Name="DecompilerEditor"
+        <!-- Tab Strip -->
+        <Border Grid.Row="0"
+                BorderBrush="{StaticResource TabBorder}"
+                BorderThickness="0,0,0,1"
+                Background="#0D1117">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="TabsControl"
+                              ItemsSource="{Binding Tabs}"
+                              Background="Transparent">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="panels:TabData">
+                            <Border Name="TabBorder"
+                                    Background="{Binding Background}"
+                                    BorderBrush="{StaticResource TabBorder}"
+                                    BorderThickness="1,1,1,0"
+                                    Margin="-1"
+                                    Cursor="Hand"
+                                    PointerPressed="Tab_Click">
+                                <StackPanel Orientation="Horizontal"
+                                            Margin="12,0,8,0"
+                                            Height="30"
+                                            VerticalAlignment="Center">
+                                    
+                                    <TextBlock Text="{Binding Name}"
+                                               Foreground="#8B949E"
+                                               FontSize="14"
+                                               VerticalAlignment="Center"
+                                               MaxWidth="160"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    
+                                    <Button Content="×"
+                                            Classes="CloseTabButton"
+                                            Margin="8,0,0,0"
+                                            Width="18" Height="18"
+                                            Click="CloseTab_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Editor -->
+        <ae:TextEditor Grid.Row="1"
+                       Name="DecompilerEditor"
                        AttachedToVisualTree="OnDecompilerEditorAttached"
                        DetachedFromVisualTree="OnDecompilerEditorDetached"
-                       Document="{Binding $parent[Window].((vm:ReversingViewModel)DataContext).DecompiledCodeDocument}"
                        Background="Transparent"
                        Foreground="#d4d4d4"
                        IsReadOnly="False"
-                       LineNumbersMargin="15,0,0,0"
-                       Padding="10,0,0,0"
-                       Text="/* Test decompilation */"
+                       LineNumbersMargin="20,0"
+                       Padding="20,0,0,0"
+                       Text="/* Decompile a binary to get started */"
                        FontFamily="{StaticResource CodeFont}"
                        FontSize="16"
                        HorizontalScrollBarVisibility="Auto"

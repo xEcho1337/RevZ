@@ -4,20 +4,61 @@
         x:Class="Revbro.Views.MainWindow"
         x:Name="Root"
         x:DataType="views:MainWindow"
-        WindowState="Maximized"
         MinWidth="500"
         MinHeight="500"
         WindowStartupLocation="CenterScreen"
-        Background="#0E1116"
+        CanResize="True"
+        WindowDecorations="None"
+        CornerRadius="10"
         ExtendClientAreaToDecorationsHint="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
         Title="Revbro">
-
     <Window.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
+        <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
+        <SolidColorBrush x:Key="WindowBorder" Color="#3d414a"/>
+        <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
+        <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
+        <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
     </Window.Resources>
 
     <Window.Styles>
-        <Style Selector="Button.ide">
+        <Style Selector="Border.RightPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+        </Style>
+        <Style Selector="Border.TopPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+
+        <Style Selector="Button.TitleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="Button.ToolButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+
+        <Style Selector="Button.CloseButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#E81123"/>
+        </Style>
+
+        <Style Selector="Button.Compact">
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="Width" Value="370"/>
             <Setter Property="Height" Value="30"/>
@@ -28,22 +69,127 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        
-        <Style Selector="Button.ide:pointerover /template/ ContentPresenter">
+
+        <Style Selector="Button.Compact:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#181B21"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
     </Window.Styles>
 
-    <DockPanel LastChildFill="True">
-        <Grid>
-            <Grid IsVisible="{Binding IsWelcomeOpen}">
-                <views:WelcomeView/>
+    <Border CornerRadius="12" 
+            ClipToBounds="True"
+            BorderThickness="1" 
+            BorderBrush="{StaticResource WindowBorder}" 
+            Background="#0E1116">
+        <DockPanel LastChildFill="True">
+            <Grid RowDefinitions="32,40,*">
+                <!-- Shared Title Bar -->
+                <Border Grid.Row="0"
+                        Background="Transparent"
+                        Classes="TopPanel"
+                        PointerPressed="Header_OnPointerPressed">
+                    <Grid ColumnDefinitions="96,*,96" ColumnSpacing="0">
+                        <TextBlock Grid.Column="1"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="White"
+                                   FontSize="12"
+                                   Text="{Binding TitleBarText}"/>
+    
+                        <Grid Grid.Column="2" ColumnDefinitions="32,32,32" ColumnSpacing="0">
+                            <Button Grid.Column="0" Classes="TitleButton" Click="MinimizeWindow">_</Button>
+                            <Button Grid.Column="1" Classes="TitleButton" Click="MaximizeWindow">□</Button>
+                            <Button Grid.Column="2" Classes="TitleButton CloseButton"
+                                    CornerRadius="0,12,0,0"
+                                    Click="CloseWindow">✕</Button>
+                        </Grid>
+                    </Grid>
+                </Border>
+    
+                <!-- Search Bar (workspace only) -->
+                <Border Grid.Row="1"
+                        Classes="TopPanel"
+                        IsVisible="{Binding IsWorkSpaceOpen}">
+                    <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
+                        <Button Classes="ToolButton">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+    
+                                <Viewbox Width="16"
+                                         Height="16"
+                                         Stretch="Uniform">
+                                    <Svg Path="/Assets/Icons/google/settings.svg"/>
+                                </Viewbox>
+    
+                                <TextBlock Text="Settings"
+                                           VerticalAlignment="Center"/>
+    
+                            </StackPanel>
+                        </Button>
+                        
+                        <Button Classes="ToolButton" Click="OpenFileAndShow">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+    
+                                <Viewbox Width="16"
+                                         Height="16"
+                                         Stretch="Uniform">
+                                    <Svg Path="/Assets/Icons/google/folder.svg"/>
+                                </Viewbox>
+    
+                                <TextBlock Text="Open"
+                                           VerticalAlignment="Center"/>
+    
+                            </StackPanel>
+                        </Button>
+                        
+                        <Button Classes="ToolButton">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+    
+                                <Viewbox Width="16"
+                                         Height="16"
+                                         Stretch="Uniform">
+                                    <Svg Path="/Assets/Icons/google/save.svg"/>
+                                </Viewbox>
+    
+                                <TextBlock Text="Save"
+                                           VerticalAlignment="Center"/>
+    
+                            </StackPanel>
+                        </Button>
+                        
+                        <TextBox Width="300"
+                                 HorizontalAlignment="Center"
+                                 MinHeight="0" Height="30"
+                                 CornerRadius="6"
+                                 IsReadOnly="False"
+                                 VerticalContentAlignment="Center"
+                                 BorderBrush="{StaticResource BorderSubtle}"
+                                 PlaceholderText="Search a symbol, string, address..."
+                                 Padding="5,0,0,0"
+                                 Cursor="Ibeam"
+                                 PlaceholderForeground="WhiteSmoke"
+                                 Background="Transparent"
+                                 MaxLines="1">
+                            <TextBox.InnerLeftContent>
+                                <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
+                                    <Svg Path="/Assets/Icons/google/search.svg"/>
+                                </Viewbox>
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                    </StackPanel>
+                </Border>
+    
+                <!-- Content Area -->
+                <Grid Grid.Row="2">
+                    <Grid IsVisible="{Binding IsWelcomeOpen}">
+                        <views:WelcomeView/>
+                    </Grid>
+    
+                    <Grid IsVisible="{Binding IsWorkSpaceOpen}">
+                        <views:WorkspaceView/>
+                    </Grid>
+                </Grid>
+    
             </Grid>
-
-            <Grid IsVisible="{Binding IsWorkSpaceOpen}">
-                <views:WorkspaceView/>
-            </Grid>
-        </Grid>
-    </DockPanel>
+        </DockPanel>
+    </Border>
 </Window>

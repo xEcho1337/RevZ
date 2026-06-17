@@ -7,8 +7,7 @@
              mc:Ignorable="d"
              d:DesignWidth="500" d:DesignHeight="500"
              x:Class="Revbro.Views.WelcomeView"
-             x:DataType="views:WelcomeView"
-             Background="#0E1116">
+             x:DataType="views:MainWindow">
 
     <UserControl.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
@@ -26,13 +25,13 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        
+
         <Style Selector="Button.ide:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#181B21"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
     </UserControl.Styles>
-    
+
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
           VerticalAlignment="Center"
           HorizontalAlignment="Center"
@@ -44,14 +43,14 @@
                    Foreground="{StaticResource TextPrimary}"
                    HorizontalAlignment="Center"
                    Margin="0"/>
-            
+
         <TextBlock Grid.Row="1" Text="The decompiler that feels like home."
                    FontSize="12"
                    VerticalAlignment="Center"
                    Foreground="{StaticResource TextPrimary}"
                    HorizontalAlignment="Center"
                    Margin="0,0,0,20"/>
-            
+
         <Grid Grid.Row="2" ColumnDefinitions="Auto,*"
               Margin="0,30,0,10">
             <TextBlock Grid.Column="0"
@@ -67,7 +66,7 @@
                     Background="#404040"
                     VerticalAlignment="Center"/>
         </Grid>
-            
+
         <StackPanel Grid.Row="3" Spacing="0">
             <Button Classes="ide" Click="OpenFile">
                 <StackPanel Orientation="Horizontal" Spacing="10">
@@ -86,7 +85,7 @@
                 </StackPanel>
             </Button>
         </StackPanel>
-            
+
         <Grid Grid.Row="4" ColumnDefinitions="Auto,*"
               IsVisible="{Binding !NoRecentFiles}"
               Margin="0,20,0,10">
@@ -103,7 +102,7 @@
                     Background="#404040"
                     VerticalAlignment="Center"/>
         </Grid>
-            
+
         <ItemsControl Grid.Row="5" ItemsSource="{Binding RecentFiles}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="utils:RecentFile">

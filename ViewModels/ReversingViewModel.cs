@@ -22,74 +22,69 @@ public partial class ReversingViewModel : ViewModelBase
     public List<ElfFunction> Functions { get; }
     public List<ElfSection> Sections { get; }
 
-    private ElfFunction _selectedFunction;
     public ElfFunction SelectedFunction
     {
-        get => _selectedFunction;
+        get;
         set
         {
-            if (SetProperty(ref _selectedFunction, value) && value != null)
+            if (SetProperty(ref field, value))
                 _ = OnFunctionSelected(value);
         }
     }
 
-    private ElfSection? _selectedSection;
     public ElfSection? SelectedSection
     {
-        get => _selectedSection;
-        set => SetProperty(ref _selectedSection, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
-    private string _decompiledCode = string.Empty;
     public string DecompiledCode
     {
         set
         {
-            if (!SetProperty(ref _decompiledCode, value))
+            if (!SetProperty(ref field, value))
                 return;
 
             Avalonia.Threading.Dispatcher.UIThread.Post(() => DecompiledCodeDocument.Text = value);
         }
-    }
+    } = string.Empty;
 
-    private DisassemblyEntry? _selectedEntry;
     public DisassemblyEntry? SelectedEntry
     {
-        get => _selectedEntry;
+        get;
         set
         {
-            if (SetProperty(ref _selectedEntry, value))
+            if (SetProperty(ref field, value))
             {
                 //if (value is FunctionEntry label)
                 //    _ = OnLabelClicked(label);
             }
         }
     }
+
     public ObservableCollection<DisassemblyEntry> AsmLines { get; }
     public TextDocument DecompiledCodeDocument { get; } = new();
 
-    private DecompilerTheme _currentTheme = ThemeManager.Current;
     public DecompilerTheme CurrentTheme
     {
-        get => _currentTheme;
+        get;
         set
         {
-            if (ReferenceEquals(_currentTheme, value))
+            if (ReferenceEquals(field, value))
                 return;
 
             ThemeManager.Current = value;
-            _currentTheme = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = ThemeManager.Current;
 
-    private bool _preferStdint;
     public bool PreferStdint
     {
-        get => _preferStdint;
+        get => field;
         set
         {
-            _preferStdint = value;
+            field = value;
             OnPropertyChanged();
 
             // Invalidate cache, as we need to rebuild the
@@ -97,7 +92,7 @@ public partial class ReversingViewModel : ViewModelBase
             _cachedDecompilations.Clear();
 
             // Redraw current function
-            _ = OnFunctionSelected(_selectedFunction);
+            _ = OnFunctionSelected(SelectedFunction);
         }
     }
 
@@ -127,8 +122,8 @@ public partial class ReversingViewModel : ViewModelBase
             .OrderBy(s => s.Header.Address)
             .ToList();
 
-        _selectedFunction = Functions.Find(f => f.Name == "main") ?? Functions[0];
-        _ = OnFunctionSelected(_selectedFunction);
+        SelectedFunction = Functions.Find(f => f.Name == "main") ?? Functions[0];
+        _ = OnFunctionSelected(SelectedFunction);
 
         DockFactory = new DockFactory(this);
         Layout = DockFactory.CreateLayout();
@@ -154,7 +149,7 @@ public partial class ReversingViewModel : ViewModelBase
 
         var pseudo_code = new SourceCodeBuilder()
         {
-            Settings = new() { PreferStdintTypes = _preferStdint },
+            Settings = new() { PreferStdintTypes = PreferStdint },
             CIntTypes = _decompiler.File.Architecture switch
             {
                 ElfArch.x64 => Core.Decompilation.x86.CTypes.IntTypes_x64,
@@ -293,7 +288,7 @@ public partial class ReversingViewModel : ViewModelBase
     [RelayCommand]
     private void TogglePreferStdint()
     {
-        PreferStdint = !_preferStdint;
+        PreferStdint = !PreferStdint;
     }
 
     [RelayCommand]

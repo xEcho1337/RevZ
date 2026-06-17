@@ -4,127 +4,59 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using Revbro.Core.Utils;
 using Revbro.Core;
-using Avalonia.Interactivity;
 
 namespace Revbro.Views.Panels;
 
 public partial class DisassemblyToolView : UserControl
 {
     private ListBox? _disassemblyList;
-    private ViewModels.ReversingViewModel? _viewModel;
-    private Control? _rootControl;
 
     public DisassemblyToolView()
     {
         InitializeComponent();
-        AttachedToVisualTree += OnAttachedToVisualTree;
-        DetachedFromVisualTree += OnDetachedFromVisualTree;
     }
 
-    protected override void OnLoaded(RoutedEventArgs e)
+    public void SetItems(IEnumerable<DisassemblyEntry> items)
     {
-        ScrollToSelectedFunction();
+        if (_disassemblyList is not null)
+            _disassemblyList.ItemsSource = new ObservableCollection<DisassemblyEntry>(items);
     }
 
-    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    public void ScrollToFunction(string name)
     {
-        _rootControl = TopLevel.GetTopLevel(this) as Control;
-        if (_rootControl != null)
-            _rootControl.DataContextChanged += OnRootDataContextChanged;
-
-        HookViewModel();
-    }
-
-    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
-    {
-        if (_rootControl != null)
-            _rootControl.DataContextChanged -= OnRootDataContextChanged;
-
-        _rootControl = null;
-        UnhookViewModel();
-    }
-
-    private void OnRootDataContextChanged(object? sender, EventArgs e)
-    {
-        HookViewModel();
-    }
-
-    private void HookViewModel()
-    {
-        var rootVm = (_rootControl ?? TopLevel.GetTopLevel(this) as Control)?.DataContext
-            as ViewModels.ReversingViewModel;
-
-        if (ReferenceEquals(_viewModel, rootVm))
+        if (_disassemblyList?.Items is not System.Collections.IList items)
             return;
 
-        UnhookViewModel();
-        _viewModel = rootVm;
-
-        if (_viewModel == null) return;
-        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        ScrollToSelectedFunction();
-    }
-
-    private void UnhookViewModel()
-    {
-        if (_viewModel != null)
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-
-        _viewModel = null;
-    }
-
-    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        switch (e.PropertyName)
+        foreach (var item in items)
         {
-            case nameof(ViewModels.ReversingViewModel.SelectedFunction):
-                ScrollToSelectedFunction();
-                return;
-            case nameof(ViewModels.ReversingViewModel.SelectedSection):
-                ScrollToSelectedSection();
-                break;
-        }
-    }
-
-    private void ScrollToSelectedFunction()
-    {
-        var function = _viewModel?.SelectedFunction;
-        if (function == null || _disassemblyList?.Items == null)
-            return;
-
-        foreach (var item in _disassemblyList.Items)
-        {
-            if (item is not FunctionEntry label || label.Name != function.Name)
+            if (item is not FunctionEntry label || label.Name != name)
                 continue;
 
             _disassemblyList.ScrollIntoView(item);
             Dispatcher.UIThread.Post(() => AlignItemToTop(item));
-            break;
+            return;
         }
     }
 
-    private void ScrollToSelectedSection()
+    public void ScrollToSection(ulong address)
     {
-        var section = _viewModel?.SelectedSection;
-        if (section == null || _disassemblyList?.Items == null)
+        if (_disassemblyList?.Items is not System.Collections.IList items)
             return;
 
-        var targetAddress = section.Header.Address > 0
-            ? section.Header.Address - 1
-            : section.Header.Address;
-
-        foreach (var item in _disassemblyList.Items)
+        foreach (var item in items)
         {
-            if (item is not CommentEntry comment || comment.Address != targetAddress)
+            if (item is not CommentEntry comment || comment.Address != address)
                 continue;
 
             _disassemblyList.ScrollIntoView(item);
             Dispatcher.UIThread.Post(() => AlignItemToTop(item));
-            break;
+            return;
         }
     }
 
@@ -172,7 +104,6 @@ public partial class DisassemblyToolView : UserControl
             switch (item)
             {
                 case InstructionEntry ins:
-                    // formats as 0x00401000  mov eax, ebx  ; comment
                     sb.Append($"{ins.AddressFormatted.PadRight(12)}");
                     sb.Append($"{ins.Instruction?.Mnemonic.PadRight(8)}");
 
@@ -208,9 +139,6 @@ public partial class DisassemblyToolView : UserControl
     private void OnDisassemblyListAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _disassemblyList = sender as ListBox;
-        HookViewModel();
-        ScrollToSelectedFunction();
-        ScrollToSelectedSection();
     }
 
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)
