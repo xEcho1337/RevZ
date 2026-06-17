@@ -8,8 +8,6 @@
         MinHeight="500"
         WindowStartupLocation="CenterScreen"
         CanResize="True"
-        WindowDecorations="None"
-        CornerRadius="10"
         ExtendClientAreaToDecorationsHint="True"
         Background="Transparent"
         TransparencyLevelHint="Transparent"
@@ -78,7 +76,8 @@
         </Style>
     </Window.Styles>
 
-    <Border CornerRadius="12" 
+    <Border x:Name="WindowChrome" 
+            CornerRadius="12" 
             ClipToBounds="True"
             BorderThickness="1" 
             BorderBrush="{StaticResource WindowBorder}" 
@@ -86,12 +85,16 @@
         <Panel>
             <DockPanel LastChildFill="True">
                 <Grid RowDefinitions="32,40,*">
-                <!-- Shared Title Bar -->
-                <Border Grid.Row="0"
+                <!-- Shared Title Bar (button column hidden on macOS) -->
+                <Border x:Name="CustomTitleBar"
+                        Grid.Row="0"
                         Background="Transparent"
                         Classes="TopPanel"
                         PointerPressed="Header_OnPointerPressed">
-                    <Grid ColumnDefinitions="96,*,96" ColumnSpacing="0">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0">
+                        <Panel Grid.Column="0"
+                               Width="72"
+                               IsVisible="{Binding !IsMac}"/>
                         <TextBlock Grid.Column="1"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -99,13 +102,15 @@
                                    FontSize="12"
                                    Text="{Binding TitleBarText}"/>
     
-                        <Grid Grid.Column="2" ColumnDefinitions="32,32,32" ColumnSpacing="0">
-                            <Button Grid.Column="0" Classes="TitleButton" Click="MinimizeWindow">_</Button>
-                            <Button Grid.Column="1" Classes="TitleButton" Click="MaximizeWindow">□</Button>
-                            <Button Grid.Column="2" Classes="TitleButton CloseButton"
+                        <StackPanel Grid.Column="2" 
+                                    Orientation="Horizontal"
+                                    IsVisible="{Binding !IsMac}">
+                            <Button Classes="TitleButton" Click="MinimizeWindow">_</Button>
+                            <Button Classes="TitleButton" Click="MaximizeWindow">□</Button>
+                            <Button Classes="TitleButton CloseButton"
                                     CornerRadius="0,12,0,0"
                                     Click="CloseWindow">✕</Button>
-                        </Grid>
+                        </StackPanel>
                     </Grid>
                 </Border>
     
@@ -196,24 +201,24 @@
             </Grid>
             </DockPanel>
 
-            <!-- Resize handles -->
-            <Border Width="6" HorizontalAlignment="Left"
+            <!-- Resize handles (hidden on macOS) -->
+            <Border x:Name="ResizeWest" Width="6" HorizontalAlignment="Left"
                     Background="Transparent" Cursor="LeftSide"
-                    PointerPressed="ResizeWest"/>
-            <Border Width="6" HorizontalAlignment="Right"
+                    PointerPressed="ResizeWestHandler"/>
+            <Border x:Name="ResizeEast" Width="6" HorizontalAlignment="Right"
                     Background="Transparent" Cursor="RightSide"
-                    PointerPressed="ResizeEast"/>
-            <Border Height="6" VerticalAlignment="Bottom"
+                    PointerPressed="ResizeEastHandler"/>
+            <Border x:Name="ResizeSouth" Height="6" VerticalAlignment="Bottom"
                     Background="Transparent" Cursor="BottomSide"
-                    PointerPressed="ResizeSouth"/>
-            <Border Width="10" Height="10"
+                    PointerPressed="ResizeSouthHandler"/>
+            <Border x:Name="ResizeSouthWest" Width="10" Height="10"
                     HorizontalAlignment="Left" VerticalAlignment="Bottom"
                     Background="Transparent" Cursor="BottomLeftCorner"
-                    PointerPressed="ResizeSouthWest"/>
-            <Border Width="10" Height="10"
+                    PointerPressed="ResizeSouthWestHandler"/>
+            <Border x:Name="ResizeSouthEast" Width="10" Height="10"
                     HorizontalAlignment="Right" VerticalAlignment="Bottom"
                     Background="Transparent" Cursor="BottomRightCorner"
-                    PointerPressed="ResizeSouthEast"/>
+                    PointerPressed="ResizeSouthEastHandler"/>
         </Panel>
     </Border>
 </Window>

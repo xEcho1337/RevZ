@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
@@ -12,35 +13,38 @@ namespace Revbro.Views;
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
+    public bool IsMac { get; } = OperatingSystem.IsMacOS();
+
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
-    private string _titleBarText = "Revbro";
     public string TitleBarText
     {
-        get => _titleBarText;
+        get;
         set
         {
-            _titleBarText = value;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TitleBarText)));
         }
-    }
+    } = "Revbro";
 
-    private ViewType _currentView = ViewType.Welcome;
     public ViewType CurrentView
     {
-        get => _currentView;
+        get;
         set
         {
-            if (_currentView == value) return;
-            _currentView = value;
-            if (_currentView == ViewType.Welcome)
+            if (field == value) return;
+            
+            field = value;
+            
+            if (field == ViewType.Welcome)
                 TitleBarText = "Revbro";
+            
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentView)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWelcomeOpen)));
         }
-    }
+    } = ViewType.Welcome;
 
     public bool IsWorkSpaceOpen => CurrentView == ViewType.Workspace;
     public bool IsWelcomeOpen => CurrentView == ViewType.Welcome;
@@ -50,6 +54,24 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+
+        if (IsMac)
+        {
+            WindowDecorations = WindowDecorations.Full;
+            ExtendClientAreaToDecorationsHint = true;
+
+            ResizeWest.IsVisible = false;
+            ResizeEast.IsVisible = false;
+            ResizeSouth.IsVisible = false;
+            ResizeSouthWest.IsVisible = false;
+            ResizeSouthEast.IsVisible = false;
+            WindowChrome.CornerRadius = new Avalonia.CornerRadius(0);
+        }
+        else
+        {
+            WindowDecorations = WindowDecorations.None;
+        }
+
         DataContext = this;
         RecentFiles.CollectionChanged += (_, _) =>
         {
@@ -67,11 +89,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             BeginMoveDrag(e);
     }
 
-    private void ResizeWest(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.West, e);
-    private void ResizeEast(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.East, e);
-    private void ResizeSouth(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.South, e);
-    private void ResizeSouthWest(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthWest, e);
-    private void ResizeSouthEast(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthEast, e);
+    private void ResizeWestHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.West, e);
+    private void ResizeEastHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.East, e);
+    private void ResizeSouthHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.South, e);
+    private void ResizeSouthWestHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthWest, e);
+    private void ResizeSouthEastHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthEast, e);
 
     public async void OpenFile(object? sender, RoutedEventArgs e)
     {

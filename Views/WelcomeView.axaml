@@ -44,7 +44,7 @@
                    HorizontalAlignment="Center"
                    Margin="0"/>
 
-        <TextBlock Grid.Row="1" Text="The decompiler that feels like home."
+        <TextBlock Grid.Row="1" Text="The modern decompiler."
                    FontSize="12"
                    VerticalAlignment="Center"
                    Foreground="{StaticResource TextPrimary}"

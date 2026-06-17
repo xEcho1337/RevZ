@@ -6,7 +6,7 @@
              xmlns:panels="clr-namespace:Revbro.Views.Panels"
              mc:Ignorable="d" d:DesignWidth="1920" d:DesignHeight="1080"
              x:Class="Revbro.Views.WorkspaceView"
-             Background="#0E1116">
+             Background="#0d1116">
 
     <UserControl.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
@@ -83,7 +83,10 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Column="0" Classes="RightPanel" MinWidth="20"/>
+        <!-- Functions list -->
+        <Border Grid.Column="0" Classes="RightPanel"
+                CornerRadius="0,0,0,12"
+                MinWidth="20"/>
 
         <GridSplitter Grid.Column="0"
                       HorizontalAlignment="Right"
@@ -91,6 +94,7 @@
                       Background="Transparent"
                       ResizeDirection="Columns"/>
 
+        <!-- Disassembly | Decompiled -->
         <Grid Grid.Column="1" ColumnDefinitions="*,*">
             <Border Grid.Column="0" Classes="RightPanel" MinWidth="20">
                 <panels:DisassemblyToolView/>
@@ -113,6 +117,9 @@
                       Background="Transparent"
                       ResizeDirection="Columns"/>
 
-        <Border Grid.Column="2" Classes="RightPanel" MinWidth="20"/>
+        <!-- AI Agent -->
+        <Border Grid.Column="2" Classes="RightPanel"
+                CornerRadius="0,0,15,0"
+                MinWidth="20"/>
     </Grid>
 </UserControl>
