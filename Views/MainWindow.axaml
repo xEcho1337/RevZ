@@ -8,6 +8,8 @@
         MinHeight="500"
         WindowStartupLocation="CenterScreen"
         CanResize="True"
+        Width="1280"
+        Height="860"
         ExtendClientAreaToDecorationsHint="True"
         Background="Transparent"
         TransparencyLevelHint="AcrylicBlur"
