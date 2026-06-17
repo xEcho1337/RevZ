@@ -27,7 +27,8 @@ public class SymbolTable(SymbolTable? previous)
     public void Add(Symbol sym)
     {
         if (!symbols.Add(sym))
-            throw new SymbolAlreadyExistException(sym);
+            return;
+            // throw new SymbolAlreadyExistException(sym);
     }
 
     public Symbol? Get(string name)

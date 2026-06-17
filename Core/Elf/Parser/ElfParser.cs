@@ -11,6 +11,8 @@ public class ElfParser
     public class InvalidElfFile : Exception
     { }
 
+    public bool HasRunPipeline { get; private set; }
+
     private readonly ElfFile file;
     private readonly BinaryReader binaryReader;
 
@@ -64,6 +66,7 @@ public class ElfParser
     {
         foreach (var reader in _pipeline)
             reader.Process(file, binaryReader);
+        HasRunPipeline = true;
     }
 
     public Decompiler GetDecompiler()

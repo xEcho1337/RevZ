@@ -1,38 +1,163 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Text;
 using Avalonia.Controls;
+using Revbro.Core;
+using Revbro.Core.Decompilation;
+using Revbro.Core.Elf;
+using Revbro.Core.Elf.Section;
+using Revbro.Core.Utils;
 
 namespace Revbro.Views;
 
 public partial class WorkspaceView : UserControl
 {
+    private Decompiler? _decompiler;
+
     public WorkspaceView()
     {
         InitializeComponent();
+    }
 
-        FunctionsList.ItemsSource = new ObservableCollection<FunctionItem>
-        {
-            new("main",            "0x140001000"),
-            new("_start",          "0x140001080"),
-            new("__libc_csu_init", "0x140001140"),
-            new("validate_input",  "0x140001200"),
-            new("parse_header",    "0x140001520"),
-            new("process_chunk",   "0x140001640"),
-            new("xor_decrypt",     "0x140001820"),
-            new("alloc_buffer",    "0x140001950"),
-            new("sub_140001A80",   "0x140001A80"),
-            new("sub_140001B40",   "0x140001B40"),
-            new("write_output",    "0x140001C00"),
-            new("sub_140001D20",   "0x140001D20"),
-            new("cleanup",         "0x140001E00"),
-            new("sub_140001F80",   "0x140001F80"),
-        };
+    public void SetDecompiler(Decompiler decompiler)
+    {
+        _decompiler = decompiler;
+
+        var functions = decompiler.File.GetFunctions()
+            .OrderBy(f => f.Name)
+            .Select(f => new FunctionItem(f.Name, f.Address))
+            .ToList();
+
+        FunctionsList.ItemsSource = new ObservableCollection<FunctionItem>(functions);
+
+        PopulateDisassembly(decompiler);
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (FunctionsList.SelectedItem is not FunctionItem function)
+        if (_decompiler is null)
             return;
 
-        System.Console.WriteLine($"Opening {function.Name} ({function.Address})");
+        if (FunctionsList.SelectedItem is not FunctionItem item)
+            return;
+
+        DisassemblyView.ScrollToFunction(item.Name);
+    }
+
+    private void PopulateDisassembly(Decompiler decompiler)
+    {
+        var displayList = new List<DisassemblyEntry>();
+
+        var sections = decompiler.File.Sections
+            .Where(s => s.Header.Size != 0)
+            .ToList();
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            var isExec = (section.Header.Flags & 0x4) != 0;
+
+            if (isExec)
+            {
+                displayList.Add(new CommentEntry
+                {
+                    Address = section.Header.Address - 1,
+                    Value = section.Name
+                });
+
+                foreach (var (func, instructions) in decompiler.Asm)
+                {
+                    if (func.SectionIndex != i)
+                        continue;
+
+                    displayList.AddRange(
+                        instructions.Select(ins => new InstructionEntry
+                        {
+                            Address = ins.Address,
+                            Instruction = ins
+                        })
+                    );
+                }
+            }
+            else
+            {
+                if (section.Header.Address == 0 || section.Data.Length == 0)
+                    continue;
+
+                var commentAddress = section.Header.Address > 0
+                    ? section.Header.Address - 1
+                    : section.Header.Address;
+
+                displayList.Add(new CommentEntry
+                {
+                    Address = commentAddress,
+                    Value = $"{section.Name} (data)"
+                });
+
+                displayList.AddRange(BuildDataEntries(section));
+            }
+        }
+
+        foreach (var func in decompiler.File.GetFunctions())
+        {
+            displayList.Add(new FunctionEntry
+            {
+                Address = func.Address,
+                Name = func.Name
+            });
+        }
+
+        var sortedList = displayList
+            .OrderBy(e => e.Address)
+            .ThenBy(e => e is FunctionEntry ? 0 : 1)
+            .ToList();
+
+        DisassemblyView.SetItems(sortedList);
+    }
+
+    private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)
+    {
+        var data = section.Data;
+        var baseAddress = section.Header.Address;
+        var offset = 0;
+
+        while (offset < data.Length)
+        {
+            if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
+            {
+                var consumed = text.Length + 1;
+                var escaped = TextEscaper.StringLiteral(text);
+
+                yield return new DataEntry
+                {
+                    Address = baseAddress + (ulong)offset,
+                    Text = $".string \"{escaped}\"",
+                    IsString = true
+                };
+
+                offset += consumed;
+                continue;
+            }
+
+            var count = Math.Min(16, data.Length - offset);
+            var bytes = new StringBuilder();
+
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) bytes.Append(", ");
+                bytes.Append($"0x{data[offset + i]:X2}");
+            }
+
+            yield return new DataEntry
+            {
+                Address = baseAddress + (ulong)offset,
+                Text = $".byte {bytes}",
+                IsString = false
+            };
+
+            offset += count;
+        }
     }
 }

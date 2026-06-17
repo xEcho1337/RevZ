@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Revbro.Core.Decompilation;
 using Revbro.Core.Elf.Parser;
 using Revbro.Core.Utils;
 using Revbro.Utils;
@@ -141,9 +142,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var parser = new ElfParser(path);
             var file = new RecentFile(path, parser);
             RecentFiles.Insert(0, file);
-            
-            TitleBarText = $"Revbro — {file.Path}";
-            CurrentView = ViewType.Workspace;
+
+            LoadWorkspace(file);
         }
         catch (ElfParser.InvalidElfFile)
         {
@@ -158,10 +158,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public void ShowRecentFile(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: RecentFile file })
+            LoadWorkspace(file);
+    }
+
+    private void LoadWorkspace(RecentFile file)
+    {
+        if (!file.Parser.HasRunPipeline)
         {
-            TitleBarText = $"Revbro — {file.Path}";
-            CurrentView = ViewType.Workspace;
+            file.Parser.TraversePipeline();
+            var decompiler = file.Parser.GetDecompiler();
+            decompiler.Disassemble();
+            WorkspacePanel.SetDecompiler(decompiler);
         }
+
+        TitleBarText = $"Revbro — {file.Path}";
+        CurrentView = ViewType.Workspace;
     }
 
     public enum ViewType

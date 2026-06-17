@@ -194,9 +194,9 @@
                             <views:WelcomeView/>
                         </Grid>
         
-                        <Grid IsVisible="{Binding IsWorkSpaceOpen}">
-                            <views:WorkspaceView/>
-                        </Grid>
+                    <Grid IsVisible="{Binding IsWorkSpaceOpen}">
+                        <views:WorkspaceView x:Name="WorkspacePanel"/>
+                    </Grid>
                     </Grid>
     
                 </Grid>

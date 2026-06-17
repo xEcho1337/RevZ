@@ -16,6 +16,7 @@ namespace Revbro.Views.Panels;
 public partial class DisassemblyToolView : UserControl
 {
     private ListBox? _disassemblyList;
+    private ObservableCollection<DisassemblyEntry>? _pendingItems;
 
     public DisassemblyToolView()
     {
@@ -24,8 +25,10 @@ public partial class DisassemblyToolView : UserControl
 
     public void SetItems(IEnumerable<DisassemblyEntry> items)
     {
+        _pendingItems = new ObservableCollection<DisassemblyEntry>(items);
+
         if (_disassemblyList is not null)
-            _disassemblyList.ItemsSource = new ObservableCollection<DisassemblyEntry>(items);
+            _disassemblyList.ItemsSource = _pendingItems;
     }
 
     public void ScrollToFunction(string name)
@@ -139,6 +142,8 @@ public partial class DisassemblyToolView : UserControl
     private void OnDisassemblyListAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _disassemblyList = sender as ListBox;
+        if (_disassemblyList is not null && _pendingItems is not null)
+            _disassemblyList.ItemsSource = _pendingItems;
     }
 
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)

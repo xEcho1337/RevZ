@@ -1,3 +1,3 @@
 namespace Revbro.Views;
 
-public record FunctionItem(string Name, string Address);
+public record FunctionItem(string Name, ulong Address);

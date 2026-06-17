@@ -23,6 +23,34 @@ public class Decompiler(ElfFile file)
     private bool _already_ran;
 #endif
 
+    public void Disassemble()
+    {
+        switch (File.Architecture)
+        {
+            case ElfArch.x86:
+            case ElfArch.x64:
+            {
+                const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
+                using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
+                disassembler.EnableInstructionDetails = true;
+                disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
+
+                foreach (var func in File.GetFunctions())
+                {
+                    var section = File.Sections[func.SectionIndex];
+                    var offset = (int)(func.Address - section.Header.Address);
+                    var instructions = disassembler.Disassemble(
+                        section.Data.Skip(offset).ToArray(), (long)func.Address);
+                    Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
+                }
+            }
+            break;
+
+            default:
+                throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
+        }
+    }
+
     public void Run()
     {
 #if DEBUG
