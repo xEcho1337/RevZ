@@ -13,7 +13,6 @@
         <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
         <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
-        <SolidColorBrush x:Key="Secondary" Color="#0d1117"/>
     </UserControl.Resources>
 
     <UserControl.Styles>

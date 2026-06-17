@@ -67,6 +67,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             BeginMoveDrag(e);
     }
 
+    private void ResizeWest(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.West, e);
+    private void ResizeEast(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.East, e);
+    private void ResizeSouth(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.South, e);
+    private void ResizeSouthWest(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthWest, e);
+    private void ResizeSouthEast(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthEast, e);
+
     public async void OpenFile(object? sender, RoutedEventArgs e)
     {
         var path = await FileUtils.OpenFileAsync();
