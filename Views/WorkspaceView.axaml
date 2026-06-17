@@ -19,23 +19,27 @@
         <Style Selector="ListBox">
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
         </Style>
-        <Style Selector="ListBoxItem">
+        
+        <Style Selector="TreeView">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+        </Style>
+
+        <Style Selector="TreeViewItem">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Padding" Value="0"/>
         </Style>
-        <Style Selector="ListBoxItem:pointerover">
+
+        <Style Selector="TreeViewItem:pointerover">
             <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
         </Style>
-        <Style Selector="ListBoxItem:selected">
+
+        <Style Selector="TreeViewItem:selected">
             <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
-        </Style>
-        <Style Selector="ListBoxItem.Function:selected /template/ ContentPresenter">
-            <Setter Property="BorderBrush" Value="{StaticResource TextAccent}"/>
-            <Setter Property="BorderThickness" Value="2.5,0,0,0"/>
-            <Setter Property="Padding" Value="-2.5"/>
         </Style>
     </UserControl.Styles>
 
@@ -44,53 +48,52 @@
             <ColumnDefinition Width="20*" MinWidth="180"/>
             <ColumnDefinition Width="80*" MinWidth="300"/>
         </Grid.ColumnDefinitions>
-        <Grid Grid.Column="0" 
+        
+        <!-- Functions list -->
+        <Grid Grid.Column="0"
               Background="{StaticResource Secondary}">
-            <Grid RowDefinitions="Auto,*">
-                <StackPanel Grid.Row="0"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            Margin="8,10,8,6">
-                    <Viewbox Width="16" Height="16" Stretch="Uniform">
-                        <Svg Path="/Assets/Icons/google/code.svg"/>
-                    </Viewbox>
-                    <TextBlock Text="challenge"
-                               x:Name="ChallengeName"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimary}"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
 
-                <ListBox Grid.Row="1"
-                         x:Name="FunctionsList"
-                         SelectionChanged="FunctionSelected"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         Padding="0"
-                         Classes="Function">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="views:FunctionItem">
+            <Grid RowDefinitions="*">
+                <!-- Tree -->
+                <TreeView Grid.Row="0"
+                          x:Name="FunctionsTree"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          SelectionChanged="FunctionSelected">
+
+                    <TreeView.ItemTemplate>
+
+                        <TreeDataTemplate 
+                            x:DataType="views:TreeNode"
+                            ItemsSource="{Binding Children}">
+
                             <StackPanel Orientation="Horizontal"
-                                        Spacing="8"
-                                        Margin="20,3,8,3"
-                                        VerticalAlignment="Center">
-                                <Viewbox Width="14" Height="14" Stretch="Uniform">
-                                    <Svg Path="/Assets/Icons/google/braces.svg"/>
+                                        Spacing="8">
+
+                                <Viewbox Width="14"
+                                         Height="14">
+                                    <Svg Path="{Binding IconPath}"/>
                                 </Viewbox>
+
                                 <TextBlock Text="{Binding Name}"
                                            FontSize="12"
                                            Foreground="{StaticResource TextPrimary}"
                                            TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Grid>
 
-        <!-- Functions list -->
+                            </StackPanel>
+
+                        </TreeDataTemplate>
+
+                    </TreeView.ItemTemplate>
+
+                </TreeView>
+
+            </Grid>
+
+        </Grid>
+        
         <Border Grid.Column="0" Classes="RightPanel"
                 CornerRadius="0,0,0,12"
                 MinWidth="100"/>

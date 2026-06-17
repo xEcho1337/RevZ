@@ -122,6 +122,8 @@ public partial class ReversingViewModel : ViewModelBase
             .OrderBy(s => s.Header.Address)
             .ToList();
 
+        if (Functions.Count == 0)
+            Functions.Add(new ElfFunction("_start", 0, 0));
         SelectedFunction = Functions.Find(f => f.Name == "main") ?? Functions[0];
         _ = OnFunctionSelected(SelectedFunction);
 

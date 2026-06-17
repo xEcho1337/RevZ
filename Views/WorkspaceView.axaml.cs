@@ -6,15 +6,46 @@ using System.Linq;
 using System.Text;
 using Avalonia.Controls;
 using Revbro.Core;
+using Revbro.Core.AST;
 using Revbro.Core.Decompilation;
+using Revbro.Core.Elf;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Utils;
 
 namespace Revbro.Views;
 
+public record FunctionItem(string Name, ulong Address);
+
+public enum NodeKind
+{
+    Challenge,
+    Section,
+    Function
+}
+
+public sealed class TreeNode
+{
+    public required string Name { get; init; }
+    public required NodeKind Kind { get; init; }
+
+    public string IconPath =>
+        Kind switch
+        {
+            NodeKind.Challenge => "/Assets/Icons/google/code.svg",
+            NodeKind.Section => "/Assets/Icons/google/folder.svg",
+            NodeKind.Function => "/Assets/Icons/google/braces.svg",
+            _ => "/Assets/Icons/google/help.svg"
+        };
+    
+    public ObservableCollection<TreeNode> Children { get; } = new();
+    public object? Payload { get; init; }
+}
+
 public partial class WorkspaceView : UserControl
 {
     private Decompiler? _decompiler;
+
+    public ObservableCollection<TreeNode> Nodes = [];
 
     public WorkspaceView()
     {
@@ -23,17 +54,52 @@ public partial class WorkspaceView : UserControl
 
     public void SetDecompiler(Decompiler decompiler)
     {
+        FunctionsTree.ItemsSource = new List<TreeNode>();
         _decompiler = decompiler;
 
-        ChallengeName.Text = Path.GetFileNameWithoutExtension(decompiler.File.Path);
+        var rootNode = new TreeNode
+        {
+            Name = Path.GetFileNameWithoutExtension(decompiler.File.Path),
+            Kind = NodeKind.Challenge,
+        };
+        var sections = decompiler.File.Sections;
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            if (section.Header.Size == 0)
+                continue;
+
+            var sectionNode = new TreeNode
+            {
+                Name = section.Name,
+                Kind = NodeKind.Section
+            };
+            
+            var sectionFuncs = decompiler.Asm
+                .Select(k => k.Key)
+                .Where(k => k.SectionIndex == i)
+                .ToList();
+
+            foreach (var function in sectionFuncs)
+            {
+                var funcNode = new TreeNode
+                {
+                    Name = function.Name,
+                    Kind = NodeKind.Function,
+                    Payload = new FunctionItem(function.Name, function.Address)
+                };
+                
+                sectionNode.Children.Add(funcNode);
+            }
+            
+            if (sectionFuncs.Count > 0)
+                rootNode.Children.Add(sectionNode);
+        }
         
-        var functions = decompiler.File.GetFunctions()
-            .OrderBy(f => f.Name)
-            .Select(f => new FunctionItem(f.Name, f.Address))
-            .ToList();
-
-        FunctionsList.ItemsSource = new ObservableCollection<FunctionItem>(functions);
-
+        Nodes.Add(rootNode);
+        FunctionsTree.ItemsSource = Nodes;
+        
         PopulateDisassembly(decompiler);
     }
 
@@ -42,10 +108,14 @@ public partial class WorkspaceView : UserControl
         if (_decompiler is null)
             return;
 
-        if (FunctionsList.SelectedItem is not FunctionItem item)
+        if (FunctionsTree.SelectedItem is not TreeNode node)
             return;
 
-        DisassemblyView.ScrollToFunction(item.Name);
+        if (node.Kind != NodeKind.Function)
+            return;
+
+        if (node.Payload is FunctionItem item)
+            DisassemblyView.ScrollToFunction(item.Name);
     }
 
     private void PopulateDisassembly(Decompiler decompiler)

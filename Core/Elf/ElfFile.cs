@@ -79,12 +79,6 @@ public class ElfFile
     public List<ElfSection> Sections { get; } = [];
 
     /// <summary>
-    /// A list of the functions contained in the ELF file
-    /// </summary>
-    // TODO: REMOVE THIS!! There is `GetFunctions`
-    public List<ElfFunction> Functions { get; } = [];
-
-    /// <summary>
     /// A list of all the symbols contained in the ELF file
     /// </summary>
     public List<ElfSymbol> Symbols { get; } = [];
@@ -94,6 +88,16 @@ public class ElfFile
     /// The map contains (address, name) pairs
     /// </summary>
     public Dictionary<ulong, string> Relocations { get; set; } = [];
+
+    /// <summary>
+    /// All disassembled instructions from executable sections
+    /// </summary>
+    public List<AsmInstruction> Instructions { get; } = [];
+
+    /// <summary>
+    /// Functions discovered by scanning (call targets, endbr64, etc.)
+    /// </summary>
+    public Dictionary<ulong, ElfFunction> DiscoveredFunctions { get; } = [];
 
     /// <summary>
     /// Searches for a section with the requested name
@@ -107,14 +111,21 @@ public class ElfFile
 
     public ElfFunction[] GetFunctions()
     {
-        var symbols = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
+        var seen = new HashSet<ulong>();
+        var result = new List<ElfFunction>();
 
-        var functions = new ElfFunction[symbols.Count()];
-        uint idx = 0;
+        foreach (var sym in Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function))
+        {
+            if (seen.Add(sym.Entry.Address))
+                result.Add(new ElfFunction(sym.Name, sym.Entry.Address, sym.Entry.Section));
+        }
 
-        foreach (var sym in symbols)
-            functions[idx++] = new(sym.Name, sym.Entry.Address, sym.Entry.Section);
+        foreach (var (addr, func) in DiscoveredFunctions.OrderBy(kv => kv.Key))
+        {
+            if (seen.Add(addr))
+                result.Add(func);
+        }
 
-        return functions;
+        return result.ToArray();
     }
 }

@@ -58,9 +58,7 @@ public class ElfParser
     private readonly ImmutableArray<IProcessor> _pipeline = [
         new SectionProcessor(),
         new SymTableProcessor(),
-        //new RelocationProcessor(),
-        //new FunctionsProcessor(),
-        //new OperandReferenceProcessor(),
+        new RelocationProcessor(),
     ];
 
     public void TraversePipeline()
