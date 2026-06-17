@@ -21,16 +21,27 @@
     </UserControl.Resources>
     
     <UserControl.Styles>
-        <Style Selector="Border.rightPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"></Setter>
-            <Setter Property="BorderThickness" Value="0,0,1,0"></Setter>
-            <Setter Property="IsHitTestVisible" Value="False"></Setter>
+        <Style Selector="Border.RightPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
-        <Style Selector="Border.topPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"></Setter>
-            <Setter Property="BorderThickness" Value="0,0,0,1"></Setter>
-            <Setter Property="IsHitTestVisible" Value="False"></Setter>
+        <Style Selector="Border.TopPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
+        
+        <Style Selector="Button.TitleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"></Setter>
+            <Setter Property="VerticalContentAlignment" Value="Center"></Setter>
+            <Setter Property="Margin" Value="0"></Setter>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        
         <Style Selector="ListBox">
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
         </Style>
@@ -55,15 +66,62 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
-        <Border Grid.Row="0"
-                Classes="topPanel" Height="32" 
-                Background="{StaticResource Primary}">
-            <TextBlock HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="White"
-                       FontSize="12" 
-                       Text="Revbro — /Users/echo/Downloads/challenge"/>
-        </Border>
+        <Grid RowDefinitions="32,40,*">
+    
+            <!-- Title Bar -->
+            <Border Grid.Row="0"
+                    Background="Transparent">
+
+                <Grid ColumnDefinitions="96,*,96" ColumnSpacing="0">
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="White"
+                               FontSize="12" 
+                               Text="Revbro — /Users/echo/Downloads/challenge"/>
+
+                    <Grid Grid.Column="2" ColumnDefinitions="32,32,32" ColumnSpacing="0">
+                        
+                        <Button Grid.Column="0" Classes="TitleButton">
+                            _
+                        </Button>
+
+                        <Button Grid.Column="1" Classes="TitleButton">
+                            □
+                        </Button>
+
+                        <Button Grid.Column="2" Classes="TitleButton">
+                            ✕
+                        </Button>
+                    </Grid>
+
+                </Grid>
+            </Border>
+            
+            <!-- Search Bar -->
+            <Border Grid.Row="1"
+                    Classes="TopPanel">
+                <TextBox Width="300"
+                         HorizontalAlignment="Center"
+                         MinHeight="0" Height="30" 
+                         CornerRadius="6"
+                         IsReadOnly="False"
+                         VerticalContentAlignment="Center"
+                         BorderBrush="{StaticResource BorderSubtle}"
+                         PlaceholderText="Search a symbol, string, address..."
+                         Cursor="Ibeam"
+                         PlaceholderForeground="WhiteSmoke"
+                         Background="Transparent"
+                         MaxLines="1">
+                    <TextBox.InnerLeftContent>
+                        <Viewbox Margin="10,0,0,0" Width="18" Height="18" Stretch="Uniform">
+                            <Svg Path="/Assets/Icons/google/search.svg"/>
+                        </Viewbox>
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+            </Border>
+
+        </Grid>
+        
         
         <Grid Grid.Row="1" ColumnDefinitions="10*,60*,20*">
                 <Grid Grid.Column="0" Background="{StaticResource Secondary}">
@@ -121,7 +179,7 @@
                     </Grid>
                 </Grid>
         
-                <Border Grid.Column="0" Classes="rightPanel"/>
+                <Border Grid.Column="0" Classes="RightPanel"/>
         
                 <GridSplitter Grid.Column="0"
                               HorizontalAlignment="Right"
@@ -131,7 +189,7 @@
         
                 <Grid Grid.Column="1" ColumnDefinitions="*,*">
         
-                    <Border Grid.Column="0" Classes="rightPanel"/>
+                    <Border Grid.Column="0" Classes="RightPanel"/>
         
                     <GridSplitter Grid.Column="0"
                                   HorizontalAlignment="Right"
@@ -139,7 +197,7 @@
                                   Background="Transparent"
                                   ResizeDirection="Columns"/>
         
-                    <Border Grid.Column="1" Classes="rightPanel"/>
+                    <Border Grid.Column="1" Classes="RightPanel"/>
                 </Grid>
                 
                 <GridSplitter Grid.Column="1"
@@ -148,7 +206,7 @@
                               Background="Transparent"
                               ResizeDirection="Columns"/>
                 
-                <Border Grid.Column="2" Classes="rightPanel"/>
+                <Border Grid.Column="2" Classes="RightPanel"/>
         </Grid>
     </Grid>
 </UserControl>
