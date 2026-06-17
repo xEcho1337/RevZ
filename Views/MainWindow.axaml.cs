@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -65,7 +66,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ResizeSouth.IsVisible = false;
             ResizeSouthWest.IsVisible = false;
             ResizeSouthEast.IsVisible = false;
-            WindowChrome.CornerRadius = new Avalonia.CornerRadius(0);
+            WindowChrome.CornerRadius = new CornerRadius(0);
+
+            var control = this.GetControl<Border>("WindowChrome");
+            control?.BorderThickness = new Thickness(0);
         }
         else
         {

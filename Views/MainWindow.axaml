@@ -10,13 +10,13 @@
         CanResize="True"
         ExtendClientAreaToDecorationsHint="True"
         Background="Transparent"
-        TransparencyLevelHint="Transparent"
+        TransparencyLevelHint="AcrylicBlur"
         Title="Revbro">
     <Window.Resources>
         <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
         <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
         <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
-        <SolidColorBrush x:Key="WindowBorder" Color="#3d414a"/>
+        <SolidColorBrush x:Key="WindowBorder" Color="#333740"/>
         <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
         <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
         <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
@@ -85,13 +85,14 @@
         <Panel>
             <DockPanel LastChildFill="True">
                 <Grid RowDefinitions="32,40,*">
-                <!-- Shared Title Bar (button column hidden on macOS) -->
-                <Border x:Name="CustomTitleBar"
-                        Grid.Row="0"
-                        Background="Transparent"
-                        Classes="TopPanel"
-                        PointerPressed="Header_OnPointerPressed">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0">
+                    
+                    <!-- Shared Title Bar (button column hidden on macOS) -->
+                    <Border x:Name="CustomTitleBar"
+                            Grid.Row="0"
+                            Background="Transparent"
+                            Classes="TopPanel"
+                            PointerPressed="Header_OnPointerPressed">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0">
                         <Panel Grid.Column="0"
                                Width="72"
                                IsVisible="{Binding !IsMac}"/>
@@ -111,11 +112,11 @@
                                     CornerRadius="0,12,0,0"
                                     Click="CloseWindow">✕</Button>
                         </StackPanel>
-                    </Grid>
-                </Border>
+                        </Grid>
+                    </Border>
     
-                <!-- Search Bar (workspace only) -->
-                <Border Grid.Row="1"
+                    <!-- Search Bar (workspace only) -->
+                    <Border Grid.Row="1"
                         Classes="TopPanel"
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
@@ -187,18 +188,18 @@
                     </StackPanel>
                 </Border>
     
-                <!-- Content Area -->
-                <Grid Grid.Row="2">
-                    <Grid IsVisible="{Binding IsWelcomeOpen}">
-                        <views:WelcomeView/>
+                    <!-- Content Area -->
+                    <Grid Grid.Row="2">
+                        <Grid IsVisible="{Binding IsWelcomeOpen}">
+                            <views:WelcomeView/>
+                        </Grid>
+        
+                        <Grid IsVisible="{Binding IsWorkSpaceOpen}">
+                            <views:WorkspaceView/>
+                        </Grid>
                     </Grid>
     
-                    <Grid IsVisible="{Binding IsWorkSpaceOpen}">
-                        <views:WorkspaceView/>
-                    </Grid>
                 </Grid>
-    
-            </Grid>
             </DockPanel>
 
             <!-- Resize handles (hidden on macOS) -->
