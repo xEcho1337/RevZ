@@ -44,9 +44,7 @@ public sealed class TreeNode
 public partial class WorkspaceView : UserControl
 {
     private Decompiler? _decompiler;
-
-    public ObservableCollection<TreeNode> Nodes = [];
-
+    
     public WorkspaceView()
     {
         InitializeComponent();
@@ -54,7 +52,7 @@ public partial class WorkspaceView : UserControl
 
     public void SetDecompiler(Decompiler decompiler)
     {
-        FunctionsTree.ItemsSource = new List<TreeNode>();
+        var nodes = new List<TreeNode>();
         _decompiler = decompiler;
 
         var rootNode = new TreeNode
@@ -97,8 +95,8 @@ public partial class WorkspaceView : UserControl
                 rootNode.Children.Add(sectionNode);
         }
         
-        Nodes.Add(rootNode);
-        FunctionsTree.ItemsSource = Nodes;
+        nodes.Add(rootNode);
+        FunctionsTree.ItemsSource = nodes;
         
         PopulateDisassembly(decompiler);
     }
