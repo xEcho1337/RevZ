@@ -62,6 +62,12 @@
                           Padding="0"
                           SelectionChanged="FunctionSelected">
 
+                    <TreeView.Styles>
+                        <Style Selector="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="True"/>
+                        </Style>
+                    </TreeView.Styles>
+
                     <TreeView.ItemTemplate>
 
                         <TreeDataTemplate 
