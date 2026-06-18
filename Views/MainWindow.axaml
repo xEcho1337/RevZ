@@ -207,16 +207,15 @@
                     <!-- Content Area -->
                     <Grid Grid.Row="2" Background="#0d1116">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="{Binding FunctionsColWidth}" MinWidth="180"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="{Binding AgentColWidth}" MinWidth="200"/>
                         </Grid.ColumnDefinitions>
 
                         <!-- Functions Panel (Col 0) -->
                         <Border Grid.Column="0"
-                                MinWidth="180"
                                 IsVisible="{Binding IsFunctionsOpen}"
                                 Classes="RightPanel">
                             <Grid Background="{StaticResource Secondary}">
@@ -271,7 +270,7 @@
                             <Border Grid.Column="0"
                                     Classes="RightPanel"
                                     MinWidth="100"
-                                    IsVisible="{Binding IsDisassemblyOpen}">
+                                    IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DisassemblyToolView x:Name="DisassemblyView"/>
                             </Border>
 
@@ -279,11 +278,11 @@
                                           Width="4"
                                           Background="Transparent"
                                           ResizeDirection="Columns"
-                                          IsVisible="{Binding AreDisassemblyAndDecompilerOpen}"/>
+                                          IsVisible="{Binding IsWorkSpaceOpen}"/>
 
                             <Border Grid.Column="2"
                                     MinWidth="100"
-                                    IsVisible="{Binding IsDecompilerOpen}">
+                                    IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DecompilerToolView/>
                             </Border>
                         </Grid>
@@ -297,7 +296,8 @@
 
                         <!-- Agent Panel (Col 4) -->
                         <Border Grid.Column="4"
-                                MinWidth="200"
+                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="1,0,0,0"
                                 IsVisible="{Binding IsAgentOpen}">
                             <panels:ChatToolView/>
                         </Border>

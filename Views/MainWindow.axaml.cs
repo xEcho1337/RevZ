@@ -137,9 +137,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool IsWelcomeOpen => !HasFileLoaded;
     public bool AreDisassemblyAndDecompilerOpen => IsDisassemblyOpen && IsDecompilerOpen;
 
+    public GridLength FunctionsColWidth => IsFunctionsOpen ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+    public GridLength AgentColWidth => IsAgentOpen ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+
     private void FirePanelStateChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsColWidth)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentColWidth)));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -209,16 +214,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)
     {
         IsFunctionsOpen = !IsFunctionsOpen;
-    }
-
-    private void ToggleDisassemblyPanel(object? sender, RoutedEventArgs e)
-    {
-        IsDisassemblyOpen = !IsDisassemblyOpen;
-    }
-
-    private void ToggleDecompilerPanel(object? sender, RoutedEventArgs e)
-    {
-        IsDecompilerOpen = !IsDecompilerOpen;
     }
 
     private void ToggleAgentPanel(object? sender, RoutedEventArgs e)
