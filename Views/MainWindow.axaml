@@ -14,18 +14,6 @@
         Background="Transparent"
         TransparencyLevelHint="AcrylicBlur"
         Title="Revbro">
-    <Window.Resources>
-        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
-        <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
-        <SolidColorBrush x:Key="WindowBorder" Color="#333740"/>
-        <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
-        <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
-        <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
-        <SolidColorBrush x:Key="Secondary" Color="#010409"/>
-        <SolidColorBrush x:Key="Third" Color="#0d1117"/>
-    </Window.Resources>
-
     <Window.Styles>
         <Style Selector="Border.RightPanel">
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
@@ -79,7 +67,7 @@
     </Window.Styles>
 
     <Border x:Name="WindowChrome" 
-            CornerRadius="12" 
+            CornerRadius="10" 
             ClipToBounds="True"
             BorderThickness="1" 
             BorderBrush="{StaticResource WindowBorder}" 

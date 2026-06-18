@@ -4,14 +4,7 @@
              xmlns:panels="using:Revbro.Views.Panels"
              x:Class="Revbro.Views.Panels.DecompilerToolView"
              x:DataType="panels:DecompilerToolView"
-             Background="#0D1117" Foreground="White">
-
-    <UserControl.Resources>
-        <SolidColorBrush x:Key="TabActiveBg" Color="#0D1117"/>
-        <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
-        <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>
-        <SolidColorBrush x:Key="TabHoverBg" Color="#1C2128"/>
-    </UserControl.Resources>
+             Background="{StaticResource Third}" Foreground="White">
 
     <UserControl.Styles>
         <Style Selector="Button.CloseTabButton">
@@ -34,7 +27,7 @@
         <Border Grid.Row="0"
                 BorderBrush="{StaticResource TabBorder}"
                 BorderThickness="0,0,0,1"
-                Background="#0D1117">
+                Background="{StaticResource Third}">
             <ScrollViewer HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="TabsControl"

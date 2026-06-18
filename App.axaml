@@ -9,13 +9,25 @@
 
              <Application.Resources>
                  <FontFamily x:Key="CodeFont">avares://Revbro/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                 
                  <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
+                 <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
+                 <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
+                 <SolidColorBrush x:Key="WindowBorder" Color="#333740"/>
+                 <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
+                 <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
+                 <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
+                 <SolidColorBrush x:Key="Secondary" Color="#010409"/>
+                 <SolidColorBrush x:Key="Third" Color="#0d1117"/>
+                 
                  <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
                  <SolidColorBrush x:Key="Surface" Color="#121212"/>
-                 <SolidColorBrush x:Key="SurfaceHover" Color="#2a2a2a"/>
                  <SolidColorBrush x:Key="Accent" Color="#007acc"/>
                  <SolidColorBrush x:Key="Comment" Color="#6A9955"></SolidColorBrush>
                  <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
+                 <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
+                 <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>
+                 <SolidColorBrush x:Key="TabHoverBg" Color="#1C2128"/>
     
                  <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
                      <TextBlock Text="{Binding Name}" 

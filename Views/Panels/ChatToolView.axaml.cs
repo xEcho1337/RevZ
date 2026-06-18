@@ -9,18 +9,11 @@ namespace Revbro.Views.Panels;
 
 public partial class ChatToolView : UserControl
 {
-    private ScrollViewer? _scroll;
-    private ItemsControl? _items;
-    private TextBox? _input;
-
     public ChatToolView()
     {
         InitializeComponent();
 
         DataContextChanged += ChatToolView_DataContextChanged;
-        _scroll = this.FindControl<ScrollViewer>("MessagesScroll");
-        _items = this.FindControl<ItemsControl>("MessagesPanel");
-        _input = this.FindControl<TextBox>("InputBox");
     }
 
     private void ChatToolView_DataContextChanged(object? sender, EventArgs e)
@@ -38,11 +31,11 @@ public partial class ChatToolView : UserControl
         {
             try
             {
-                if (_items == null || _scroll == null) return;
-                var count = _items.Items?.Count ?? 0;
+                if (MessagesPanel == null || MessagesScroll == null) return;
+                var count = MessagesPanel.Items?.Count ?? 0;
                 if (count == 0) return;
 
-                var container = _items.ContainerFromIndex(count - 1) as Control;
+                var container = MessagesPanel.ContainerFromIndex(count - 1) as Control;
                 container?.BringIntoView();
             }
             catch

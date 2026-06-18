@@ -8,13 +8,6 @@
              x:Class="Revbro.Views.WorkspaceView"
              Background="#0d1116">
 
-    <UserControl.Resources>
-        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-        <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
-        <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
-        <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
-    </UserControl.Resources>
-
     <UserControl.Styles>
         <Style Selector="ListBox">
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
@@ -83,7 +76,7 @@
                                 </Viewbox>
 
                                 <TextBlock Text="{Binding Name}"
-                                           FontSize="12"
+                                           FontSize="14"
                                            Foreground="{StaticResource TextPrimary}"
                                            TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center"/>

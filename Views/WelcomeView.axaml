@@ -9,10 +9,6 @@
              x:Class="Revbro.Views.WelcomeView"
              x:DataType="views:MainWindow">
 
-    <UserControl.Resources>
-        <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-    </UserControl.Resources>
-
     <UserControl.Styles>
         <Style Selector="Button.ide">
             <Setter Property="Padding" Value="8,0"/>
