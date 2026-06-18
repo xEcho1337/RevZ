@@ -1,17 +1,49 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Revbro.Core;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Elf.Parser;
+using Revbro.Core.Elf.Section;
 using Revbro.Core.Utils;
 using Revbro.Utils;
 
 namespace Revbro.Views;
+
+public record FunctionItem(string Name, ulong Address);
+
+public enum NodeKind
+{
+    Challenge,
+    Section,
+    Function
+}
+
+public sealed class TreeNode
+{
+    public required string Name { get; init; }
+    public required NodeKind Kind { get; init; }
+
+    public string IconPath =>
+        Kind switch
+        {
+            NodeKind.Challenge => "/Assets/Icons/google/code.svg",
+            NodeKind.Section => "/Assets/Icons/google/folder.svg",
+            NodeKind.Function => "/Assets/Icons/google/braces.svg",
+            _ => "/Assets/Icons/google/help.svg"
+        };
+    
+    public ObservableCollection<TreeNode> Children { get; } = [];
+    public object? Payload { get; init; }
+}
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
@@ -19,6 +51,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
+
+    private Decompiler? _decompiler;
+
+    private bool _hasFileLoaded;
+    public bool HasFileLoaded
+    {
+        get => _hasFileLoaded;
+        private set
+        {
+            if (_hasFileLoaded == value) return;
+            _hasFileLoaded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasFileLoaded)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWelcomeOpen)));
+        }
+    }
 
     public string TitleBarText
     {
@@ -30,26 +78,69 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     } = "Revbro";
 
-    public ViewType CurrentView
+    private bool _isFunctionsOpen;
+    public bool IsFunctionsOpen
     {
-        get;
+        get => _isFunctionsOpen;
         set
         {
-            if (field == value) return;
-            
-            field = value;
-            
-            if (field == ViewType.Welcome)
-                TitleBarText = "Revbro";
-            
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentView)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWelcomeOpen)));
+            if (_isFunctionsOpen == value) return;
+            _isFunctionsOpen = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFunctionsOpen)));
+            FirePanelStateChanged();
         }
-    } = ViewType.Welcome;
+    }
 
-    public bool IsWorkSpaceOpen => CurrentView == ViewType.Workspace;
-    public bool IsWelcomeOpen => CurrentView == ViewType.Welcome;
+    private bool _isDisassemblyOpen;
+    public bool IsDisassemblyOpen
+    {
+        get => _isDisassemblyOpen;
+        set
+        {
+            if (_isDisassemblyOpen == value) return;
+            _isDisassemblyOpen = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDisassemblyOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
+            FirePanelStateChanged();
+        }
+    }
+
+    private bool _isDecompilerOpen;
+    public bool IsDecompilerOpen
+    {
+        get => _isDecompilerOpen;
+        set
+        {
+            if (_isDecompilerOpen == value) return;
+            _isDecompilerOpen = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDecompilerOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
+            FirePanelStateChanged();
+        }
+    }
+
+    private bool _isAgentOpen;
+    public bool IsAgentOpen
+    {
+        get => _isAgentOpen;
+        set
+        {
+            if (_isAgentOpen == value) return;
+            _isAgentOpen = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
+            FirePanelStateChanged();
+        }
+    }
+
+    public bool AnyPanelOpen => IsFunctionsOpen || IsDisassemblyOpen || IsDecompilerOpen || IsAgentOpen;
+    public bool IsWorkSpaceOpen => HasFileLoaded;
+    public bool IsWelcomeOpen => !HasFileLoaded;
+    public bool AreDisassemblyAndDecompilerOpen => IsDisassemblyOpen && IsDecompilerOpen;
+
+    private void FirePanelStateChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -113,6 +204,30 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ResizeSouthWestHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthWest, e);
     private void ResizeSouthEastHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthEast, e);
 
+    // ── Panel toggles ──────────────────────────────────────────
+
+    private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)
+    {
+        IsFunctionsOpen = !IsFunctionsOpen;
+    }
+
+    private void ToggleDisassemblyPanel(object? sender, RoutedEventArgs e)
+    {
+        IsDisassemblyOpen = !IsDisassemblyOpen;
+    }
+
+    private void ToggleDecompilerPanel(object? sender, RoutedEventArgs e)
+    {
+        IsDecompilerOpen = !IsDecompilerOpen;
+    }
+
+    private void ToggleAgentPanel(object? sender, RoutedEventArgs e)
+    {
+        IsAgentOpen = !IsAgentOpen;
+    }
+
+    // ── File operations ─────────────────────────────────────────
+
     public async void OpenFile(object? sender, RoutedEventArgs e)
     {
         var path = await FileUtils.OpenFileAsync();
@@ -174,6 +289,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             LoadWorkspace(file);
     }
 
+    // ── Workspace loading ───────────────────────────────────────
+
     private void LoadWorkspace(RecentFile file)
     {
         if (!file.Parser.HasRunPipeline)
@@ -181,16 +298,202 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             file.Parser.TraversePipeline();
             var decompiler = file.Parser.GetDecompiler();
             decompiler.Disassemble();
-            WorkspacePanel.SetDecompiler(decompiler);
+            SetDecompiler(decompiler);
         }
 
         TitleBarText = $"Revbro — {file.Path}";
-        CurrentView = ViewType.Workspace;
+        ShowAllPanels();
+        HasFileLoaded = true;
     }
 
-    public enum ViewType
+    private void ShowAllPanels()
     {
-        Workspace = 0,
-        Welcome = 1
+        IsFunctionsOpen = true;
+        IsDisassemblyOpen = true;
+        IsDecompilerOpen = true;
+        IsAgentOpen = true;
+    }
+
+    // ── Decompiler wiring (ex-WorkspaceView) ────────────────────
+
+    public void SetDecompiler(Decompiler decompiler)
+    {
+        var nodes = new List<TreeNode>();
+        _decompiler = decompiler;
+
+        var rootNode = new TreeNode
+        {
+            Name = Path.GetFileNameWithoutExtension(decompiler.File.Path),
+            Kind = NodeKind.Challenge,
+        };
+        var sections = decompiler.File.Sections;
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            if (section.Header.Size == 0)
+                continue;
+
+            var sectionNode = new TreeNode
+            {
+                Name = section.Name,
+                Kind = NodeKind.Section
+            };
+            
+            var sectionFuncs = decompiler.Asm
+                .Select(k => k.Key)
+                .Where(k => k.SectionIndex == i)
+                .ToList();
+
+            foreach (var function in sectionFuncs)
+            {
+                var funcNode = new TreeNode
+                {
+                    Name = function.Name,
+                    Kind = NodeKind.Function,
+                    Payload = new FunctionItem(function.Name, function.Address)
+                };
+                
+                sectionNode.Children.Add(funcNode);
+            }
+            
+            if (sectionFuncs.Count > 0)
+                rootNode.Children.Add(sectionNode);
+        }
+        
+        nodes.Add(rootNode);
+        FunctionsTree.ItemsSource = nodes;
+        
+        PopulateDisassembly(decompiler);
+    }
+
+    private void FunctionSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_decompiler is null)
+            return;
+
+        if (FunctionsTree.SelectedItem is not TreeNode node)
+            return;
+
+        if (node.Kind != NodeKind.Function)
+            return;
+
+        if (node.Payload is FunctionItem item)
+            DisassemblyView.ScrollToFunction(item.Name);
+    }
+
+    private void PopulateDisassembly(Decompiler decompiler)
+    {
+        var displayList = new List<DisassemblyEntry>();
+
+        var sections = decompiler.File.Sections;
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            if (section.Header.Size == 0)
+                continue;
+
+            var isExec = (section.Header.Flags & 0x4) != 0;
+            if (isExec)
+            {
+                displayList.Add(new CommentEntry
+                {
+                    Address = section.Header.Address - 1,
+                    Value = section.Name
+                });
+
+                foreach (var (func, instructions) in decompiler.Asm)
+                {
+                    if (func.SectionIndex != i)
+                        continue;
+
+                    displayList.AddRange(
+                        instructions.Select(ins => new InstructionEntry
+                        {
+                            Address = ins.Address,
+                            Instruction = ins
+                        })
+                    );
+                }
+            }
+            else
+            {
+                if (section.Header.Address == 0 || section.Data.Length == 0)
+                    continue;
+
+                var commentAddress = section.Header.Address > 0
+                    ? section.Header.Address - 1
+                    : section.Header.Address;
+
+                displayList.Add(new CommentEntry
+                {
+                    Address = commentAddress,
+                    Value = $"{section.Name} (data)"
+                });
+
+                displayList.AddRange(BuildDataEntries(section));
+            }
+        }
+
+        foreach (var func in decompiler.File.GetFunctions())
+        {
+            displayList.Add(new FunctionEntry
+            {
+                Address = func.Address,
+                Name = func.Name
+            });
+        }
+
+        var sortedList = displayList
+            .OrderBy(e => e.Address)
+            .ThenBy(e => e is FunctionEntry ? 0 : 1)
+            .ToList();
+
+        DisassemblyView.SetItems(sortedList);
+    }
+
+    private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)
+    {
+        var data = section.Data;
+        var baseAddress = section.Header.Address;
+        var offset = 0;
+
+        while (offset < data.Length)
+        {
+            if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
+            {
+                var consumed = text.Length + 1;
+                var escaped = TextEscaper.StringLiteral(text);
+
+                yield return new DataEntry
+                {
+                    Address = baseAddress + (ulong)offset,
+                    Text = $".string \"{escaped}\"",
+                    IsString = true
+                };
+
+                offset += consumed;
+                continue;
+            }
+
+            var count = Math.Min(16, data.Length - offset);
+            var bytes = new StringBuilder();
+
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) bytes.Append(", ");
+                bytes.Append($"0x{data[offset + i]:X2}");
+            }
+
+            yield return new DataEntry
+            {
+                Address = baseAddress + (ulong)offset,
+                Text = $".byte {bytes}",
+                IsString = false
+            };
+
+            offset += count;
+        }
     }
 }

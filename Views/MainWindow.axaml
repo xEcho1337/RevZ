@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:Revbro.Views"
+        xmlns:panels="clr-namespace:Revbro.Views.Panels"
         x:Class="Revbro.Views.MainWindow"
         x:Name="Root"
         x:DataType="views:MainWindow"
@@ -18,6 +19,11 @@
         <Style Selector="Border.TopPanel">
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+
+        <Style Selector="Border.BottomPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
         </Style>
 
         <Style Selector="Button.TitleButton">
@@ -38,6 +44,21 @@
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+        
+        <Style Selector="Button.SmallButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="5,0"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+
+        <Style Selector="Button.SmallButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
         </Style>
 
         <Style Selector="Button.CloseButton:pointerover /template/ ContentPresenter">
@@ -60,6 +81,33 @@
             <Setter Property="Background" Value="#181B21"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
+
+        <Style Selector="TreeView">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+        </Style>
+
+        <Style Selector="TreeViewItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+
+        <Style Selector="TreeViewItem:pointerover">
+            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+        </Style>
+
+        <Style Selector="TreeViewItem:selected">
+            <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
+        </Style>
+
+        <Style Selector="Border.RightPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+        </Style>
     </Window.Styles>
 
     <Border x:Name="WindowChrome" 
@@ -70,9 +118,9 @@
             Background="#0E1116">
         <Panel>
             <DockPanel LastChildFill="True">
-                <Grid RowDefinitions="32,40,*">
+                <Grid RowDefinitions="32,Auto,*,32">
                     
-                    <!-- Shared Title Bar (button column hidden on macOS) -->
+                    <!-- Shared Title Bar -->
                     <Border x:Name="CustomTitleBar"
                             Grid.Row="0"
                             Background="Transparent"
@@ -101,90 +149,196 @@
                         </Grid>
                     </Border>
     
-                    <!-- Search Bar (workspace only) -->
+                    <!-- Search Bar (only with file) -->
                     <Border Grid.Row="1"
                         Classes="TopPanel"
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
-                    <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
-                        <Button Classes="ToolButton">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-    
-                                <Viewbox Width="16"
-                                         Height="16"
-                                         Stretch="Uniform">
-                                    <Svg Path="/Assets/Icons/google/settings.svg"/>
-                                </Viewbox>
-    
-                                <TextBlock Text="Settings"
-                                           VerticalAlignment="Center"/>
-    
-                            </StackPanel>
-                        </Button>
-                        
-                        <Button Classes="ToolButton" Click="OpenFileAndShow">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-    
-                                <Viewbox Width="16"
-                                         Height="16"
-                                         Stretch="Uniform">
-                                    <Svg Path="/Assets/Icons/google/folder.svg"/>
-                                </Viewbox>
-    
-                                <TextBlock Text="Open"
-                                           VerticalAlignment="Center"/>
-    
-                            </StackPanel>
-                        </Button>
-                        
-                        <Button Classes="ToolButton">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-    
-                                <Viewbox Width="16"
-                                         Height="16"
-                                         Stretch="Uniform">
-                                    <Svg Path="/Assets/Icons/google/save.svg"/>
-                                </Viewbox>
-    
-                                <TextBlock Text="Save"
-                                           VerticalAlignment="Center"/>
-    
-                            </StackPanel>
-                        </Button>
-                        
-                        <TextBox Width="300"
-                                 HorizontalAlignment="Center"
-                                 MinHeight="0" Height="30"
-                                 CornerRadius="6"
-                                 IsReadOnly="False"
-                                 VerticalContentAlignment="Center"
-                                 BorderBrush="{StaticResource BorderSubtle}"
-                                 PlaceholderText="Search a symbol, string, address..."
-                                 Padding="5,0,0,0"
-                                 Cursor="Ibeam"
-                                 PlaceholderForeground="WhiteSmoke"
-                                 Background="Transparent"
-                                 MaxLines="1">
-                            <TextBox.InnerLeftContent>
-                                <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
-                                    <Svg Path="/Assets/Icons/google/search.svg"/>
-                                </Viewbox>
-                            </TextBox.InnerLeftContent>
-                        </TextBox>
-                    </StackPanel>
-                </Border>
+                        <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
+                            <Button Classes="ToolButton">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/settings.svg"/>
+                                    </Viewbox>
+                                    <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            
+                            <Button Classes="ToolButton" Click="OpenFileAndShow">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/folder.svg"/>
+                                    </Viewbox>
+                                    <TextBlock Text="Open" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            
+                            <Button Classes="ToolButton">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/save.svg"/>
+                                    </Viewbox>
+                                    <TextBlock Text="Save" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            
+                            <TextBox Width="300"
+                                     HorizontalAlignment="Center"
+                                     MinHeight="0" Height="30"
+                                     CornerRadius="6"
+                                     IsReadOnly="False"
+                                     VerticalContentAlignment="Center"
+                                     BorderBrush="{StaticResource BorderSubtle}"
+                                     PlaceholderText="Search a symbol, string, address..."
+                                     Padding="5,0,0,0"
+                                     Cursor="Ibeam"
+                                     PlaceholderForeground="WhiteSmoke"
+                                     Background="Transparent"
+                                     MaxLines="1">
+                                <TextBox.InnerLeftContent>
+                                    <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/search.svg"/>
+                                    </Viewbox>
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                    </Border>
     
                     <!-- Content Area -->
-                    <Grid Grid.Row="2">
-                        <Grid IsVisible="{Binding IsWelcomeOpen}">
-                            <views:WelcomeView/>
+                    <Grid Grid.Row="2" Background="#0d1116">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Functions Panel (Col 0) -->
+                        <Border Grid.Column="0"
+                                MinWidth="180"
+                                IsVisible="{Binding IsFunctionsOpen}"
+                                Classes="RightPanel">
+                            <Grid Background="{StaticResource Secondary}">
+                                <TreeView x:Name="FunctionsTree"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          Padding="0"
+                                          SelectionChanged="FunctionSelected">
+                                    <TreeView.Styles>
+                                        <Style Selector="TreeViewItem">
+                                            <Setter Property="IsExpanded" Value="True"/>
+                                        </Style>
+                                    </TreeView.Styles>
+                                    <TreeView.ItemTemplate>
+                                        <TreeDataTemplate 
+                                            x:DataType="views:TreeNode"
+                                            ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Viewbox Width="14" Height="14">
+                                                    <Svg Path="{Binding IconPath}"/>
+                                                </Viewbox>
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="14"
+                                                           Foreground="{StaticResource TextPrimary}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </TreeDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                            </Grid>
+                        </Border>
+
+                        <!-- Splitter 1 -->
+                        <GridSplitter Grid.Column="1"
+                                      Width="4"
+                                      Background="Transparent"
+                                      ResizeDirection="Columns"
+                                      IsVisible="{Binding IsFunctionsOpen}"/>
+
+                        <!-- Center: WelcomeView (no file) OR Disassembly|Decompiler (file) (Col 2) -->
+                        <views:WelcomeView Grid.Column="2"
+                                           IsVisible="{Binding IsWelcomeOpen}"/>
+
+                        <Grid Grid.Column="2" IsVisible="{Binding IsWorkSpaceOpen}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Classes="RightPanel"
+                                    MinWidth="100"
+                                    IsVisible="{Binding IsDisassemblyOpen}">
+                                <panels:DisassemblyToolView x:Name="DisassemblyView"/>
+                            </Border>
+
+                            <GridSplitter Grid.Column="1"
+                                          Width="4"
+                                          Background="Transparent"
+                                          ResizeDirection="Columns"
+                                          IsVisible="{Binding AreDisassemblyAndDecompilerOpen}"/>
+
+                            <Border Grid.Column="2"
+                                    MinWidth="100"
+                                    IsVisible="{Binding IsDecompilerOpen}">
+                                <panels:DecompilerToolView/>
+                            </Border>
                         </Grid>
-        
-                    <Grid IsVisible="{Binding IsWorkSpaceOpen}">
-                        <views:WorkspaceView x:Name="WorkspacePanel"/>
-                    </Grid>
+
+                        <!-- Splitter 2 -->
+                        <GridSplitter Grid.Column="3"
+                                      Width="4"
+                                      Background="Transparent"
+                                      ResizeDirection="Columns"
+                                      IsVisible="{Binding IsAgentOpen}"/>
+
+                        <!-- Agent Panel (Col 4) -->
+                        <Border Grid.Column="4"
+                                MinWidth="200"
+                                IsVisible="{Binding IsAgentOpen}">
+                            <panels:ChatToolView/>
+                        </Border>
                     </Grid>
     
+                    <!-- Bottom Toolbar -->
+                    <Border x:Name="BottomToolsBar"
+                            Grid.Row="3"
+                            Background="Transparent"
+                            Classes="BottomPanel"
+                            PointerPressed="Header_OnPointerPressed">
+                        
+                        <Grid ColumnDefinitions="*,*">
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        Spacing="3">
+                                <Button Classes="SmallButton"
+                                        IsVisible="{Binding !IsMac}"
+                                        Click="ToggleFunctionsPanel">
+                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/braces.svg"/>
+                                    </Viewbox>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Right"
+                                        Spacing="3">
+                                <Button Classes="SmallButton"
+                                        IsVisible="{Binding !IsMac}"
+                                        Click="ToggleAgentPanel">
+                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                        <Svg Path="/Assets/Icons/google/ai.svg"/>
+                                    </Viewbox>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </Grid>
             </DockPanel>
 

@@ -14,33 +14,6 @@ using Revbro.Core.Utils;
 
 namespace Revbro.Views;
 
-public record FunctionItem(string Name, ulong Address);
-
-public enum NodeKind
-{
-    Challenge,
-    Section,
-    Function
-}
-
-public sealed class TreeNode
-{
-    public required string Name { get; init; }
-    public required NodeKind Kind { get; init; }
-
-    public string IconPath =>
-        Kind switch
-        {
-            NodeKind.Challenge => "/Assets/Icons/google/code.svg",
-            NodeKind.Section => "/Assets/Icons/google/folder.svg",
-            NodeKind.Function => "/Assets/Icons/google/braces.svg",
-            _ => "/Assets/Icons/google/help.svg"
-        };
-    
-    public ObservableCollection<TreeNode> Children { get; } = new();
-    public object? Payload { get; init; }
-}
-
 public partial class WorkspaceView : UserControl
 {
     private Decompiler? _decompiler;
