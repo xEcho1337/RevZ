@@ -26,7 +26,6 @@ public partial class ChatToolView : UserControl
 
     private void Messages_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // Scroll to bottom when new item added
         Dispatcher.UIThread.Post(() =>
         {
             try

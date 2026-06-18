@@ -9,6 +9,11 @@
              Background="#0d1116">
 
     <UserControl.Styles>
+        <Style Selector="Border.RightPanel">
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+        </Style>
+        
         <Style Selector="ListBox">
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
         </Style>
@@ -39,7 +44,8 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="20*" MinWidth="180"/>
-            <ColumnDefinition Width="80*" MinWidth="300"/>
+            <ColumnDefinition Width="60*" MinWidth="300"/>
+            <ColumnDefinition Width="20*" MinWidth="100"/>
         </Grid.ColumnDefinitions>
         
         <!-- Functions list -->
@@ -124,7 +130,7 @@
             </Border>
         </Grid>
         
-        <!-- AI Agent 
+        <!-- AI Agent -->
         <GridSplitter Grid.Column="1"
                       HorizontalAlignment="Right"
                       Width="4"
@@ -132,8 +138,9 @@
                       ResizeDirection="Columns"/>
 
         <Border Grid.Column="2" Classes="RightPanel"
-                CornerRadius="0,0,15,0"
-                MinWidth="50"/>
-                -->
+                MinWidth="50">
+            <panels:ChatToolView />
+        </Border>
+
     </Grid>
 </UserControl>

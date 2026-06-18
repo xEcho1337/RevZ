@@ -85,7 +85,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    private void MaximizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void MaximizeWindow(object? sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowChrome.CornerRadius = new CornerRadius(10);
+            WindowState = WindowState.Normal;
+        }
+        else
+        {
+            WindowChrome.CornerRadius = new CornerRadius(0);
+            WindowState = WindowState.Maximized;
+        }
+    }
+
     private void CloseWindow(object? sender, RoutedEventArgs e) => Close();
 
     private void Header_OnPointerPressed(object? sender, PointerPressedEventArgs e)

@@ -15,10 +15,6 @@
         TransparencyLevelHint="AcrylicBlur"
         Title="Revbro">
     <Window.Styles>
-        <Style Selector="Border.RightPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
-        </Style>
         <Style Selector="Border.TopPanel">
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>

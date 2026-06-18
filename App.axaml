@@ -54,5 +54,19 @@
         <FluentTheme />
         <dockThemes:DockFluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+
+        <Style Selector="TextBox.chatInput /template/ TextPresenter,
+                       TextBox.chatInput:pointerover /template/ TextPresenter,
+                       TextBox.chatInput:focus /template/ TextPresenter,
+                       TextBox.chatInput:pressed /template/ TextPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="TextBox.chatInput /template/ Border#border,
+                       TextBox.chatInput:pointerover /template/ Border#border,
+                       TextBox.chatInput:focus /template/ Border#border,
+                       TextBox.chatInput:pressed /template/ Border#border">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
     </Application.Styles>
 </Application>

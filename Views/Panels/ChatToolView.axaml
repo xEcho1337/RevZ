@@ -13,8 +13,8 @@
         <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />
         <local:BoolToAlignmentConverter x:Key="BoolToAlignmentConverter" />
     </UserControl.Resources>
-    
-    <Grid RowDefinitions="*, Auto" Margin="-1">
+
+    <Grid RowDefinitions="*, Auto">
         <ScrollViewer Name="MessagesScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl Name="MessagesPanel" ItemsSource="{Binding ViewModel.Messages}">
                 <ItemsControl.ItemTemplate>
@@ -36,24 +36,27 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </ScrollViewer>
-        
-        <TextBox x:Name="InputBox" 
-                 Grid.Row="1" 
-                 Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                 AcceptsReturn="False" 
-                 HorizontalAlignment="Stretch"
-                 BorderBrush="#23262D"
-                 Background="Transparent"
-                 PlaceholderForeground="#808080"
-                 FontSize="12"
-                 FontFamily="{StaticResource CodeFont}"
-                 PlaceholderText="Type your task..."
-                 VerticalAlignment="Center" 
-                 MinHeight="80" 
-                 Margin="0"
-                 CornerRadius="0"
-                 KeyDown="InputBox_OnKeyDown" />
-        
+
+        <Border Grid.Row="1"
+                BorderBrush="#23262D"
+                BorderThickness="0,1,0,0">
+            <TextBox x:Name="InputBox" 
+                     Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                     AcceptsReturn="False" 
+                     HorizontalAlignment="Stretch"
+                     BorderThickness="0"
+                     Background="Transparent"
+                     PlaceholderForeground="#808080"
+                     FontSize="12"
+                     FontFamily="{StaticResource CodeFont}"
+                     PlaceholderText="Type your task..."
+                     VerticalAlignment="Center" 
+                     MinHeight="80" 
+                     Margin="0"
+                     KeyDown="InputBox_OnKeyDown">
+            </TextBox>
+        </Border>
+
         <Border Grid.Row="1"
                 Margin="0,40,0,0"
                 Padding="6"
