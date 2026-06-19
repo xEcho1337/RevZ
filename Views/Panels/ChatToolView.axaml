@@ -47,6 +47,7 @@
                      BorderThickness="0"
                      Background="Transparent"
                      PlaceholderForeground="#808080"
+                     TextWrapping="Wrap"
                      FontSize="12"
                      FontFamily="{StaticResource CodeFont}"
                      PlaceholderText="Type your task..."
