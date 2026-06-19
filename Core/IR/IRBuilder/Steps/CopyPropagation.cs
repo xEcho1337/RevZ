@@ -1,4 +1,4 @@
-using System;
+using System.Diagnostics;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
@@ -16,8 +16,7 @@ public static class CopyPropagation
                 foreach (var used in copy.Result.UsedBy.ToArray())
                     used.UpdateOperand(copy.Result, copy.Src);
 
-                Console.WriteLine($"CopyP {function.Name}: {copy.Result} = {instr.GetType().Name}");
-                copy.Result.UsedBy.Clear();
+                Debug.Assert(copy.Result.UsedBy.Count == 0, "UsedBy should be zero");
             }
         }
     }

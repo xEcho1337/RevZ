@@ -52,12 +52,12 @@ public abstract class IRBuilder
         values.Add(new InitialRegisterValue(reg, version, type_info));
         return (InitialRegisterValue)values[^1];
     }
-    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, (BasicBlock, Value)[] inputs, SourceInfo address)
+    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
     {
         var name = $"phi_{reg_name}";
         var v = CreateNamedValue(name, type_info);
 
-        block.Add((new Phi(v, inputs), address));
+        block.Add((new Phi(v, blocks, inputs), address));
         return v;
     }
 
@@ -105,7 +105,15 @@ public abstract class IRBuilder
             // Create Phi
             default:
                 TypeInfo type = all_types_equal ? reg_list.First().Item2.Type : new UnknownType(max_type_size);
-                v = CreatePhiInstruction(reg.ToString(), type, reg_list.ToArray(), address);
+                v = CreatePhiInstruction(
+                    reg.ToString(),
+                    type,
+                    reg_list
+                        .Select(i => i.Item1).ToArray(),
+                    reg_list
+                        .Select(i => i.Item2).ToArray(),
+                    address
+                );
                 break;
         }
 

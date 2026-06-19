@@ -11,11 +11,10 @@ public static class ConstantPropagation
             if (_val is not Const v)
                 return;
 
-            foreach (var used in v.UsedBy)
+            foreach (var used in v.UsedBy.ToArray())
                 used.UpdateOperand(v, v);
 
             Console.WriteLine("AA");
-            v.UsedBy.Clear();
         }
     }
 }

@@ -18,8 +18,8 @@ public static class PhiElimination
                     if (func_block.Instructions[j].Item1 is not Phi phi)
                         continue;
 
-                    foreach (var (block, val) in phi.Inputs)
-                        block?.Instructions.Add((new Copy(phi.Result, val), SourceInfo.MaxValue /* TODO: choose what address to use */));
+                    for (var idx = 0; idx < phi.Inputs.Length; idx++)
+                        phi.Blocks[idx]?.Instructions.Add((new Copy(phi.Result, phi.Inputs[idx]), SourceInfo.MaxValue /* TODO: choose what address to use */));
 
                     func_block.Instructions.RemoveAt(j);
                 }

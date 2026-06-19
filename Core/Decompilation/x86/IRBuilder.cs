@@ -415,7 +415,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                     {
                         var (call_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
 
-                        Add(new Call(null, call_target, null, regs.ToFrozenDictionary(), null), value_used, addr);
+                        Add(new Call(null, call_target, regs.ToFrozenDictionary()), value_used, addr);
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
