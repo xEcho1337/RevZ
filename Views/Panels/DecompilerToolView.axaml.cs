@@ -178,7 +178,6 @@ public partial class DecompilerToolView : UserControl, INotifyPropertyChanged
 
     private void Tab_Click(object? sender, RoutedEventArgs e)
     {
-        Console.WriteLine("Cliccked! " + sender);
         if (sender is not Border { DataContext: TabData tab })
             return;
 
