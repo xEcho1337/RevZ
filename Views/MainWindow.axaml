@@ -218,8 +218,14 @@
                         <Border Grid.Column="0"
                                 IsVisible="{Binding IsFunctionsOpen}"
                                 Classes="RightPanel">
-                            <Grid Background="{StaticResource Secondary}">
-                                <TreeView x:Name="FunctionsTree"
+                            
+                            <Grid Background="{StaticResource Secondary}" ColumnDefinitions="*">
+                                <TextBlock Grid.Column="0" 
+                                           IsVisible="{Binding !IsWorkSpaceOpen}" Text="Test 123"></TextBlock>
+                                
+                                <TreeView Grid.Column="0" 
+                                          IsVisible="{Binding IsWorkSpaceOpen}" 
+                                          x:Name="FunctionsTree"
                                           Background="Transparent"
                                           BorderThickness="0"
                                           Padding="0"
@@ -316,7 +322,6 @@
                                         VerticalAlignment="Center"
                                         Spacing="3">
                                 <Button Classes="SmallButton"
-                                        IsVisible="{Binding !IsMac}"
                                         Click="ToggleFunctionsPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                                         <Svg Path="/Assets/Icons/google/braces.svg"/>
@@ -330,7 +335,6 @@
                                         HorizontalAlignment="Right"
                                         Spacing="3">
                                 <Button Classes="SmallButton"
-                                        IsVisible="{Binding !IsMac}"
                                         Click="ToggleAgentPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                                         <Svg Path="/Assets/Icons/google/ai.svg"/>

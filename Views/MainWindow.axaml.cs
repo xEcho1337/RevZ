@@ -78,55 +78,51 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     } = "Revbro";
 
-    private bool _isFunctionsOpen;
     public bool IsFunctionsOpen
     {
-        get => _isFunctionsOpen;
+        get;
         set
         {
-            if (_isFunctionsOpen == value) return;
-            _isFunctionsOpen = value;
+            if (field == value) return;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFunctionsOpen)));
             FirePanelStateChanged();
         }
     }
 
-    private bool _isDisassemblyOpen;
     public bool IsDisassemblyOpen
     {
-        get => _isDisassemblyOpen;
+        get;
         set
         {
-            if (_isDisassemblyOpen == value) return;
-            _isDisassemblyOpen = value;
+            if (field == value) return;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDisassemblyOpen)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
             FirePanelStateChanged();
         }
     }
 
-    private bool _isDecompilerOpen;
     public bool IsDecompilerOpen
     {
-        get => _isDecompilerOpen;
+        get;
         set
         {
-            if (_isDecompilerOpen == value) return;
-            _isDecompilerOpen = value;
+            if (field == value) return;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDecompilerOpen)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
             FirePanelStateChanged();
         }
     }
 
-    private bool _isAgentOpen;
     public bool IsAgentOpen
     {
-        get => _isAgentOpen;
+        get;
         set
         {
-            if (_isAgentOpen == value) return;
-            _isAgentOpen = value;
+            if (field == value) return;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
             FirePanelStateChanged();
         }
