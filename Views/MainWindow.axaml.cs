@@ -84,6 +84,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         set
         {
             if (field == value) return;
+            if (field)
+                _savedFunctionsWidth = Math.Max(180, ContentGrid?.ColumnDefinitions[0].ActualWidth ?? 250);
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFunctionsOpen)));
             FirePanelStateChanged();
@@ -122,6 +124,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         set
         {
             if (field == value) return;
+            if (field)
+                _savedAgentWidth = Math.Max(200, ContentGrid?.ColumnDefinitions[2].ActualWidth ?? 250);
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
             FirePanelStateChanged();
@@ -133,14 +137,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool IsWelcomeOpen => !HasFileLoaded;
     public bool AreDisassemblyAndDecompilerOpen => IsDisassemblyOpen && IsDecompilerOpen;
 
-    public GridLength FunctionsColWidth => IsFunctionsOpen ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-    public GridLength AgentColWidth => IsAgentOpen ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+    private double _savedFunctionsWidth = 250;
+    private double _savedAgentWidth = 250;
+
+    public GridLength FunctionsColWidth => IsFunctionsOpen
+        ? new GridLength(_savedFunctionsWidth)
+        : new GridLength(0);
+
+    public GridLength AgentColWidth => IsAgentOpen
+        ? new GridLength(_savedAgentWidth)
+        : new GridLength(0);
+
+    public double FunctionsPanelMinWidth => IsFunctionsOpen ? 180 : 0;
+    public double AgentPanelMinWidth => IsAgentOpen ? 200 : 0;
 
     private void FirePanelStateChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsColWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentColWidth)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsPanelMinWidth)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentPanelMinWidth)));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

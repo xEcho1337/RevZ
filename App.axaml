@@ -52,7 +52,6 @@
   
     <Application.Styles>
         <FluentTheme />
-        <dockThemes:DockFluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
 
         <Style Selector="TextBox.chatInput /template/ TextPresenter,

@@ -152,6 +152,7 @@
                     <!-- Search Bar (only with file) -->
                     <Border Grid.Row="1"
                         Classes="TopPanel"
+                        Height="40"
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
                         <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
@@ -205,23 +206,27 @@
                     </Border>
     
                     <!-- Content Area -->
-                    <Grid Grid.Row="2" Background="#0d1116">
+                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="#0d1116">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding FunctionsColWidth}" MinWidth="180"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="{Binding AgentColWidth}" MinWidth="200"/>
+                            <ColumnDefinition Width="{Binding FunctionsColWidth}" MinWidth="{Binding FunctionsPanelMinWidth}"/>
+                            <ColumnDefinition Width="*" MinWidth="300"/>
+                            <ColumnDefinition Width="{Binding AgentColWidth}" MinWidth="{Binding AgentPanelMinWidth}"/>
                         </Grid.ColumnDefinitions>
 
                         <!-- Functions Panel (Col 0) -->
                         <Border Grid.Column="0"
                                 IsVisible="{Binding IsFunctionsOpen}"
-                                Classes="RightPanel">
+                                Classes="RightPanel"
+                                MinWidth="180">
                             
                             <Grid Background="{StaticResource Secondary}" ColumnDefinitions="*">
                                 <TextBlock Grid.Column="0" 
-                                           IsVisible="{Binding !IsWorkSpaceOpen}" Text="Test 123"></TextBlock>
+                                           IsVisible="{Binding !IsWorkSpaceOpen}" 
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           TextAlignment="Center"
+                                            Text="Open a binary to see it's functions"
+                                           TextWrapping="Wrap"></TextBlock>
                                 
                                 <TreeView Grid.Column="0" 
                                           IsVisible="{Binding IsWorkSpaceOpen}" 
@@ -256,57 +261,62 @@
                         </Border>
 
                         <!-- Splitter 1 -->
-                        <GridSplitter Grid.Column="1"
+                        <GridSplitter Grid.Column="0"
                                       Width="4"
+                                      HorizontalAlignment="Right"
                                       Background="Transparent"
                                       ResizeDirection="Columns"
                                       IsVisible="{Binding IsFunctionsOpen}"/>
 
-                        <!-- Center: WelcomeView (no file) OR Disassembly|Decompiler (file) (Col 2) -->
-                        <views:WelcomeView Grid.Column="2"
+                        <!-- Center: WelcomeView (no file) OR Disassembly|Decompiler (file) (Col 1) -->
+                        <views:WelcomeView Grid.Column="1"
                                            IsVisible="{Binding IsWelcomeOpen}"/>
 
-                        <Grid Grid.Column="2" IsVisible="{Binding IsWorkSpaceOpen}">
+                        <Grid Grid.Column="1" 
+                              IsVisible="{Binding IsWorkSpaceOpen}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*" MinWidth="100"/>
+                                <ColumnDefinition Width="*" MinWidth="100"/>
                             </Grid.ColumnDefinitions>
 
                             <Border Grid.Column="0"
-                                    Classes="RightPanel"
                                     MinWidth="100"
                                     IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DisassemblyToolView x:Name="DisassemblyView"/>
                             </Border>
 
-                            <GridSplitter Grid.Column="1"
+                            <GridSplitter Grid.Column="0"
                                           Width="4"
+                                          HorizontalAlignment="Right"
                                           Background="Transparent"
                                           ResizeDirection="Columns"
                                           IsVisible="{Binding IsWorkSpaceOpen}"/>
 
-                            <Border Grid.Column="2"
+                            <Border Grid.Column="1"
                                     MinWidth="100"
+                                    BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1,0,0,0"
                                     IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DecompilerToolView/>
                             </Border>
                         </Grid>
 
-                        <!-- Splitter 2 -->
-                        <GridSplitter Grid.Column="3"
-                                      Width="4"
-                                      Background="Transparent"
-                                      ResizeDirection="Columns"
-                                      IsVisible="{Binding IsAgentOpen}"/>
-
-                        <!-- Agent Panel (Col 4) -->
-                        <Border Grid.Column="4"
+                        <!-- Agent Panel (Col 2) -->
+                        <Border Grid.Column="2"
                                 BorderBrush="{StaticResource BorderSubtle}"
                                 BorderThickness="1,0,0,0"
+                                MinWidth="200"
                                 IsVisible="{Binding IsAgentOpen}">
                             <panels:ChatToolView/>
                         </Border>
+
+                        <!-- Splitter 2 (sopra l'agent panel per hit test) -->
+                        <GridSplitter Grid.Column="2"
+                                      Width="4"
+                                      HorizontalAlignment="Left"
+                                      Background="Transparent"
+                                      ResizeDirection="Columns"
+                                      IsVisible="{Binding IsAgentOpen}"/>
                     </Grid>
     
                     <!-- Bottom Toolbar -->
