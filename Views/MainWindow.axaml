@@ -190,6 +190,8 @@
                                      IsReadOnly="False"
                                      VerticalContentAlignment="Center"
                                      BorderBrush="{StaticResource BorderSubtle}"
+                                     FontFamily="{StaticResource CodeFont}"
+                                     FontSize="12"
                                      PlaceholderText="Search a symbol, string, address..."
                                      Padding="5,0,0,0"
                                      Cursor="Ibeam"
@@ -225,7 +227,8 @@
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            TextAlignment="Center"
-                                            Text="Open a binary to see it's functions"
+                                           Margin="20"
+                                           Text="Open a binary to see it's functions"
                                            TextWrapping="Wrap"></TextBlock>
                                 
                                 <TreeView Grid.Column="0" 
