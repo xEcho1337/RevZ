@@ -7,6 +7,8 @@ public class ChatToolViewModel : Tool
 {
     public ChatSessionViewModel ViewModel { get; }
 
+    public bool NoMessagesShown => ViewModel.Messages.Count == 0;
+
     public ChatToolViewModel(LlmClient llmClient)
     {
         Id = "Chat";

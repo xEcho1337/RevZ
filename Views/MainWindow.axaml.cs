@@ -54,14 +54,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private Decompiler? _decompiler;
 
-    private bool _hasFileLoaded;
     public bool HasFileLoaded
     {
-        get => _hasFileLoaded;
+        get;
         private set
         {
-            if (_hasFileLoaded == value) return;
-            _hasFileLoaded = value;
+            if (field == value) return;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasFileLoaded)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWelcomeOpen)));
@@ -176,10 +175,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ResizeSouth.IsVisible = false;
             ResizeSouthWest.IsVisible = false;
             ResizeSouthEast.IsVisible = false;
+            
             WindowChrome.CornerRadius = new CornerRadius(0);
-
-            var control = this.GetControl<Border>("WindowChrome");
-            control?.BorderThickness = new Thickness(0);
+            WindowChrome.BorderThickness = new Thickness(0);
         }
         else
         {

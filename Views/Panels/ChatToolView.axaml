@@ -13,28 +13,57 @@
         <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />
         <local:BoolToAlignmentConverter x:Key="BoolToAlignmentConverter" />
     </UserControl.Resources>
+    
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"></Setter>
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}"></Setter>
+        </Style>
+    </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
-        <ScrollViewer Name="MessagesScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <ItemsControl Name="MessagesPanel" ItemsSource="{Binding ViewModel.Messages}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type chat:ChatMessage}">
-                        <Border Padding="10" 
-                                CornerRadius="8" 
-                                Margin="6" 
-                                Background="{Binding IsUser, Converter={StaticResource BoolToBrushConverter}}" 
-                                HorizontalAlignment="{Binding IsUser, Converter={StaticResource BoolToAlignmentConverter}}" 
-                                MaxWidth="320">
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="White"/>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
+        <ScrollViewer 
+            Name="MessagesScroll" 
+            HorizontalScrollBarVisibility="Disabled" 
+            VerticalScrollBarVisibility="Auto">
+            
+            <Grid RowDefinitions="*">
+                <StackPanel IsVisible="{Binding NoMessagesShown}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="10">
+                    <TextBlock TextAlignment="Left"
+                               Text="• Explain current function"/>
+                    <TextBlock TextAlignment="Left"
+                               Text="• Rename variables"/>
+                    <TextBlock TextAlignment="Left"
+                               Text="• And much more..."/>
+                </StackPanel>
+                
+                
+                <ItemsControl Name="MessagesPanel" 
+                              ItemsSource="{Binding ViewModel.Messages}"
+                              IsVisible="{Binding !NoMessagesShown}">
+                
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type chat:ChatMessage}">
+                            <Border Padding="10" 
+                                    CornerRadius="8" 
+                                    Margin="6" 
+                                    Background="{Binding IsUser, Converter={StaticResource BoolToBrushConverter}}" 
+                                    HorizontalAlignment="{Binding IsUser, Converter={StaticResource BoolToAlignmentConverter}}" 
+                                    MaxWidth="320">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="White"/>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
         </ScrollViewer>
 
         <Border Grid.Row="1"
@@ -56,57 +85,6 @@
                      Margin="0"
                      KeyDown="InputBox_OnKeyDown">
             </TextBox>
-        </Border>
-
-        <Border Grid.Row="1"
-                Margin="0,40,0,0"
-                Padding="6"
-                HorizontalAlignment="Right"
-                CornerRadius="8"
-                Background="Transparent">
-
-            <StackPanel Orientation="Horizontal"
-                        Spacing="8">
-
-                <ComboBox Width="140"
-                          Cursor="Hand"
-                          Background="Transparent"
-                          BorderBrush="Transparent"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Center"
-                          BorderThickness="0"
-                          SelectedItem="{Binding ViewModel.SelectedModel}"
-                          ItemsSource="{Binding ViewModel.Models}">
-
-                    <ComboBox.Styles>
-
-                        <Style Selector="ComboBox,
-                      ComboBox:pointerover,
-                      ComboBox:focus,
-                      ComboBox:pressed">
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="BorderBrush" Value="Transparent"/>
-                        </Style>
-
-                        <Style Selector="ComboBox /template/ ToggleButton,
-                      ComboBox /template/ ToggleButton:pointerover,
-                      ComboBox /template/ ToggleButton:pressed,
-                      ComboBox /template/ ToggleButton:focus">
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="BorderBrush" Value="Transparent"/>
-                        </Style>
-
-                    </ComboBox.Styles>
-
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}"
-                                       Foreground="White"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                
-            </StackPanel>
         </Border>
     </Grid>
 </UserControl>
