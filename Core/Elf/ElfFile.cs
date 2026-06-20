@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Revbro.Core.Elf.Parser.Impl;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
 
@@ -107,6 +109,45 @@ public class ElfFile
         return Sections.Find(x => x.Name == name);
     }
 
+    public int? GetSectionIndex(string name)
+    {
+        var idx = Sections.FindIndex(x => x.Name == name);
+        return idx == -1 ? null : idx;
+    }
+
+    private ulong GetFunctionSize(ElfSymbol[] functions, int symIdx)
+    {
+        var sym = functions[symIdx];
+
+        if (sym.Entry.Size != 0)
+            return sym.Entry.Size;
+
+        if (functions.Length > symIdx + 1)
+        {
+            var nextFunc = functions[symIdx + 1];
+            return nextFunc.Entry.Address - sym.Entry.Address;
+        }
+        else
+        {
+            var currentSection = Sections[sym.Entry.Section];
+            var nextSectionAddress = currentSection.Header.Address + (ulong)currentSection.Data.Length;
+            return nextSectionAddress - sym.Entry.Address;
+        }
+    }
+
+    private static ulong GetPltFunctionSize(ElfSection plt, ulong pltAddress, ulong? nextPltAddress)
+    {
+        if (nextPltAddress is ulong addr)
+        {
+            return addr - pltAddress;
+        }
+        else
+        {
+            var nextSectionAddress = plt.Header.Address + (ulong)plt.Data.Length;
+            return nextSectionAddress - pltAddress;
+        }
+    }
+
     private ElfFunction[] GetFunctions()
     {
         var functionSyms = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
@@ -114,39 +155,87 @@ public class ElfFile
             .GroupBy(s => s.Entry.Section)
             .ToDictionary(g => g.Key, g => g.OrderBy(s => s.Entry.Address).ToArray());
 
-        var arr = new ElfFunction[functionSyms.Count()];
-        var idx = 0;
+        List<ElfFunction> list = new(functionSyms.Count());
 
         foreach (var (sectionIndex, functions) in functionsBySection)
         {
             for (var i = 0; i < functions.Length; i++)
             {
                 var sym = functions[i];
+                var size = GetFunctionSize(functions, i);
 
-                ulong size;
-                if (sym.Entry.Size != 0)
-                {
-                    size = sym.Entry.Size;
-                }
-                else
-                {
-                    if (functions.Length > i + 1)
-                    {
-                        var nextFunc = functions[i + 1];
-                        size = nextFunc.Entry.Address - sym.Entry.Address;
-                    }
-                    else
-                    {
-                        var currentSection = Sections[sectionIndex];
-                        var nextSectionAddress = currentSection.Header.Address + (ulong)currentSection.Data.Length;
-                        size = nextSectionAddress - sym.Entry.Address;
-                    }
-                }
-
-                arr[idx++] = new ElfFunction(sym.Name, sym.Entry.Address, sym.Entry.Section, size);
+                list.Add(new(sym.Name, sym.Entry.Address, sym.Entry.Section, size));
             }
         }
 
-        return arr;
+        if (GetSectionIndex(".plt") is int pltIndex && GetSection(".rela.plt") is ElfSection relaPlt)
+        {
+            var plt = Sections[pltIndex];
+
+            var pltBase = plt.Header.Address;
+            var pltEntrySize = plt.Header.EntrySize != 0
+                ? plt.Header.EntrySize
+                : 16UL;
+            var pltBias = (pltBase != 0 && pltEntrySize != 0)
+                ? 1UL
+                : 0UL;
+
+            var dynsymsHeader = SectionHeaders[(int)relaPlt.Header.Link];
+            var dynsymsSection = Sections.Find(s => s.Header == dynsymsHeader)!;
+
+            var dynstrHeader = SectionHeaders[(int)dynsymsHeader.Link];
+            var dynstrSection = Sections.Find(s => s.Header == dynstrHeader)!;
+
+            var dynsyms = SymTableProcessor.ReadSymbolTable(dynsymsSection, dynstrSection, true)
+                .OrderBy(s => s.Entry.Address)
+                .ToArray();
+
+            var entrySize = relaPlt.Header.EntrySize != 0
+                ? relaPlt.Header.EntrySize
+                : Is64Bit ? 24UL : 12UL;
+            int count = (int)relaPlt.Header.Size / (int)entrySize;
+            list.EnsureCapacity(list.Count + count + 1);
+
+            using var ms = new MemoryStream(relaPlt.Data);
+            using var br = new BinaryReader(ms);
+
+            for (int i = 0; i < count; i++)
+            {
+                ulong info;
+
+                if (Is64Bit)
+                {
+                    _ = br.ReadUInt64();
+                    info = br.ReadUInt64();
+                    _ = br.ReadInt64();
+                }
+                else
+                {
+                    _ = br.ReadUInt32();
+                    info = br.ReadUInt32();
+                    _ = br.ReadInt32();
+                }
+
+                var symbolIndex = Is64Bit
+                    ? (uint)(info >> 32)
+                    : (uint)(info >> 8);
+
+                var sym = dynsyms[(int)symbolIndex];
+                if (!string.IsNullOrWhiteSpace(sym.Name))
+                {
+                    var pltAddress = pltBase + (pltEntrySize * ((ulong)i + pltBias));
+                    ulong? nextPltAddress = count > i + 1
+                        ? pltBase + (pltEntrySize * ((ulong)i + 1 + pltBias))
+                        : null;
+
+                    var size = GetPltFunctionSize(plt, pltAddress, nextPltAddress);
+                    list.Add(new(sym.Name, pltAddress, pltIndex, size));
+                }
+            }
+
+            list.Add(new("plt", pltBase, pltIndex, pltEntrySize));
+        }
+
+        return list.ToArray();
     }
 }

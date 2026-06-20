@@ -1,4 +1,6 @@
-﻿using System.IO;
+﻿using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
 using Revbro.Core.Utils;
@@ -9,24 +11,17 @@ public class SymTableProcessor : IProcessor
 {
     public void Process(ElfFile file, BinaryReader reader)
     {
-        ReadSymbolTable(file, file.GetSection(".symtab"));
-        ReadSymbolTable(file, file.GetSection(".dynsym"));
+        file.Symbols.AddRange(ReadSymbolTable(file, file.GetSection(".symtab")));
     }
 
-    private static void ReadSymbolTable(ElfFile file, ElfSection? symTable)
+    public static IEnumerable<ElfSymbol> ReadSymbolTable(ElfSection symTable, ElfSection strTable, bool isDynsyms = false)
     {
-        if (symTable == null) return;
+        List<ElfSymbol> list = [];
 
-        var strTableHeader = file.SectionHeaders[(int) symTable.Header.Link];
-        var strTable = file.Sections.Find(s => s.Header == strTableHeader);
-
-        if (strTable == null) return;
-
-        var data = symTable.Data;
         var entrySize = symTable.Header.EntrySize == 0 ? 24UL : symTable.Header.EntrySize;
         var count = symTable.Header.Size / entrySize;
 
-        using var ms = new MemoryStream(data);
+        using var ms = new MemoryStream(symTable.Data);
         using var br = new BinaryReader(ms);
 
         for (var i = 0; i < (int)count; i++)
@@ -41,8 +36,11 @@ public class SymTableProcessor : IProcessor
                 Size = br.ReadUInt64()
             };
 
-            if (entry.Section == 0) continue;
-            if (entry.Address == 0) continue;
+            if (!isDynsyms)
+            {
+                if (entry.Section == 0) continue;
+                if (entry.Address == 0) continue;
+            }
 
             var name = BinaryUtils.ReadNullTerminatedString(
                 strTable.Data,
@@ -50,7 +48,21 @@ public class SymTableProcessor : IProcessor
             );
 
             var symbol = new ElfSymbol(name, entry);
-            file.Symbols.Add(symbol);
+            list.Add(symbol);
         }
+
+        return list;
+    }
+
+    private static List<ElfSymbol> ReadSymbolTable(ElfFile file, ElfSection? symTable)
+    {
+        if (symTable == null) return [];
+
+        var strTableHeader = file.SectionHeaders[(int)symTable.Header.Link];
+        var strTable = file.Sections.Find(s => s.Header == strTableHeader);
+
+        if (strTable == null) return [];
+
+        return ReadSymbolTable(symTable, strTable).ToList();
     }
 }
