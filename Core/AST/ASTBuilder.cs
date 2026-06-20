@@ -172,6 +172,9 @@ public class ASTBuilder(Module mod)
             case IR.Return:
                 return new Return(null);
 
+            case IR.Unreachable:
+                return new Unreachable();
+
             default:
                 throw new NotImplementedException($"{instr.GetType().Name}: {instr}");
         }

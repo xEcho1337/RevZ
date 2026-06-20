@@ -12,22 +12,22 @@ public class ElfFile
     /// Specifies the original path where this file was opened
     /// </summary>
     public string Path { get; set; }
-    
+
     /// <summary>
     /// Specifies the type of ELF file (exectuable, shared, etc)
     /// </summary>
     public ElfType Type { get; set; }
-    
+
     /// <summary>
     /// Specifies the architecture the instructions are encoded in (x86, x64, arm)
     /// </summary>
     public ElfArch Architecture { get; set; }
-    
+
     /// <summary>
     /// Specifies the version of this ELF file (usually 1)
     /// </summary>
     public uint Version { get; set; }
-    
+
     /// <summary>
     /// Specifies the entry point of the ELF file as the address
     /// </summary>
@@ -95,11 +95,6 @@ public class ElfFile
     public List<AsmInstruction> Instructions { get; } = [];
 
     /// <summary>
-    /// Functions discovered by scanning (call targets, endbr64, etc.)
-    /// </summary>
-    public Dictionary<ulong, ElfFunction> DiscoveredFunctions { get; } = [];
-
-    /// <summary>
     /// Searches for a section with the requested name
     /// </summary>
     /// <param name="name">The section name</param>
@@ -111,21 +106,44 @@ public class ElfFile
 
     public ElfFunction[] GetFunctions()
     {
-        var seen = new HashSet<ulong>();
-        var result = new List<ElfFunction>();
+        var functionSyms = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
+        var functionsBySection = functionSyms
+            .GroupBy(s => s.Entry.Section)
+            .ToDictionary(g => g.Key, g => g.OrderBy(s => s.Entry.Address).ToArray());
 
-        foreach (var sym in Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function))
+        var arr = new ElfFunction[functionSyms.Count()];
+        var idx = 0;
+
+        foreach (var (sectionIndex, functions) in functionsBySection)
         {
-            if (seen.Add(sym.Entry.Address))
-                result.Add(new ElfFunction(sym.Name, sym.Entry.Address, sym.Entry.Section));
+            for (var i = 0; i < functions.Length; i++)
+            {
+                var sym = functions[i];
+
+                ulong size;
+                if (sym.Entry.Size != 0)
+                {
+                    size = sym.Entry.Size;
+                }
+                else
+                {
+                    if (functions.Length > i + 1)
+                    {
+                        var nextFunc = functions[i + 1];
+                        size = nextFunc.Entry.Address - sym.Entry.Address;
+                    }
+                    else
+                    {
+                        var currentSection = Sections[sectionIndex];
+                        var nextSectionAddress = currentSection.Header.Address + (ulong)currentSection.Data.Length;
+                        size = nextSectionAddress - sym.Entry.Address;
+                    }
+                }
+
+                arr[idx++] = new ElfFunction(sym.Name, sym.Entry.Address, sym.Entry.Section, size);
+            }
         }
 
-        foreach (var (addr, func) in DiscoveredFunctions.OrderBy(kv => kv.Key))
-        {
-            if (seen.Add(addr))
-                result.Add(func);
-        }
-
-        return result.ToArray();
+        return arr;
     }
 }

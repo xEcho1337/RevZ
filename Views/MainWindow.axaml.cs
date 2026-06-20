@@ -303,7 +303,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             file.Parser.TraversePipeline();
             var decompiler = file.Parser.GetDecompiler();
-            decompiler.Disassemble();
+            decompiler.Run();
             SetDecompiler(decompiler);
         }
 

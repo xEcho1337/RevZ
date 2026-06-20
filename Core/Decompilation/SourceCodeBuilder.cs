@@ -168,6 +168,9 @@ public class SourceCodeBuilder
                     WriteLine("return;", i);
                 }
                 break;
+            case AST.Unreachable:
+                WriteLine("__unreachable();", i);
+                break;
 
             case Label v:
                 WriteLine($"{v.Symbol.Name}:", 0 /* function base indentation */);

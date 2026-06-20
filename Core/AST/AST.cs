@@ -24,6 +24,7 @@ public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node Tr
 public record CallFunction(Symbol? Symbol, Node? Node) : Node; // TODO: finish implementing
 
 public record Return(Node? Value) : Node;
+public record Unreachable() : Node;
 
 public record Label(Symbol Symbol) : Node;
 public record Goto(Node Node) : Node;
@@ -145,6 +146,8 @@ public class AST(SymbolTable syms)
                     PrintIndent("|> value:", i);
                     PrintNode(v.Value, i);
                 }
+                break;
+            case Unreachable:
                 break;
 
             case Label v:
