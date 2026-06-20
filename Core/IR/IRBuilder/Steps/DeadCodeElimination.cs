@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
@@ -22,7 +21,6 @@ public static class DeadCodeElimination
                 foreach (var op in instr.Operands)
                     op.UsedBy.Remove(instr);
 
-                Console.WriteLine($"DCE {function.Name}: {instr.Result} = {instr.GetType().Name}");
                 function.Values.Remove(instr.Result);
                 block.Instructions.RemoveAt(i);
             }

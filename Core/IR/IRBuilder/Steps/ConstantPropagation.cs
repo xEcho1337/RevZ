@@ -1,5 +1,3 @@
-using System;
-
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
 public static class ConstantPropagation
@@ -13,8 +11,6 @@ public static class ConstantPropagation
 
             foreach (var used in v.UsedBy.ToArray())
                 used.UpdateOperand(v, v);
-
-            Console.WriteLine("AA");
         }
     }
 }
