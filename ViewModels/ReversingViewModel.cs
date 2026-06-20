@@ -113,7 +113,7 @@ public partial class ReversingViewModel : ViewModelBase
         _decompiler = decompiler;
         LlmClient = llmClient;
 
-        Functions = _decompiler.File.GetFunctions()
+        Functions = _decompiler.File.Functions
             .OrderBy(x => x.Name)
             .ToList();
 

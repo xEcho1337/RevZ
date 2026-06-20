@@ -94,6 +94,9 @@ public class ElfFile
     /// </summary>
     public List<AsmInstruction> Instructions { get; } = [];
 
+
+    public ElfFunction[] Functions { get => field ??= GetFunctions(); }
+
     /// <summary>
     /// Searches for a section with the requested name
     /// </summary>
@@ -104,7 +107,7 @@ public class ElfFile
         return Sections.Find(x => x.Name == name);
     }
 
-    public ElfFunction[] GetFunctions()
+    private ElfFunction[] GetFunctions()
     {
         var functionSyms = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
         var functionsBySection = functionSyms

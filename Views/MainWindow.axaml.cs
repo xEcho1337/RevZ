@@ -442,7 +442,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
-        foreach (var func in decompiler.File.GetFunctions())
+        foreach (var func in decompiler.File.Functions)
         {
             displayList.Add(new FunctionEntry
             {

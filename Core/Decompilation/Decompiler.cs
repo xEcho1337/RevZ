@@ -45,7 +45,7 @@ public class Decompiler(ElfFile file)
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
                     var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
-                    foreach (var func in File.GetFunctions().OrderBy(f => f.Address))
+                    foreach (var func in File.Functions.OrderBy(f => f.Address))
                     {
                         var section = File.Sections[func.SectionIndex];
                         var offset = (int)(func.Address - section.Header.Address);
