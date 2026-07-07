@@ -7,9 +7,9 @@ using Revbro.ViewModels.Panels.Chat;
 
 namespace Revbro.Views.Panels;
 
-public partial class ChatToolView : UserControl
+public partial class AgentChatView : UserControl
 {
-    public ChatToolView()
+    public AgentChatView()
     {
         InitializeComponent();
 

@@ -8,17 +8,17 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using Avalonia.Svg.Skia;
 using Revbro.Core.Utils;
 using Revbro.Core;
 
 namespace Revbro.Views.Panels;
 
-public partial class DisassemblyToolView : UserControl
+public partial class DisassemblyView : UserControl
 {
-    private ListBox? _disassemblyList;
     private ObservableCollection<DisassemblyEntry>? _pendingItems;
 
-    public DisassemblyToolView()
+    public DisassemblyView()
     {
         InitializeComponent();
     }
@@ -27,13 +27,12 @@ public partial class DisassemblyToolView : UserControl
     {
         _pendingItems = new ObservableCollection<DisassemblyEntry>(items);
 
-        if (_disassemblyList is not null)
-            _disassemblyList.ItemsSource = _pendingItems;
+        DisassemblyList?.ItemsSource = _pendingItems;
     }
 
     public void ScrollToFunction(string name)
     {
-        if (_disassemblyList?.Items is not System.Collections.IList items)
+        if (DisassemblyList?.Items is not System.Collections.IList items)
             return;
 
         foreach (var item in items)
@@ -41,7 +40,7 @@ public partial class DisassemblyToolView : UserControl
             if (item is not FunctionEntry label || label.Name != name)
                 continue;
 
-            _disassemblyList.ScrollIntoView(item);
+            DisassemblyList.ScrollIntoView(item);
             Dispatcher.UIThread.Post(() => AlignItemToTop(item));
             return;
         }
@@ -49,7 +48,7 @@ public partial class DisassemblyToolView : UserControl
 
     public void ScrollToSection(ulong address)
     {
-        if (_disassemblyList?.Items is not System.Collections.IList items)
+        if (DisassemblyList?.Items is not System.Collections.IList items)
             return;
 
         foreach (var item in items)
@@ -57,7 +56,7 @@ public partial class DisassemblyToolView : UserControl
             if (item is not CommentEntry comment || comment.Address != address)
                 continue;
 
-            _disassemblyList.ScrollIntoView(item);
+            DisassemblyList.ScrollIntoView(item);
             Dispatcher.UIThread.Post(() => AlignItemToTop(item));
             return;
         }
@@ -65,24 +64,24 @@ public partial class DisassemblyToolView : UserControl
 
     private void AlignItemToTop(object item)
     {
-        if (_disassemblyList?.Items is not System.Collections.IList items)
+        if (DisassemblyList?.Items is not System.Collections.IList items)
             return;
 
         var index = items.IndexOf(item);
         if (index < 0)
             return;
 
-        var container = _disassemblyList.ContainerFromIndex(index);
+        var container = DisassemblyList.ContainerFromIndex(index);
         if (container == null)
             return;
 
-        var scrollViewer = _disassemblyList.GetVisualDescendants()
+        var scrollViewer = DisassemblyList.GetVisualDescendants()
             .OfType<ScrollViewer>()
             .FirstOrDefault();
         if (scrollViewer == null)
             return;
 
-        var point = container.TranslatePoint(new Point(0, 0), _disassemblyList);
+        var point = container.TranslatePoint(new Point(0, 0), DisassemblyList);
         if (!point.HasValue)
             return;
 
@@ -92,7 +91,7 @@ public partial class DisassemblyToolView : UserControl
 
     private void DisassemblyList_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.C || e.KeyModifiers != KeyModifiers.Control) return;
+        if (e.Key != Key.C || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
 
         var listBox = sender as ListBox;
         if (listBox?.SelectedItems == null || listBox.SelectedItems.Count == 0) return;
@@ -107,7 +106,10 @@ public partial class DisassemblyToolView : UserControl
             switch (item)
             {
                 case InstructionEntry ins:
-                    sb.Append($"{ins.AddressFormatted.PadRight(12)}");
+                    // only if ALT is pressed then copy the address
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                        sb.Append($"{ins.AddressFormatted.PadRight(12)}");
+
                     sb.Append($"{ins.Instruction?.Mnemonic.PadRight(8)}");
 
                     var operands = string.Join(", ", ins.Instruction?.Operands.Select(OperandFormatter.Format) ?? []);
@@ -129,26 +131,47 @@ public partial class DisassemblyToolView : UserControl
 
         var textToCopy = sb.ToString();
 
-        if (!string.IsNullOrEmpty(textToCopy))
-        {
-            var data = new DataTransfer();
-            data.Add(DataTransferItem.CreateText(textToCopy));
-            TopLevel.GetTopLevel(this)?
-                .Clipboard?
-                .SetDataAsync(data);
-        }
+        if (string.IsNullOrEmpty(textToCopy)) return;
+        
+        var dataTransfer = new DataTransfer();
+        dataTransfer.Add(DataTransferItem.CreateText(textToCopy));
+        
+        TopLevel.GetTopLevel(this)?
+            .Clipboard?
+            .SetDataAsync(dataTransfer);
     }
+
+    private ScrollViewer? _scrollViewer;
 
     private void OnDisassemblyListAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        _disassemblyList = sender as ListBox;
-        if (_disassemblyList is not null && _pendingItems is not null)
-            _disassemblyList.ItemsSource = _pendingItems;
+        if (_pendingItems != null)
+            DisassemblyList.ItemsSource = _pendingItems;
+
+        Dispatcher.UIThread.Post(FindScrollViewer);
     }
 
+    private void FindScrollViewer()
+    {
+        _scrollViewer = DisassemblyList
+            .GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .FirstOrDefault();
+
+        Console.WriteLine(_scrollViewer);
+
+        if (_scrollViewer != null)
+            _scrollViewer.ScrollChanged += OnScrollChanged;
+    }
+    
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (ReferenceEquals(_disassemblyList, sender))
-            _disassemblyList = null;
+        if (ReferenceEquals(DisassemblyList, sender))
+            DisassemblyList = null;
+    }
+    
+    private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        Console.WriteLine("Madonna lercia: " + DisassemblyList?.Scroll?.Offset);
     }
 }

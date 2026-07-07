@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace Revbro.Views.Panels;
 
-public partial class FunctionsToolView : UserControl
+public partial class JumpGraphView : UserControl
 {
-    public FunctionsToolView()
+    public JumpGraphView()
     {
         InitializeComponent();
     }

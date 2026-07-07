@@ -2,8 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              xmlns:panels="using:Revbro.Views.Panels"
-             x:Class="Revbro.Views.Panels.DecompilerToolView"
-             x:DataType="panels:DecompilerToolView"
+             x:Class="Revbro.Views.Panels.DecompilerView"
+             x:DataType="panels:DecompilerView"
              Background="{StaticResource Third}" Foreground="White">
 
     <UserControl.Styles>

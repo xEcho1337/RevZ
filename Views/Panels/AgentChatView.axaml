@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:panelsvm="using:Revbro.ViewModels.Panels"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="600"
-             x:Class="Revbro.Views.Panels.ChatToolView"
+             x:Class="Revbro.Views.Panels.AgentChatView"
              x:DataType="chat:ChatToolViewModel"
              xmlns:local="using:Revbro.Views.Panels"
              xmlns:chat="clr-namespace:Revbro.ViewModels.Panels.Chat"
@@ -19,6 +19,17 @@
             <Setter Property="Foreground" Value="White"></Setter>
             <Setter Property="FontFamily" Value="{StaticResource CodeFont}"></Setter>
         </Style>
+
+        
+        <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -32,11 +43,30 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Spacing="10">
-                    <TextBlock TextAlignment="Left"
-                               Text="• Explain current function"/>
-                    <TextBlock TextAlignment="Left"
+                    
+                    <TextBlock TextAlignment="Center"
+                               HorizontalAlignment="Center"
+                               FontSize="25"
+                               Text="Revbro"/>
+                    
+                    <TextBlock TextAlignment="Center"
+                               HorizontalAlignment="Center">
+                        <Run Text="Your" />
+                        <Run Text="AI"
+                             TextDecorations="Strikethrough"/>
+                        <Run FontWeight="Bold"
+                             Text="bro" />
+                        <Run Text="when reversing" />
+                    </TextBlock>
+                    
+                    <TextBlock Padding="20,0,20,0" 
+                               TextAlignment="Left"
+                               Text="• Explain functions"/>
+                    <TextBlock Padding="20,0,20,0" 
+                               TextAlignment="Left"
                                Text="• Rename variables"/>
-                    <TextBlock TextAlignment="Left"
+                    <TextBlock Padding="20,0,20,0" 
+                               TextAlignment="Left"
                                Text="• And much more..."/>
                 </StackPanel>
                 
@@ -71,7 +101,7 @@
                 BorderThickness="0,1,0,0">
             <TextBox x:Name="InputBox" 
                      Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                     AcceptsReturn="False" 
+                     AcceptsReturn="True" 
                      HorizontalAlignment="Stretch"
                      BorderThickness="0"
                      Background="Transparent"

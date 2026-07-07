@@ -16,7 +16,7 @@ using Revbro.Theme;
 
 namespace Revbro.Views.Panels;
 
-public partial class DecompilerToolView : UserControl, INotifyPropertyChanged
+public partial class DecompilerView : UserControl, INotifyPropertyChanged
 {
     private bool _editorConfigured;
     private TextEditor? _editor;
@@ -44,7 +44,7 @@ public partial class DecompilerToolView : UserControl, INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public DecompilerToolView()
+    public DecompilerView()
     {
         InitializeComponent();
         DataContext = this;

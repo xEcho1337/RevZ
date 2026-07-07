@@ -116,7 +116,7 @@
                 <ColumnDefinition Width="*" MinWidth="100"/>
             </Grid.ColumnDefinitions>
             <Border Grid.Column="0" Classes="RightPanel" MinWidth="50">
-                <panels:DisassemblyToolView x:Name="DisassemblyView"/>
+                <panels:DisassemblyView x:Name="DisassemblyView"/>
             </Border>
 
             <GridSplitter Grid.Column="0"
@@ -126,7 +126,7 @@
                           ResizeDirection="Columns"/>
 
             <Border Grid.Column="1" Classes="RightPanel" MinWidth="50">
-                <panels:DecompilerToolView/>
+                <panels:DecompilerView/>
             </Border>
         </Grid>
         
@@ -139,7 +139,7 @@
 
         <Border Grid.Column="2" Classes="RightPanel"
                 MinWidth="50">
-            <panels:ChatToolView />
+            <panels:AgentChatView />
         </Border>
 
     </Grid>

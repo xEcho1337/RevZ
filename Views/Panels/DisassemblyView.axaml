@@ -1,16 +1,29 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="clr-namespace:Revbro.Core"
-             x:Class="Revbro.Views.Panels.DisassemblyToolView">
+             xmlns:panels="clr-namespace:Revbro.Views.Panels"
+             x:Class="Revbro.Views.Panels.DisassemblyView">
 
-    <Grid RowDefinitions="Auto,*">
-        <ListBox Grid.Row="1"
+    <Grid RowDefinitions="*" ColumnDefinitions="Auto, Auto, *">
+        <panels:JumpGraphView
+            Width="30"
+            Grid.Column="0"
+            x:Name="JumpGraph"/>
+        
+        <Border Grid.Column="1" 
+                BorderBrush="{StaticResource BorderSubtle}"
+                BorderThickness="0,0,1,0"
+                CornerRadius="0,0,0,12"
+                MinWidth="100"/>
+        
+        <ListBox Grid.Row="0"
+                 Grid.Column="2"
                  x:Name="DisassemblyList"
                  AttachedToVisualTree="OnDisassemblyListAttached"
                  DetachedFromVisualTree="OnDisassemblyListDetached"
                  SelectionMode="Multiple"
                  Background="Transparent"
-                 Padding="0, 8, 0, 0"
+                 Padding="0, 0, 0, 0"
                  BorderThickness="0"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  KeyDown="DisassemblyList_KeyDown">

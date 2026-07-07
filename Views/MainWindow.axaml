@@ -210,11 +210,13 @@
                     <!-- Content Area -->
                     <Grid x:Name="ContentGrid" Grid.Row="2" Background="#0d1116">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding FunctionsColWidth}" MinWidth="{Binding FunctionsPanelMinWidth}"/>
+                            <ColumnDefinition Width="{Binding FunctionsColWidth}" 
+                                              MinWidth="{Binding FunctionsPanelMinWidth}"/>
                             <ColumnDefinition Width="*" MinWidth="300"/>
-                            <ColumnDefinition Width="{Binding AgentColWidth}" MinWidth="{Binding AgentPanelMinWidth}"/>
+                            <ColumnDefinition Width="{Binding AgentColWidth}" 
+                                              MinWidth="{Binding AgentPanelMinWidth}"/>
                         </Grid.ColumnDefinitions>
-
+ 
                         <!-- Functions Panel (Col 0) -->
                         <Border Grid.Column="0"
                                 IsVisible="{Binding IsFunctionsOpen}"
@@ -285,7 +287,7 @@
                             <Border Grid.Column="0"
                                     MinWidth="100"
                                     IsVisible="{Binding IsWorkSpaceOpen}">
-                                <panels:DisassemblyToolView x:Name="DisassemblyView"/>
+                                <panels:DisassemblyView x:Name="DisassemblyView"/>
                             </Border>
 
                             <GridSplitter Grid.Column="0"
@@ -300,7 +302,7 @@
                                     BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1,0,0,0"
                                     IsVisible="{Binding IsWorkSpaceOpen}">
-                                <panels:DecompilerToolView/>
+                                <panels:DecompilerView/>
                             </Border>
                         </Grid>
 
@@ -310,7 +312,7 @@
                                 BorderThickness="1,0,0,0"
                                 MinWidth="200"
                                 IsVisible="{Binding IsAgentOpen}">
-                            <panels:ChatToolView/>
+                            <panels:AgentChatView/>
                         </Border>
 
                         <!-- Splitter 2 (sopra l'agent panel per hit test) -->
