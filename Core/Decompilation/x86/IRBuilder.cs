@@ -291,6 +291,16 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                 case X86InstructionId.X86_INS_NOP:
                     continue;
 
+                case X86InstructionId.X86_INS_JE:
+                case X86InstructionId.X86_INS_JNE:
+                case X86InstructionId.X86_INS_JA:
+                case X86InstructionId.X86_INS_JAE:
+                case X86InstructionId.X86_INS_JB:
+                case X86InstructionId.X86_INS_JBE:
+                case X86InstructionId.X86_INS_JG:
+                case X86InstructionId.X86_INS_JGE:
+                case X86InstructionId.X86_INS_JL:
+                case X86InstructionId.X86_INS_JLE:
                 case X86InstructionId.X86_INS_JMP:
                     {
                         var (jmp_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
