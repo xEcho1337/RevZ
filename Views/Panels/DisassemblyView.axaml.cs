@@ -17,17 +17,25 @@ namespace Revbro.Views.Panels;
 public partial class DisassemblyView : UserControl
 {
     private ObservableCollection<DisassemblyEntry>? _pendingItems;
+    private Dictionary<DisassemblyEntry, int>? _itemIndices;
 
     public DisassemblyView()
     {
         InitializeComponent();
+
+        DisassemblyList.SizeChanged += (_, _) => SyncJumpGraph();
     }
 
     public void SetItems(IEnumerable<DisassemblyEntry> items)
     {
         _pendingItems = new ObservableCollection<DisassemblyEntry>(items);
 
+        _itemIndices = new Dictionary<DisassemblyEntry, int>(_pendingItems.Count);
+        for (var i = 0; i < _pendingItems.Count; i++)
+            _itemIndices[_pendingItems[i]] = i;
+
         DisassemblyList?.ItemsSource = _pendingItems;
+        JumpGraph?.SetItems(_pendingItems);
     }
 
     public void ScrollToFunction(string name)
@@ -151,6 +159,7 @@ public partial class DisassemblyView : UserControl
             DisassemblyList.ItemsSource = _pendingItems;
 
         Dispatcher.UIThread.Post(FindScrollViewer);
+        Dispatcher.UIThread.Post(SyncJumpGraph, DispatcherPriority.Loaded);
     }
 
     private void FindScrollViewer()
@@ -174,5 +183,51 @@ public partial class DisassemblyView : UserControl
     
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
+        SyncJumpGraph();
+    }
+
+    /// <summary>
+    /// Keeps the jump graph glued to the list: the visible row closest to the middle of the
+    /// viewport is used as an anchor, every other row is placed relative to it.
+    /// </summary>
+    private void SyncJumpGraph()
+    {
+        if (JumpGraph == null || DisassemblyList == null || _itemIndices == null)
+            return;
+
+        var containers = DisassemblyList.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+        if (containers.Count == 0)
+        {
+            JumpGraph.ClearAnchor();
+            return;
+        }
+
+        var center = JumpGraph.Bounds.Height / 2;
+        var bestIndex = -1;
+        var bestTop = 0.0;
+        var bestDistance = double.MaxValue;
+
+        foreach (var container in containers)
+        {
+            if (container.DataContext is not DisassemblyEntry entry) continue;
+            if (!_itemIndices.TryGetValue(entry, out var index)) continue;
+
+            JumpGraph.RecordRowHeight(entry, container.Bounds.Height);
+
+            var position = container.TranslatePoint(new Point(0, 0), JumpGraph);
+            if (position is not { } point) continue;
+
+            var distance = Math.Abs(point.Y + container.Bounds.Height / 2 - center);
+            if (distance >= bestDistance) continue;
+
+            bestDistance = distance;
+            bestIndex = index;
+            bestTop = point.Y;
+        }
+
+        if (bestIndex < 0)
+            JumpGraph.ClearAnchor();
+        else
+            JumpGraph.SetAnchor(bestIndex, bestTop);
     }
 }
