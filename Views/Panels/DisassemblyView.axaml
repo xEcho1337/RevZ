@@ -35,6 +35,7 @@
                      Padding="0, 0, 0, 0"
                      BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     PointerPressed="OnDisassemblyListPointerPressed"
                      KeyDown="DisassemblyList_KeyDown">
 
                 <ListBox.ItemsPanel>

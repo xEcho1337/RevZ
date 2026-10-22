@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Avalonia.Svg.Skia;
 using Revbro.Core.Utils;
 using Revbro.Core;
@@ -97,41 +98,76 @@ public partial class DisassemblyView : UserControl
         scrollViewer.Offset = new Vector(offset.X, offset.Y + point.Value.Y);
     }
 
-    private void DisassemblyList_KeyDown(object? sender, KeyEventArgs e)
+    private void OnDisassemblyListPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        var isControl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        
-        if (e.Key != Key.C || !isControl) return;
+        if (DisassemblyList == null)
+            return;
 
-        var listBox = sender as ListBox;
-        if (listBox?.SelectedItems == null || listBox.SelectedItems.Count == 0) return;
+        // Clicking a row normally moves the keyboard focus there; make sure clicks on empty
+        // space inside the panel do not leave the focus on another panel, otherwise Ctrl+C
+        // would be handled by that panel instead of the disassembly list.
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        if (focused is Visual visual
+            && (ReferenceEquals(visual, DisassemblyList) || DisassemblyList.IsVisualAncestorOf(visual)))
+            return;
 
+        DisassemblyList.Focus();
+    }
+
+    private async void DisassemblyList_KeyDown(object? sender, KeyEventArgs e)
+    {
+        var hasCopyModifier = e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                              || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+
+        // Ctrl+C on every platform, Ctrl+Insert is the traditional Linux/Unix alternative.
+        if (!hasCopyModifier || (e.Key != Key.C && e.Key != Key.Insert))
+            return;
+
+        if (sender is not ListBox listBox || listBox.SelectedItems == null || listBox.SelectedItems.Count == 0)
+            return;
+
+        var textToCopy = BuildCopyText(listBox, e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+        if (string.IsNullOrEmpty(textToCopy))
+            return;
+
+        e.Handled = true;
+
+        await CopyToClipboardAsync(textToCopy);
+    }
+
+    private static string BuildCopyText(ListBox listBox, bool includeAddress)
+    {
         var sb = new StringBuilder();
-
-        var selectedEntries = listBox.SelectedItems.Cast<object>().ToList();
+        var selectedEntries = listBox.SelectedItems!.Cast<object>().ToHashSet();
 
         foreach (var item in listBox.Items)
         {
-            if (item != null && !selectedEntries.Contains(item)) continue;
+            if (item == null || !selectedEntries.Contains(item))
+                continue;
+
             switch (item)
             {
                 case InstructionEntry ins:
                     // only if ALT is pressed then copy the address
-                    if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
-                        sb.Append($"{ins.AddressFormatted.PadRight(12)}");
+                    if (includeAddress)
+                        sb.Append(ins.AddressFormatted.PadRight(12));
 
-                    sb.Append($"{ins.Instruction?.Mnemonic.PadRight(8)}");
-
-                    var operands = string.Join(", ", ins.Instruction?.Operands.Select(OperandFormatter.Format) ?? []);
-                    sb.Append(operands);
+                    sb.Append(ins.Instruction?.Mnemonic.PadRight(8));
+                    sb.Append(string.Join(", ", ins.Instruction?.Operands.Select(OperandFormatter.Format) ?? []));
 
                     if (ins.HasComment)
                         sb.Append($"  ; {ins.Comment}");
 
                     sb.AppendLine();
                     break;
-                case FunctionEntry label:
+                case FunctionEntry function:
+                    sb.AppendLine($"{function.AddressFormatted.PadRight(12)}{function.Name}:");
+                    break;
+                case LabelEntry label:
                     sb.AppendLine($"{label.AddressFormatted.PadRight(12)}{label.Name}:");
+                    break;
+                case CommentEntry comment:
+                    sb.AppendLine(comment.Value);
                     break;
                 case DataEntry data:
                     sb.AppendLine($"{data.AddressFormatted.PadRight(12)}{data.Text}");
@@ -139,16 +175,26 @@ public partial class DisassemblyView : UserControl
             }
         }
 
-        var textToCopy = sb.ToString();
+        return sb.ToString();
+    }
 
-        if (string.IsNullOrEmpty(textToCopy)) return;
-        
-        var dataTransfer = new DataTransfer();
-        dataTransfer.Add(DataTransferItem.CreateText(textToCopy));
-        
-        TopLevel.GetTopLevel(this)?
-            .Clipboard?
-            .SetDataAsync(dataTransfer);
+    private async Task CopyToClipboardAsync(string text)
+    {
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard == null)
+                return;
+
+            var dataTransfer = new DataTransfer();
+            dataTransfer.Add(DataTransferItem.CreateText(text));
+
+            await clipboard.SetDataAsync(dataTransfer);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Failed to copy the disassembly selection: {ex}");
+        }
     }
 
     private ScrollViewer? _scrollViewer;
