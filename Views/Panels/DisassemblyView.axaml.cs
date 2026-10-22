@@ -91,7 +91,9 @@ public partial class DisassemblyView : UserControl
 
     private void DisassemblyList_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.C || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+        var isControl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        
+        if (e.Key != Key.C || !isControl) return;
 
         var listBox = sender as ListBox;
         if (listBox?.SelectedItems == null || listBox.SelectedItems.Count == 0) return;
