@@ -19,7 +19,9 @@ public static class PhiElimination
                         continue;
 
                     for (var idx = 0; idx < phi.Inputs.Length; idx++)
-                        phi.Blocks[idx]?.Instructions.Add((new Copy(phi.Result, phi.Inputs[idx]), SourceInfo.MaxValue /* TODO: choose what address to use */));
+                        phi.Blocks[idx].Instructions.Add(
+                            (new Copy(phi.Result, phi.Inputs[idx]), SourceInfo.MaxValue /* TODO: choose what address to use */)
+                        );
 
                     funcBlock.Instructions.RemoveAt(j);
                 }

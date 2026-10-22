@@ -63,10 +63,10 @@ public abstract class InstructionValue(NamedValue result, Value[] operands) : In
 
 public class Phi : InstructionValue
 {
-    public BasicBlock?[] Blocks { get; }
+    public BasicBlock[] Blocks { get; }
     public Value[] Inputs => Operands;
 
-    public Phi(NamedValue result, BasicBlock?[] blocks, Value[] inputs)
+    public Phi(NamedValue result, BasicBlock[] blocks, Value[] inputs)
         : base(result, inputs)
     {
         Debug.Assert(blocks.Length == inputs.Length, "`blocks` and `inputs` must be of the same length");
@@ -75,13 +75,6 @@ public class Phi : InstructionValue
             input.UsedBy.Add(this);
 
         Blocks = blocks;
-    }
-
-    public override void UpdateOperand(Value oldValue, Value newValue)
-    {
-        var idx = UpdateOperandGetIndex(oldValue, newValue);
-        if (newValue is Const)
-            Blocks[idx] = null;
     }
 }
 
