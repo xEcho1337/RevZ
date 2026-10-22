@@ -21,6 +21,7 @@ public record Assign(Node Lhs, Node Rhs) : Node;
 public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
 // A null condition represents an infinite loop (`while (1)`).
 public record WhileStmt(Node? Condition, Block Body) : Node;
+public record BreakStmt : Node;
 public record LogicalNot(Node Value) : Node;
 
 // Or the Symbol to a function or a Node describing an Identifier or a MemAddress
@@ -144,6 +145,10 @@ public class AST(SymbolTable syms)
                 }
                 PrintIndent("|  body:", i);
                 PrintNode(v.Body, i);
+                break;
+
+            case BreakStmt:
+                PrintIndent("|> break", i);
                 break;
 
             case LogicalNot v:

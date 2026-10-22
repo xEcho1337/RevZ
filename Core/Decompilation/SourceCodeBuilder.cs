@@ -131,31 +131,13 @@ public class SourceCodeBuilder
             case IfStmt v:
                 Write("if (", i);
                 Print(v.Condition, i, true);
-                WriteLine(") ", 0);
-                if (v.True is Identifier)
-                {
-                    Write("goto ", i + 1);
-                    Print(v.True, i + 1, true);
-                    WriteLine(";", 0);
-                }
-                else
-                {
-                    Print(v.True, i + 1, false);
-                }
+                Write(") ", 0);
+                PrintConditionalBody(v.True, i);
 
                 if (v.False != null)
                 {
-                    WriteLine("else ", i);
-                    if (v.False is Identifier)
-                    {
-                        Write("goto ", i + 1);
-                        Print(v.False, i + 1, true);
-                        WriteLine(";", 0);
-                    }
-                    else
-                    {
-                        Print(v.False, i + 1, false);
-                    }
+                    Write("else ", i);
+                    PrintConditionalBody(v.False, i);
                 }
                 break;
 
@@ -172,10 +154,22 @@ public class SourceCodeBuilder
                 WriteLine('}', i);
                 break;
 
+            case BreakStmt:
+                WriteLine("break;", i);
+                break;
+
             case LogicalNot v:
-                Write("!(", i);
-                Print(v.Value, i, true);
-                Write(")", 0);
+                Write("!", i);
+                if (v.Value is Identifier or Condition)
+                {
+                    Print(v.Value, i, true);
+                }
+                else
+                {
+                    Write("(", 0);
+                    Print(v.Value, i, true);
+                    Write(")", 0);
+                }
                 break;
 
             case CallFunction v:
@@ -246,6 +240,36 @@ public class SourceCodeBuilder
             default:
                 throw new NotImplementedException($"{node.GetType().Name}");
         }
+    }
+
+    private void PrintConditionalBody(Node node, int indent)
+    {
+        if (node is BreakStmt)
+        {
+            WriteLine("break;", 0);
+            return;
+        }
+
+        if (node is Block block)
+        {
+            WriteLine("{", 0);
+            foreach (var child in block.Nodes)
+                Print(child, indent + 1, false);
+            WriteLine("}", indent);
+            return;
+        }
+
+        WriteLine("", 0);
+
+        if (node is Identifier)
+        {
+            Write("goto ", indent + 1);
+            Print(node, indent + 1, true);
+            WriteLine(";", 0);
+            return;
+        }
+
+        Print(node, indent + 1, false);
     }
 
     public string Build(AST.AST ast)

@@ -488,6 +488,16 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     {
         var header = loop.Header;
 
+        // Prefer a structured body for the common while (1) shape. Falling back to the
+        // labeled form keeps the decompiler correct for CFGs that cannot be reduced to
+        // if/else, break and a natural loop back edge.
+        if (loop.Infinite
+            && TryEmitStructuredInfiniteLoop(syms, func, loop, loopsByStart, out var structured))
+        {
+            nodes.Add(structured);
+            return;
+        }
+
         // The label is emitted before the loop so that back edges can re-enter it and
         // recompute the condition (or the header instructions for an infinite loop).
         nodes.Add(CreateLabel(syms, header));
@@ -532,6 +542,435 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
 
         nodes.Add(new WhileStmt(condition, new Block(syms, bodyNodes.ToImmutableArray())));
+    }
+
+    private bool TryEmitStructuredInfiniteLoop(
+        SymbolTable syms,
+        IR.Function func,
+        LoopLayout loop,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart,
+        out WhileStmt? statement)
+    {
+        statement = null;
+
+        if (!loop.Infinite
+            || !ReferenceEquals(loop.Header, func.Blocks[loop.Start])
+            || loop.ImplicitBackEdge is not { } latch
+            || !ReferenceEquals(latch, func.Blocks[loop.End])
+            || loop.Start + 1 > loop.End
+            || loop.End + 1 >= func.Blocks.Count)
+            return false;
+
+        var header = loop.Header;
+        if (header.Terminator.Item1 is not CBranch headerBranch
+            || headerBranch.TrueTarget is null
+            || headerBranch.FalseTarget is null)
+            return false;
+
+        var bodyEntry = func.Blocks[loop.Start + 1];
+        bool bodyOnTrue;
+        if (ReferenceEquals(headerBranch.TrueTarget, latch)
+            && ReferenceEquals(headerBranch.FalseTarget, bodyEntry))
+        {
+            bodyOnTrue = false;
+        }
+        else if (ReferenceEquals(headerBranch.FalseTarget, latch)
+            && ReferenceEquals(headerBranch.TrueTarget, bodyEntry))
+        {
+            bodyOnTrue = true;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (latch.Terminator.Item1 is not Branch { BlockTarget: { } latchTarget }
+            || !ReferenceEquals(latchTarget, header))
+            return false;
+
+        // The preheader must fall through to the loop: a goto to the header would need a label.
+        if (loop.Start > 0)
+        {
+            var preheader = func.Blocks[loop.Start - 1];
+            if (preheader.Terminator.Item1 is not Branch { BlockTarget: { } preheaderTarget }
+                || !ReferenceEquals(preheaderTarget, header))
+                return false;
+        }
+
+        var naturalLoop = func.Loops.FirstOrDefault(candidate =>
+            ReferenceEquals(candidate.Header, loop.Header));
+        if (naturalLoop is null)
+            return false;
+
+        var exitBlock = func.Blocks[loop.End + 1];
+        var bodyBlocks = new HashSet<BasicBlock>();
+        for (var i = loop.Start; i <= loop.End; i++)
+            bodyBlocks.Add(func.Blocks[i]);
+
+        // The structured emitter handles only a gapless body without nested loops.
+        if (bodyBlocks.Count != naturalLoop.Body.Length)
+            return false;
+
+        foreach (var other in func.Loops)
+        {
+            if (ReferenceEquals(other, naturalLoop))
+                continue;
+
+            if (other.Body.Any(bodyBlocks.Contains))
+                return false;
+        }
+
+        // Every outside edge becomes a break, so all of them must leave through the same
+        // block immediately after the loop.
+        for (var i = loop.Start + 1; i <= loop.End; i++)
+        {
+            foreach (var target in GetSuccessors(func.Blocks[i]))
+            {
+                if (ReferenceEquals(target, header) || bodyBlocks.Contains(target))
+                    continue;
+
+                if (!ReferenceEquals(target, exitBlock))
+                    return false;
+            }
+        }
+
+        var loopSyms = new SymbolTable(syms);
+        var bodyNodes = new List<Node>();
+        bodyNodes.AddRange(header.Instructions.Select(instr => Translate(loopSyms, instr.Item1)));
+
+        var allowed = new HashSet<BasicBlock>();
+        for (var i = loop.Start + 1; i < loop.End; i++)
+            allowed.Add(func.Blocks[i]);
+
+        var branchNodes = new List<Node>();
+        if (!TryEmitStructuredPath(
+                loopSyms,
+                func,
+                bodyEntry,
+                latch,
+                exitBlock,
+                allowed,
+                new HashSet<BasicBlock>(),
+                branchNodes,
+                loopsByStart))
+            return false;
+
+        Node condition = Translate(loopSyms, headerBranch.Cmp);
+        if (!bodyOnTrue)
+            condition = new LogicalNot(condition);
+
+        bodyNodes.Add(new IfStmt(
+            condition,
+            new Block(loopSyms, branchNodes.ToImmutableArray()),
+            null));
+        bodyNodes.AddRange(latch.Instructions.Select(instr => Translate(loopSyms, instr.Item1)));
+
+        statement = new WhileStmt(null, new Block(loopSyms, bodyNodes.ToImmutableArray()));
+        return true;
+    }
+
+    private bool TryEmitStructuredPath(
+        SymbolTable syms,
+        IR.Function func,
+        BasicBlock current,
+        BasicBlock stop,
+        BasicBlock exitBlock,
+        HashSet<BasicBlock> allowed,
+        HashSet<BasicBlock> path,
+        List<Node> nodes,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart)
+    {
+        if (ReferenceEquals(current, stop))
+            return true;
+
+        if (!allowed.Contains(current) || !path.Add(current))
+            return false;
+
+        var blockIndex = func.Blocks.IndexOf(current);
+        if (blockIndex < 0 || loopsByStart.ContainsKey(blockIndex))
+        {
+            path.Remove(current);
+            return false;
+        }
+
+        var firstNode = nodes.Count;
+        nodes.AddRange(current.Instructions.Select(instr => Translate(syms, instr.Item1)));
+
+        var success = current.Terminator.Item1 switch
+        {
+            Branch branch => TryEmitStructuredBranch(
+                syms,
+                func,
+                blockIndex,
+                branch,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart),
+            CBranch branch => TryEmitStructuredCBranch(
+                syms,
+                func,
+                blockIndex,
+                branch,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart),
+            _ => false,
+        };
+
+        if (!success)
+        {
+            nodes.RemoveRange(firstNode, nodes.Count - firstNode);
+            path.Remove(current);
+            return false;
+        }
+
+        path.Remove(current);
+        return true;
+    }
+
+    private bool TryEmitStructuredBranch(
+        SymbolTable syms,
+        IR.Function func,
+        int blockIndex,
+        Branch branch,
+        BasicBlock stop,
+        BasicBlock exitBlock,
+        HashSet<BasicBlock> allowed,
+        HashSet<BasicBlock> path,
+        List<Node> nodes,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart)
+    {
+        if (branch.BlockTarget is not { } target)
+            return false;
+
+        if (ReferenceEquals(target, stop))
+            return true;
+
+        if (ReferenceEquals(target, exitBlock))
+        {
+            nodes.Add(new BreakStmt());
+            return true;
+        }
+
+        if (!allowed.Contains(target)
+            || blockIndex + 1 >= func.Blocks.Count
+            || !ReferenceEquals(target, func.Blocks[blockIndex + 1]))
+            return false;
+
+        return TryEmitStructuredPath(
+            syms,
+            func,
+            target,
+            stop,
+            exitBlock,
+            allowed,
+            path,
+            nodes,
+            loopsByStart);
+    }
+
+    private bool TryEmitStructuredCBranch(
+        SymbolTable syms,
+        IR.Function func,
+        int blockIndex,
+        CBranch branch,
+        BasicBlock stop,
+        BasicBlock exitBlock,
+        HashSet<BasicBlock> allowed,
+        HashSet<BasicBlock> path,
+        List<Node> nodes,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart)
+    {
+        if (branch.TrueTarget is not { } trueTarget
+            || branch.FalseTarget is not { } falseTarget)
+            return false;
+
+        Node condition = Translate(syms, branch.Cmp);
+
+        var trueIsStop = ReferenceEquals(trueTarget, stop);
+        var falseIsStop = ReferenceEquals(falseTarget, stop);
+        var trueIsExit = ReferenceEquals(trueTarget, exitBlock);
+        var falseIsExit = ReferenceEquals(falseTarget, exitBlock);
+
+        if (trueIsStop && falseIsExit)
+        {
+            nodes.Add(new IfStmt(
+                new LogicalNot(condition),
+                new BreakStmt(),
+                null));
+            return true;
+        }
+
+        if (trueIsExit && falseIsStop)
+        {
+            nodes.Add(new IfStmt(
+                condition,
+                new BreakStmt(),
+                null));
+            return true;
+        }
+
+        if (trueIsStop)
+        {
+            return EmitConditionalPath(
+                syms,
+                func,
+                new LogicalNot(condition),
+                falseTarget,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart);
+        }
+
+        if (falseIsStop)
+        {
+            return EmitConditionalPath(
+                syms,
+                func,
+                condition,
+                trueTarget,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart);
+        }
+
+        if (trueIsExit)
+        {
+            nodes.Add(new IfStmt(
+                condition,
+                new BreakStmt(),
+                null));
+            return TryEmitStructuredPath(
+                syms,
+                func,
+                falseTarget,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart);
+        }
+
+        if (falseIsExit)
+        {
+            nodes.Add(new IfStmt(
+                new LogicalNot(condition),
+                new BreakStmt(),
+                null));
+            return TryEmitStructuredPath(
+                syms,
+                func,
+                trueTarget,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                nodes,
+                loopsByStart);
+        }
+
+        // A branch to the physically next block is a fall-through. When the other branch
+        // joins that block after a short path, emit the path as an if-then instead of gotos.
+        if (blockIndex + 1 < func.Blocks.Count
+            && ReferenceEquals(falseTarget, func.Blocks[blockIndex + 1])
+            && allowed.Contains(trueTarget))
+        {
+            return EmitConditionalPath(
+                    syms,
+                    func,
+                    new LogicalNot(condition),
+                    falseTarget,
+                    trueTarget,
+                    exitBlock,
+                    allowed,
+                    path,
+                    nodes,
+                    loopsByStart)
+                && TryEmitStructuredPath(
+                    syms,
+                    func,
+                    trueTarget,
+                    stop,
+                    exitBlock,
+                    allowed,
+                    path,
+                    nodes,
+                    loopsByStart);
+        }
+
+        if (blockIndex + 1 < func.Blocks.Count
+            && ReferenceEquals(trueTarget, func.Blocks[blockIndex + 1])
+            && allowed.Contains(falseTarget))
+        {
+            return EmitConditionalPath(
+                    syms,
+                    func,
+                    condition,
+                    trueTarget,
+                    falseTarget,
+                    exitBlock,
+                    allowed,
+                    path,
+                    nodes,
+                    loopsByStart)
+                && TryEmitStructuredPath(
+                    syms,
+                    func,
+                    falseTarget,
+                    stop,
+                    exitBlock,
+                    allowed,
+                    path,
+                    nodes,
+                    loopsByStart);
+        }
+
+        return false;
+    }
+
+    private bool EmitConditionalPath(
+        SymbolTable syms,
+        IR.Function func,
+        Node condition,
+        BasicBlock target,
+        BasicBlock stop,
+        BasicBlock exitBlock,
+        HashSet<BasicBlock> allowed,
+        HashSet<BasicBlock> path,
+        List<Node> nodes,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart)
+    {
+        var branchNodes = new List<Node>();
+        if (!TryEmitStructuredPath(
+                syms,
+                func,
+                target,
+                stop,
+                exitBlock,
+                allowed,
+                path,
+                branchNodes,
+                loopsByStart))
+            return false;
+
+        nodes.Add(new IfStmt(
+            condition,
+            new Block(syms, branchNodes.ToImmutableArray()),
+            null));
+        return true;
     }
 
     private void EmitBlock(
@@ -585,15 +1024,306 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             syms.Add(new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1));
 
         var nodes = BuildFunctionNodes(syms, func);
+        var body = new Block(syms, nodes.ToImmutableArray());
+
+        var references = CollectLabelReferences(body);
+        body = StructureBlock(body, syms, references, true);
+
+        references = CollectLabelReferences(body);
+        body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
 
         _rootNodes.Add(
             new Function(
                 _rootSyms.Get(func.Name)!,
                 func.Parameters,
                 func.CallConv!,
-                new Block(syms, nodes.ToImmutableArray())
+                body
             )
         );
+    }
+
+    private static Dictionary<Symbol, int> CollectLabelReferences(Node node)
+    {
+        var references = new Dictionary<Symbol, int>();
+
+        void Add(Symbol symbol)
+            => references[symbol] = references.GetValueOrDefault(symbol) + 1;
+
+        void VisitBranch(Node? branch)
+        {
+            if (branch is Identifier identifier && identifier.Symbol.Kind == SymbolKind.Label)
+                Add(identifier.Symbol);
+            else if (branch != null)
+                Visit(branch);
+        }
+
+        void Visit(Node? current)
+        {
+            switch (current)
+            {
+                case null:
+                    return;
+
+                case Goto { Node: Identifier identifier } when identifier.Symbol.Kind == SymbolKind.Label:
+                    Add(identifier.Symbol);
+                    return;
+
+                case Goto @goto:
+                    Visit(@goto.Node);
+                    return;
+
+                case IfStmt ifStmt:
+                    VisitBranch(ifStmt.True);
+                    VisitBranch(ifStmt.False);
+                    return;
+
+                case Block block:
+                    foreach (var child in block.Nodes)
+                        Visit(child);
+                    return;
+
+                case WhileStmt whileStmt:
+                    Visit(whileStmt.Body);
+                    return;
+            }
+        }
+
+        Visit(node);
+        return references;
+    }
+
+    private static Block StructureBlock(
+        Block block,
+        SymbolTable syms,
+        Dictionary<Symbol, int> references,
+        bool allowDiamondInlining)
+    {
+        var nodes = block.Nodes.ToList();
+
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            nodes[i] = nodes[i] switch
+            {
+                IfStmt ifStmt => ifStmt with
+                {
+                    True = ReplaceChild(ifStmt.True, syms, references, allowDiamondInlining),
+                    False = ifStmt.False == null
+                        ? null
+                        : ReplaceChild(ifStmt.False, syms, references, allowDiamondInlining),
+                },
+                WhileStmt whileStmt => whileStmt with
+                {
+                    Body = StructureBlock(whileStmt.Body, syms, references, false),
+                },
+                _ => nodes[i],
+            };
+        }
+
+        if (!allowDiamondInlining)
+            return new Block(block.SymbolTable, nodes.ToImmutableArray());
+
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                if (!TryInlineGotoDiamond(nodes, i, syms, references))
+                    continue;
+
+                changed = true;
+                break;
+            }
+        }
+
+        return new Block(block.SymbolTable, nodes.ToImmutableArray());
+    }
+
+    private static Node ReplaceChild(
+        Node node,
+        SymbolTable syms,
+        Dictionary<Symbol, int> references,
+        bool allowDiamondInlining)
+        => node is Block block
+            ? StructureBlock(block, syms, references, allowDiamondInlining)
+            : node;
+
+    private static bool TryInlineGotoDiamond(
+        List<Node> nodes,
+        int ifIndex,
+        SymbolTable syms,
+        Dictionary<Symbol, int> references)
+    {
+        if (nodes[ifIndex] is not IfStmt ifStmt
+            || ifStmt.True is not Identifier trueIdentifier
+            || ifStmt.False is not Identifier falseIdentifier
+            || trueIdentifier.Symbol.Kind != SymbolKind.Label
+            || falseIdentifier.Symbol.Kind != SymbolKind.Label)
+            return false;
+
+        if (references.GetValueOrDefault(trueIdentifier.Symbol) != 1
+            || references.GetValueOrDefault(falseIdentifier.Symbol) != 1)
+            return false;
+
+        var trueLabelIndex = -1;
+        var falseLabelIndex = -1;
+        for (var i = ifIndex + 1; i < nodes.Count; i++)
+        {
+            if (nodes[i] is not Label label)
+                continue;
+
+            if (label.Symbol == trueIdentifier.Symbol)
+                trueLabelIndex = i;
+            if (label.Symbol == falseIdentifier.Symbol)
+                falseLabelIndex = i;
+        }
+
+        if (trueLabelIndex < 0 || falseLabelIndex < 0)
+            return false;
+
+        if (falseLabelIndex == ifIndex + 1 && trueLabelIndex > falseLabelIndex)
+        {
+            var falseNodes = nodes.GetRange(
+                falseLabelIndex + 1,
+                trueLabelIndex - falseLabelIndex - 1);
+            if (!EndsControlFlow(falseNodes) || ContainsLabel(falseNodes))
+                return false;
+
+            var trueEnd = NextLabelIndex(nodes, trueLabelIndex);
+            var trueNodes = nodes.GetRange(
+                trueLabelIndex + 1,
+                trueEnd - trueLabelIndex - 1);
+            if (ContainsLabel(trueNodes))
+                return false;
+
+            var replacement = new IfStmt(
+                ifStmt.Condition,
+                new Block(syms, trueNodes.ToImmutableArray()),
+                new Block(syms, falseNodes.ToImmutableArray()));
+
+            nodes.RemoveRange(ifIndex, trueEnd - ifIndex);
+            nodes.Insert(ifIndex, replacement);
+            return true;
+        }
+
+        if (trueLabelIndex == ifIndex + 1 && falseLabelIndex > trueLabelIndex)
+        {
+            var trueNodes = nodes.GetRange(
+                trueLabelIndex + 1,
+                falseLabelIndex - trueLabelIndex - 1);
+            if (!EndsControlFlow(trueNodes) || ContainsLabel(trueNodes))
+                return false;
+
+            var falseEnd = NextLabelIndex(nodes, falseLabelIndex);
+            var falseNodes = nodes.GetRange(
+                falseLabelIndex + 1,
+                falseEnd - falseLabelIndex - 1);
+            if (ContainsLabel(falseNodes))
+                return false;
+
+            var replacement = new IfStmt(
+                ifStmt.Condition,
+                new Block(syms, trueNodes.ToImmutableArray()),
+                new Block(syms, falseNodes.ToImmutableArray()));
+
+            nodes.RemoveRange(ifIndex, falseEnd - ifIndex);
+            nodes.Insert(ifIndex, replacement);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static int NextLabelIndex(List<Node> nodes, int labelIndex)
+    {
+        for (var i = labelIndex + 1; i < nodes.Count; i++)
+        {
+            if (nodes[i] is Label)
+                return i;
+        }
+
+        return nodes.Count;
+    }
+
+    private static bool ContainsLabel(IEnumerable<Node> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case Label:
+                    return true;
+
+                case Block block when ContainsLabel(block.Nodes):
+                    return true;
+
+                case IfStmt ifStmt:
+                    if (ContainsLabel([ifStmt.True]))
+                        return true;
+                    if (ifStmt.False != null && ContainsLabel([ifStmt.False]))
+                        return true;
+                    break;
+
+                case WhileStmt whileStmt when ContainsLabel(whileStmt.Body.Nodes):
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool EndsControlFlow(List<Node> nodes)
+    {
+        if (nodes.Count == 0)
+            return false;
+
+        return nodes[^1] switch
+        {
+            Return or Unreachable or Goto or BreakStmt => true,
+            CallFunction call => IsNoReturnCall(call.Symbol?.Name),
+            _ => false,
+        };
+    }
+
+    private static bool IsNoReturnCall(string? name)
+        => name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail";
+
+    private static Node RemoveUnreferencedLabels(Node node, HashSet<Symbol> referenced)
+    {
+        switch (node)
+        {
+            case Block block:
+                {
+                    var nodes = new List<Node>();
+                    foreach (var child in block.Nodes)
+                    {
+                        if (child is Label label && !referenced.Contains(label.Symbol))
+                            continue;
+
+                        nodes.Add(RemoveUnreferencedLabels(child, referenced));
+                    }
+
+                    return new Block(block.SymbolTable, nodes.ToImmutableArray());
+                }
+
+            case IfStmt ifStmt:
+                return ifStmt with
+                {
+                    True = RemoveUnreferencedLabels(ifStmt.True, referenced),
+                    False = ifStmt.False == null
+                        ? null
+                        : RemoveUnreferencedLabels(ifStmt.False, referenced),
+                };
+
+            case WhileStmt whileStmt:
+                return whileStmt with
+                {
+                    Body = (Block)RemoveUnreferencedLabels(whileStmt.Body, referenced),
+                };
+
+            default:
+                return node;
+        }
     }
 
     public AST Build()
