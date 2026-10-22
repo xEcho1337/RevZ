@@ -20,9 +20,9 @@ public static class AsmInstruction
             case X86OperandType.Memory:
                 var mem = op.Memory;
 
-                if ((mem.Base != null && mem.Base.Id == X86RegisterId.Invalid) ||
-                (mem.Index != null && mem.Index.Id == X86RegisterId.Invalid) ||
-                (mem.Segment != null && mem.Segment.Id == X86RegisterId.Invalid))
+                if (mem.Base is { Id: X86RegisterId.Invalid }
+                    || mem.Index is { Id: X86RegisterId.Invalid }
+                    || mem.Segment is { Id: X86RegisterId.Invalid }) 
                 {
                     throw new Exception("invalid encoding of memory address");
                 }
@@ -71,7 +71,7 @@ public static class AsmInstruction
 
     public static Core.AsmInstruction Translate(X86Instruction instr)
     {
-        return new(
+        return new Core.AsmInstruction(
             (SourceInfo)instr.Address,
             instr.Mnemonic,
             instr.Details.Operands

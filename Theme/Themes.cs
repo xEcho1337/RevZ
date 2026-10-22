@@ -52,7 +52,7 @@ public readonly struct Themes
     public static readonly DecompilerTheme[] All = [
         GitHubDark,
         HelloKitty,
-        Ocean,
+        Ocean
     ];
 }
 

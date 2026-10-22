@@ -36,7 +36,7 @@ public class Decompiler(ElfFile file)
             case ElfArch.x86:
             case ElfArch.x64:
                 {
-                    mod = new(x86.CallingConventions.Conventions);
+                    mod = new Module(x86.CallingConventions.Conventions);
 
                     const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);

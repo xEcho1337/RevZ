@@ -115,6 +115,7 @@
                 <ColumnDefinition Width="*" MinWidth="100"/>
                 <ColumnDefinition Width="*" MinWidth="100"/>
             </Grid.ColumnDefinitions>
+            
             <Border Grid.Column="0" Classes="RightPanel" MinWidth="50">
                 <panels:DisassemblyView x:Name="DisassemblyView"/>
             </Border>

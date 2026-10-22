@@ -8,30 +8,30 @@ using Revbro.Core.IR.IRBuilder;
 namespace Revbro.Core.AST;
 
 // TODO: when C# 15 will be released use a union
-public abstract record Node();
+public abstract record Node;
 
 public record Block(SymbolTable SymbolTable, ImmutableArray<Node> Nodes) : Node;
 public record Function(Symbol Symbol, ImmutableArray<(TypeInfo, string)> Parameters, CallingConvention CallConv, Block Body) : Node;
 
 public record Identifier(Symbol Symbol) : Node;
-public record Condition(IR.Comparison.Operand Op, Node LHS, Node RHS) : Node;
-public record BinaryOperation(IR.BinaryOperation.Operator Op, Node LHS, Node RHS) : Node;
+public record Condition(IR.Comparison.Operand Op, Node Lhs, Node Rhs) : Node;
+public record BinaryOperation(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs) : Node;
 public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
-public record Assign(Node LHS, Node RHS) : Node;
+public record Assign(Node Lhs, Node Rhs) : Node;
 public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
 
 // Or the Symbol to a function or a Node describing an Identifier or a MemAddress
 public record CallFunction(Symbol? Symbol, Node? Node) : Node; // TODO: finish implementing
 
 public record Return(Node? Value) : Node;
-public record Unreachable() : Node;
+public record Unreachable : Node;
 
 public record Label(Symbol Symbol) : Node;
 public record Goto(Node Node) : Node;
 
 public record MemAddress(Node Value) : Node;
 
-public abstract record Literal() : Node;
+public abstract record Literal : Node;
 public record StringLiteral(string String) : Literal;
 public record CharLiteral(byte Char) : Literal;
 public record NumberLiteral(long Number) : Literal;
@@ -91,16 +91,16 @@ public class AST(SymbolTable syms)
             case Condition v:
                 PrintIndent($"|> operator: {v.Op}", i);
                 PrintIndent("|  LHS:", i);
-                PrintNode(v.LHS, i);
+                PrintNode(v.Lhs, i);
                 PrintIndent("|  RHS:", i);
-                PrintNode(v.RHS, i);
+                PrintNode(v.Rhs, i);
                 break;
             case BinaryOperation v:
                 PrintIndent($"|> operator: {v.Op}", i);
                 PrintIndent("|  LHS:", i);
-                PrintNode(v.LHS, i);
+                PrintNode(v.Lhs, i);
                 PrintIndent("|  RHS:", i);
-                PrintNode(v.RHS, i);
+                PrintNode(v.Rhs, i);
                 break;
 
             case VarDecl v:
@@ -112,9 +112,9 @@ public class AST(SymbolTable syms)
                 break;
             case Assign v:
                 PrintIndent("|> LHS:", i);
-                PrintNode(v.LHS, i);
+                PrintNode(v.Lhs, i);
                 PrintIndent("|  RHS:", i);
-                PrintNode(v.RHS, i);
+                PrintNode(v.Rhs, i);
                 break;
 
             case IfStmt v:

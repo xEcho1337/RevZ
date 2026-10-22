@@ -92,14 +92,14 @@ public class SourceCodeBuilder
                 break;
 
             case Condition v:
-                Print(v.LHS, i, false);
+                Print(v.Lhs, i, false);
                 Write($" {IR.Comparison.GetOpChars(v.Op)} ", 0);
-                Print(v.RHS, i, true);
+                Print(v.Rhs, i, true);
                 break;
             case AST.BinaryOperation v:
-                Print(v.LHS, i, false);
+                Print(v.Lhs, i, false);
                 Write($" {IR.BinaryOperation.GetOpChars(v.Op)} ", 0);
-                Print(v.RHS, i, true);
+                Print(v.Rhs, i, true);
                 break;
 
             case VarDecl v:
@@ -108,9 +108,9 @@ public class SourceCodeBuilder
                 WriteLine(';', 0);
                 break;
             case Assign v:
-                Print(v.LHS, i, false);
+                Print(v.Lhs, i, false);
                 Write(" = ", 0);
-                Print(v.RHS, i, true);
+                Print(v.Rhs, i, true);
                 WriteLine(";", 0);
                 break;
 

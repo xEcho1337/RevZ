@@ -172,6 +172,5 @@ public partial class DisassemblyView : UserControl
     
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        Console.WriteLine("Madonna lercia: " + DisassemblyList?.Scroll?.Offset);
     }
 }
