@@ -216,7 +216,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
 
         editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
-        editor.TextArea.ReadOnlySectionProvider = new SmartWhitespaceSectionProvider(editor.Document);
+        editor.TextArea.ReadOnlySectionProvider = new SmartWhitespaceSectionProvider(editor.TextArea);
         editor.TextArea.TextEntering += TextArea_TextEntering;
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
 
@@ -276,15 +276,6 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void TextArea_KeyDown(object? sender, KeyEventArgs e)
     {
         if (_editor == null) return;
-
-        var modifiers = e.KeyModifiers;
-        var isControl = modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Meta);
-
-        if (isControl && e.Key is Key.V or Key.X)
-        {
-            e.Handled = true;
-            return;
-        }
 
         if (e.Key is Key.Tab or Key.Enter)
         {
@@ -353,19 +344,21 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-public class SmartWhitespaceSectionProvider(TextDocument document) : IReadOnlySectionProvider
+public class SmartWhitespaceSectionProvider(TextArea textArea) : IReadOnlySectionProvider
 {
+    private TextDocument Document => textArea.Document;
+
     public bool CanInsert(int offset) => true;
 
     public IEnumerable<ISegment> GetDeletableSegments(ISegment segment)
     {
-        var startLineNum = document.GetLineByOffset(segment.Offset).LineNumber;
-        var endLineNum = document.GetLineByOffset(segment.EndOffset).LineNumber;
+        var startLineNum = Document.GetLineByOffset(segment.Offset).LineNumber;
+        var endLineNum = Document.GetLineByOffset(segment.EndOffset).LineNumber;
 
         for (var i = startLineNum; i <= endLineNum; i++)
         {
-            var line = document.GetLineByNumber(i);
-            var lineText = document.GetText(line.Offset, line.Length);
+            var line = Document.GetLineByNumber(i);
+            var lineText = Document.GetText(line.Offset, line.Length);
 
             var firstCodeChar = lineText.TakeWhile(c => c is ' ' or '\t').Count();
             var lastCodeChar = lineText.Length;
