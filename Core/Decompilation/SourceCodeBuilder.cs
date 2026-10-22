@@ -159,6 +159,22 @@ public class SourceCodeBuilder
                 }
                 break;
 
+            case WhileStmt v:
+                Write("while (", i);
+                Print(v.Condition, i, true);
+                Write(") ", 0);
+                WriteLine('{', 0);
+                foreach (var bodyNode in v.Body.Nodes)
+                    Print(bodyNode, i + 1, false);
+                WriteLine('}', i);
+                break;
+
+            case LogicalNot v:
+                Write("!(", i);
+                Print(v.Value, i, true);
+                Write(")", 0);
+                break;
+
             case CallFunction v:
                 if (v.Symbol != null)
                     Write(v.Symbol.Name, i);

@@ -4,6 +4,10 @@ using Revbro.Core.IR.IRBuilder;
 
 namespace Revbro.Core.IR;
 
+/// <summary>
+/// A natural loop. <see cref="Body"/> includes <see cref="Header"/> and is ordered by block address.
+/// <see cref="BackEdge"/> is a representative latch when the header has multiple back edges.
+/// </summary>
 public record Loop(BasicBlock Header, ImmutableArray<BasicBlock> Body, BasicBlock BackEdge, BasicBlock? ExitEdge);
 
 public class Function(string name, SourceInfo startAddress)

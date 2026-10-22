@@ -19,6 +19,8 @@ public record BinaryOperation(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs
 public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
 public record Assign(Node Lhs, Node Rhs) : Node;
 public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
+public record WhileStmt(Node Condition, Block Body) : Node;
+public record LogicalNot(Node Value) : Node;
 
 // Or the Symbol to a function or a Node describing an Identifier or a MemAddress
 public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments) : Node;
@@ -127,6 +129,18 @@ public class AST(SymbolTable syms)
                     PrintIndent("|  false branch:", i);
                     PrintNode(v.False, i);
                 }
+                break;
+
+            case WhileStmt v:
+                PrintIndent("|> condition:", i);
+                PrintNode(v.Condition, i);
+                PrintIndent("|  body:", i);
+                PrintNode(v.Body, i);
+                break;
+
+            case LogicalNot v:
+                PrintIndent("|> logical not:", i);
+                PrintNode(v.Value, i);
                 break;
 
             case CallFunction v:
