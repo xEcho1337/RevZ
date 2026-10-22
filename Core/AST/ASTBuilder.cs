@@ -203,7 +203,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     {
         SymbolTable syms = new(_rootSyms);
         foreach (var param in func.Parameters)
-            syms.Add(new(SymbolKind.FunctionParam, param.Item2, param.Item1));
+            syms.Add(new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1));
 
         List<Node> nodes = [];
         for (var blockIndex = 0; blockIndex < func.Blocks.Count; blockIndex++)
@@ -211,12 +211,11 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             var block = func.Blocks[blockIndex];
             nodes.Add(
                 new Label(
-                    syms.GetOrAdd(new(SymbolKind.Label, block.GetLabel(), new VoidType()))
+                    syms.GetOrAdd(new Symbol(SymbolKind.Label, block.GetLabel(), new VoidType()))
                 )
             );
 
-            foreach (var instr in block.Instructions)
-                nodes.Add(Translate(syms, instr.Item1));
+            nodes.AddRange(block.Instructions.Select(instr => Translate(syms, instr.Item1)));
 
             // A branch to the immediately following block is just a fall-through.
             if (blockIndex + 1 < func.Blocks.Count
@@ -240,14 +239,14 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     public AST Build()
     {
         foreach (var func in Mod.Functions)
-            _rootSyms.Add(new(SymbolKind.Function, func.Name, func.Type));
+            _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
         foreach (var func in Mod.Functions)
             BuildFunc(func);
 
-        return new(_rootSyms)
+        return new AST(_rootSyms)
         {
-            RootNodes = _rootNodes,
+            RootNodes = _rootNodes
         };
     }
 }
