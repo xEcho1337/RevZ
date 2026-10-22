@@ -72,6 +72,8 @@ public class DataResolver(ElfFile elf)
         return elf.Relocations.GetValueOrDefault(address);
     }
 
+    public string? ResolveString(ulong address) => TryReadStringAt(address);
+
     private string? TryReadStringAt(ulong address)
     {
         // find the section that contains this virtual address
@@ -83,8 +85,14 @@ public class DataResolver(ElfFile elf)
 
         var offset = (uint)(address - section.Header.Address);
         
-        // basic heuristic: only check sections likely to have strings
-        if (section.Name != ".rodata" && section.Name != ".data") return null;
+        // basic heuristic: only check sections likely to have strings.
+        // Compilers may merge string literals into sections such as
+        // `.rodata.str1.1`, so match the whole `.rodata`/`.data` family.
+        if (!section.Name.StartsWith(".rodata", StringComparison.Ordinal)
+            && !section.Name.StartsWith(".data", StringComparison.Ordinal))
+        {
+            return null;
+        }
         
         return BinaryUtils.ReadNullTerminatedString(section.Data, offset);
     }

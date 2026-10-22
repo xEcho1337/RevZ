@@ -10,7 +10,15 @@ public static class CallingConventions
         "sysv", true,
         [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R8, Registers.R9],
         Registers.RAX
-    );
+    )
+    {
+        CallerSaved =
+        [
+            Registers.RAX, Registers.RCX, Registers.RDX,
+            Registers.RSI, Registers.RDI,
+            Registers.R8, Registers.R9, Registers.R10, Registers.R11,
+        ]
+    };
 
     public static readonly ImmutableArray<CallingConvention> Conventions = [
         SysV,

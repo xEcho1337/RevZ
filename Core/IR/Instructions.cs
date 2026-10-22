@@ -9,7 +9,9 @@ namespace Revbro.Core.IR;
 // TODO: when C# 15 will be released use a union
 public abstract class Instruction(Value[] operands)
 {
-    public Value[] Operands { get; init; } = operands;
+    public Value[] Operands { get; private set; } = operands;
+
+    protected void ReplaceOperands(Value[] operands) => Operands = operands;
 
     protected int UpdateOperandGetIndex(Value oldValue, Value newValue)
     {
@@ -40,7 +42,7 @@ public abstract class Instruction(Value[] operands)
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
-            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments != null ? $"({string.Join(", ", v.Arguments)})" : "")}",
+            Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments.Length > 0 ? $"({string.Join(", ", v.Arguments)})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Operands[0]}({string.Join(", ", v.Operands.Skip(1).Select(a => a))})",
 
             BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
@@ -149,18 +151,43 @@ public class Comparison(NamedValue result, Value lhs, Value rhs, Comparison.Oper
 }
 
 // Not an `InstructionValue` because Result can be null and is not necessary for copy propagation.
-// The first operand is the Value of OperatorTarget
-public class Call(Value? result, OperatorTarget target, FrozenDictionary<Register, Value> regs) : Instruction([target.Value])
+// The first operand is the Value of OperatorTarget, followed by the call arguments.
+public class Call(
+    Value? result,
+    OperatorTarget target,
+    FrozenDictionary<Register, Value> regs,
+    FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value])
 {
     // TODO
     public Value? Result { get; init; } = result;
     public OperatorTarget Target { get; set; } = target;
+
+    /// <summary>Register values captured at the call site, used to resolve arguments later.</summary>
     public FrozenDictionary<Register, Value> Regs { get; init; } = regs;
+
+    /// <summary>Argument registers that hold a value defined by the caller.</summary>
+    public FrozenSet<Register> DefinedRegisters { get; init; } = definedRegisters ?? [];
+
     public Function? FunctionTarget { get; set; }
-    // TODO
-    public Value[]? Arguments { get; }
+
+    /// <summary>Arguments are stored after the target in <see cref="Instruction.Operands"/>.</summary>
+    public Value[] Arguments => Operands[1..];
 
     public new bool HasSideEffects { get; } = true;
+
+    public void SetArguments(Value[] arguments)
+    {
+        foreach (var argument in Arguments)
+            argument.UsedBy.Remove(this);
+
+        var operands = new Value[arguments.Length + 1];
+        operands[0] = Operands[0];
+        arguments.CopyTo(operands, 1);
+        ReplaceOperands(operands);
+
+        foreach (var argument in arguments)
+            argument.UsedBy.Add(this);
+    }
 
     public override void UpdateOperand(Value oldValue, Value newValue)
     {

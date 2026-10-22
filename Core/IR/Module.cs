@@ -24,6 +24,7 @@ public class Module(ImmutableArray<CallingConvention> _call_convs)
         new ControlFlowGraphBuilder(_functions).Run();
 
         new FunctionResolver(_functions, CallConvs).Run();
+        new CallArgumentResolver(_functions, CallConvs).Run();
         // SyscallResolver
 
         foreach (var func in _functions)

@@ -1,18 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using Revbro.Core.IR;
 
 namespace Revbro.Core.AST;
 
-public class ASTBuilder(Module mod)
+public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 {
     private readonly Module Mod = mod;
+
+    private readonly Func<ulong, string?>? stringResolver = resolveString;
 
     private readonly SymbolTable root_syms = new(null);
     private readonly List<Node> root_nodes = [];
 
-    private static Node Translate(SymbolTable syms, OperatorTarget target)
+    private Node Translate(SymbolTable syms, OperatorTarget target)
     {
         return target switch
         {
@@ -24,7 +27,7 @@ public class ASTBuilder(Module mod)
         };
     }
 
-    private static Node Translate(SymbolTable syms, Value val)
+    private Node Translate(SymbolTable syms, Value val)
     {
         switch (val)
         {
@@ -66,7 +69,18 @@ public class ASTBuilder(Module mod)
         }
     }
 
-    private static Node Translate(SymbolTable syms, IR.Instruction instr)
+    private Node TranslateArgument(SymbolTable syms, Value argument)
+    {
+        if (argument is Const { Immediate: >= 0 } constant
+            && stringResolver?.Invoke((ulong)constant.Immediate) is { } text)
+        {
+            return new StringLiteral(text);
+        }
+
+        return Translate(syms, argument);
+    }
+
+    private Node Translate(SymbolTable syms, IR.Instruction instr)
     {
         switch (instr)
         {
@@ -113,11 +127,16 @@ public class ASTBuilder(Module mod)
                     return new VarDecl(sym, true, new Condition(v.Op, Translate(syms, v.LHS), Translate(syms, v.RHS)));
                 }
             case Call v:
-                // TODO: finish implementing
-                if (v.FunctionTarget != null)
-                    return new CallFunction(syms.Get(v.FunctionTarget.Name), null);
+                {
+                    var arguments = v.Arguments
+                        .Select(argument => TranslateArgument(syms, argument))
+                        .ToImmutableArray();
 
-                return new CallFunction(null, Translate(syms, v.Target));
+                    if (v.FunctionTarget != null)
+                        return new CallFunction(syms.Get(v.FunctionTarget.Name), null, arguments);
+
+                    return new CallFunction(null, Translate(syms, v.Target), arguments);
+                }
             case IR.BinaryOperation v:
                 {
                     var sym = syms.Get(v.Result.GetNameVersion());

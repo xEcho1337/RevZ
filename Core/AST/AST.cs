@@ -21,7 +21,7 @@ public record Assign(Node Lhs, Node Rhs) : Node;
 public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
 
 // Or the Symbol to a function or a Node describing an Identifier or a MemAddress
-public record CallFunction(Symbol? Symbol, Node? Node) : Node; // TODO: finish implementing
+public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments) : Node;
 
 public record Return(Node? Value) : Node;
 public record Unreachable : Node;

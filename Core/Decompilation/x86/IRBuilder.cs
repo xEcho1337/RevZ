@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Gee.External.Capstone.X86;
 using Revbro.Core.IR;
+using Revbro.Core.IR.IRBuilder;
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
 namespace Revbro.Core.Decompilation.x86;
@@ -19,7 +21,7 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
+public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? CallConvs = null) : IR.IRBuilder.IRBuilder
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
@@ -27,6 +29,8 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
     public LastComparison? last_comparison;
 
     public byte PointerSize { get; init; } = PointerSize;
+
+    public ImmutableArray<CallingConvention> CallConvs { get; init; } = CallConvs ?? CallingConventions.Conventions;
 
     // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
@@ -108,6 +112,14 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
         var addr = (SourceInfo)instr.Address;
 
+        // RIP-relative operands already identify an absolute address, so keep it as a
+        // single constant instead of rebuilding "next instruction + displacement".
+        if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
+        {
+            var target = unchecked((long)((ulong)instr.Address + (ulong)instr.Bytes.Length + (ulong)mem.Displacement));
+            return CreateConstValue(false, PointerSize, target);
+        }
+
         Value[] values = new Value[4];
         byte idx = 0;
 
@@ -127,7 +139,7 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
         }
 
         if (mem.Displacement != 0)
-            values[idx] = CreateConstValue(true, PointerSize, mem.Displacement);
+            values[idx++] = CreateConstValue(true, PointerSize, mem.Displacement);
 
         TypeInfo ret_type = new PointerType(new IntType(false, PointerSize), PointerSize);
         switch (idx)
@@ -196,6 +208,45 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
 
             default:
                 throw new InvalidEncodingException(mem);
+        }
+    }
+
+    private static bool IsUndefinedArgument(Value value, Register register)
+        => value is InitialRegisterValue v && v.Register == register;
+
+    private (FrozenDictionary<Register, Value>, FrozenSet<Register>) CaptureCallRegisters(SourceInfo address)
+    {
+        var values = new Dictionary<Register, Value>();
+        var defined = new HashSet<Register>();
+
+        foreach (var register in CallConvs.SelectMany(callConv => callConv.Arguments).Distinct())
+        {
+            var hasValue = regs.ContainsKey(register)
+                || predecessors.Any(pred => pred.Item2.ContainsKey(register));
+
+            if (!hasValue)
+                continue;
+
+            var value = GetRegister(register, address);
+            values[register] = value;
+
+            if (!IsUndefinedArgument(value, register))
+                defined.Add(register);
+        }
+
+        return (values.ToFrozenDictionary(), defined.ToFrozenSet());
+    }
+
+    private void ClobberCallerSaved()
+    {
+        // Call results are not modeled yet, so keep output registers as-is instead of
+        // turning them into fake function parameters after the call.
+        var outputs = CallConvs.Select(callConv => callConv.Output).ToHashSet();
+
+        foreach (var register in CallConvs.SelectMany(callConv => callConv.CallerSaved).Distinct())
+        {
+            if (!outputs.Contains(register))
+                regs.Remove(register);
         }
     }
 
@@ -414,8 +465,10 @@ public class IRBuilder(byte PointerSize) : IR.IRBuilder.IRBuilder
                 case X86InstructionId.X86_INS_CALL:
                     {
                         var (call_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
+                        var (call_regs, defined_regs) = CaptureCallRegisters(addr);
 
-                        Add(new Call(null, call_target, regs.ToFrozenDictionary()), value_used, addr);
+                        Add(new Call(null, call_target, call_regs, defined_regs), value_used, addr);
+                        ClobberCallerSaved();
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:

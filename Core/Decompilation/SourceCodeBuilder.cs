@@ -98,8 +98,22 @@ public class SourceCodeBuilder
                 break;
             case AST.BinaryOperation v:
                 Print(v.Lhs, i, false);
-                Write($" {IR.BinaryOperation.GetOpChars(v.Op)} ", 0);
-                Print(v.Rhs, i, true);
+
+                if (v.Rhs is NumberLiteral { Number: < 0 } negative
+                    && (v.Op == IR.BinaryOperation.Operator.Add || v.Op == IR.BinaryOperation.Operator.Sub))
+                {
+                    var op = v.Op == IR.BinaryOperation.Operator.Add
+                        ? IR.BinaryOperation.Operator.Sub
+                        : IR.BinaryOperation.Operator.Add;
+
+                    Write($" {IR.BinaryOperation.GetOpChars(op)} ", 0);
+                    Write(FormatMagnitude(negative.Number), 0);
+                }
+                else
+                {
+                    Write($" {IR.BinaryOperation.GetOpChars(v.Op)} ", 0);
+                    Print(v.Rhs, i, true);
+                }
                 break;
 
             case VarDecl v:
@@ -147,14 +161,21 @@ public class SourceCodeBuilder
 
             case CallFunction v:
                 if (v.Symbol != null)
-                {
-                    WriteLine($"{v.Symbol.Name}();", i);
-                }
+                    Write(v.Symbol.Name, i);
                 else
-                {
                     Print(v.Node, i, false);
-                    WriteLine("();", 0);
+
+                Write("(", 0);
+
+                for (var arg_idx = 0; arg_idx < v.Arguments.Length; arg_idx++)
+                {
+                    if (arg_idx > 0)
+                        Write(", ", 0);
+
+                    Print(v.Arguments[arg_idx], i, true);
                 }
+
+                WriteLine(");", 0);
                 break;
             case AST.Return v:
                 if (v.Value != null)
@@ -184,23 +205,20 @@ public class SourceCodeBuilder
             case MemAddress v:
                 if (v.Value is NumberLiteral l)
                 {
-                    Write($"*0x{l.Number:X}", i);
+                    Write($"*{FormatNumber(l.Number)}", i);
                     break;
                 }
                 Print(v.Value, i, inline);
                 break;
 
             case StringLiteral v:
-                Write(TextEscaper.StringLiteral(v.String), i);
+                Write($"\"{TextEscaper.StringLiteral(v.String)}\"", i);
                 break;
             case CharLiteral v:
                 Write(TextEscaper.CharLiteral((char)v.Char, false), i);
                 break;
             case NumberLiteral v:
-                if (v.Number > 1024)
-                    Write($"0x{v.Number:X}", i);
-                else
-                    Write($"{v.Number}", i);
+                Write(FormatNumber(v.Number), i);
                 break;
             case BooleanLiteral v:
                 Write($"{v.Boolean}", i);
@@ -224,4 +242,13 @@ public class SourceCodeBuilder
         Print(node, 0, false);
         return _buf.ToString();
     }
+
+    private static ulong Magnitude(long number)
+        => unchecked((ulong)(-(number + 1)) + 1);
+
+    private static string FormatMagnitude(long number)
+        => $"0x{Magnitude(number):X}";
+
+    private static string FormatNumber(long number)
+        => number < 0 ? $"-{FormatMagnitude(number)}" : $"0x{(ulong)number:X}";
 }

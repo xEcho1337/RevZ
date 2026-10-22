@@ -422,7 +422,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                         instructions.Select(ins => new InstructionEntry
                         {
                             Address = ins.Address,
-                            Instruction = ins
+                            Instruction = ins,
+                            Comment = ins.Comment ?? string.Empty
                         })
                     );
                 }

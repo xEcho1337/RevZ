@@ -1,49 +1,64 @@
+using System;
+
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
 public static class ConstantFolding
 {
+    private static bool TryGetConstant(BinaryOperation operation, out long value)
+    {
+        if (operation.LHS is Const lhs && operation.RHS is Const rhs)
+        {
+            value = operation.Op switch
+            {
+                BinaryOperation.Operator.Add => lhs.Immediate + rhs.Immediate,
+                BinaryOperation.Operator.Sub => lhs.Immediate - rhs.Immediate,
+                BinaryOperation.Operator.LShift => lhs.Immediate << (int)rhs.Immediate,
+                BinaryOperation.Operator.RShift => lhs.Immediate >> (int)rhs.Immediate,
+                BinaryOperation.Operator.And => lhs.Immediate & rhs.Immediate,
+                BinaryOperation.Operator.Or => lhs.Immediate | rhs.Immediate,
+                BinaryOperation.Operator.Xor => lhs.Immediate ^ rhs.Immediate,
+                _ => throw new ArgumentOutOfRangeException(),
+            };
+
+            return true;
+        }
+
+        // The IR keeps register values in SSA form, so `xor reg, reg` and `sub reg, reg`
+        // are visible through the same value instance and can be folded to zero.
+        if ((operation.Op == BinaryOperation.Operator.Xor || operation.Op == BinaryOperation.Operator.Sub)
+            && operation.LHS == operation.RHS)
+        {
+            value = 0;
+            return true;
+        }
+
+        value = 0;
+        return false;
+    }
+
     public static void Run(Function function)
     {
         foreach (var block in function.Blocks)
         {
-            foreach (var (instr, _) in block.Instructions)
+            for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
-                /*
-                switch (instr)
-                {
-                    case BinaryOperation v:
-                        if (v.LHS is Const _lhs && v.RHS is Const _rhs)
-                        {
-                            var lhs = _lhs.Immediate;
-                            var rhs = _rhs.Immediate;
+                if (block.Instructions[i].Item1 is not BinaryOperation operation)
+                    continue;
 
-                            long res = v.Op switch
-                            {
-                                BinaryOperation.Operator.Add => lhs + rhs,
-                                BinaryOperation.Operator.Sub => lhs - rhs,
+                if (!TryGetConstant(operation, out var value))
+                    continue;
 
-                                BinaryOperation.Operator.LShift => lhs << rhs,
-                                BinaryOperation.Operator.RShift => lhs >> rhs,
+                var folded = new Const(false, operation.Result.Type.Size, value);
 
-                                BinaryOperation.Operator.And => lhs & rhs,
-                                BinaryOperation.Operator.Or => lhs | rhs,
-                                BinaryOperation.Operator.Xor => lhs ^ rhs,
-                            };
+                foreach (var used in operation.Result.UsedBy.ToArray())
+                    used.UpdateOperand(operation.Result, folded);
 
-                            var _ = new Const();
-                            function.Values.Add();
+                foreach (var operand in operation.Operands)
+                    operand.UsedBy.Remove(operation);
 
-                            instr = new Copy(v.Result, res);
-
-                            function.Values.Remove(v.LHS);
-                            function.Values.Remove(v.RHS);
-                        }
-                        break;
-
-                    case Comparison v:
-                        break;
-                }
-                */
+                function.Values.Remove(operation.Result);
+                function.Values.Add(folded);
+                block.Instructions.RemoveAt(i);
             }
         }
     }

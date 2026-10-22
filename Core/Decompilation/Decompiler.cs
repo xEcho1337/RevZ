@@ -5,8 +5,10 @@ using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using Revbro.Core.AST;
+using Revbro.Core.Decompilation.Simulator;
 using Revbro.Core.Elf;
 using Revbro.Core.IR;
+using Revbro.Core.Utils;
 
 namespace Revbro.Core.Decompilation;
 
@@ -69,9 +71,39 @@ public class Decompiler(ElfFile file)
 
         ResolveCallTargets();
 
+        var dataResolver = new DataResolver(File);
+        ResolveDataReferences(dataResolver);
+
         mod.FinishIR();
         PhiElimination.Run(mod);
-        _ast = new ASTBuilder(mod).Build();
+        _ast = new ASTBuilder(mod, dataResolver.ResolveString).Build();
+    }
+
+    private void ResolveDataReferences(DataResolver dataResolver)
+    {
+        foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
+        {
+            foreach (var operand in instruction.Operands)
+            {
+                var address = operand switch
+                {
+                    LabelOperand label => (ulong?)label.Address,
+                    MemoryOperand { Base: null, Index: null, Segment: null, Displacement: >= 0 } memory
+                        => (ulong?)memory.Displacement,
+                    _ => null,
+                };
+
+                if (address is null)
+                    continue;
+
+                var text = dataResolver.ResolveString(address.Value);
+                if (text is null)
+                    continue;
+
+                instruction.Comment = $"\"{TextEscaper.StringLiteral(text)}\"";
+                break;
+            }
+        }
     }
 
     private void ResolveCallTargets()
