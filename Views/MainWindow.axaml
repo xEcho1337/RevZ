@@ -111,7 +111,6 @@
     </Window.Styles>
 
     <Border x:Name="WindowChrome" 
-            CornerRadius="10" 
             ClipToBounds="True"
             BorderThickness="1" 
             BorderBrush="{StaticResource WindowBorder}" 

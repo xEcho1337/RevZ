@@ -169,6 +169,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             WindowDecorations = WindowDecorations.Full;
             ExtendClientAreaToDecorationsHint = true;
+            WindowChrome.CornerRadius = new CornerRadius(10);
 
             ResizeWest.IsVisible = false;
             ResizeEast.IsVisible = false;
