@@ -19,7 +19,8 @@ public record BinaryOperation(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs
 public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
 public record Assign(Node Lhs, Node Rhs) : Node;
 public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
-public record WhileStmt(Node Condition, Block Body) : Node;
+// A null condition represents an infinite loop (`while (1)`).
+public record WhileStmt(Node? Condition, Block Body) : Node;
 public record LogicalNot(Node Value) : Node;
 
 // Or the Symbol to a function or a Node describing an Identifier or a MemAddress
@@ -132,8 +133,15 @@ public class AST(SymbolTable syms)
                 break;
 
             case WhileStmt v:
-                PrintIndent("|> condition:", i);
-                PrintNode(v.Condition, i);
+                if (v.Condition != null)
+                {
+                    PrintIndent("|> condition:", i);
+                    PrintNode(v.Condition, i);
+                }
+                else
+                {
+                    PrintIndent("|> condition: infinite", i);
+                }
                 PrintIndent("|  body:", i);
                 PrintNode(v.Body, i);
                 break;

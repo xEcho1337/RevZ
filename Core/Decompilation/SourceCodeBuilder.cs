@@ -161,7 +161,10 @@ public class SourceCodeBuilder
 
             case WhileStmt v:
                 Write("while (", i);
-                Print(v.Condition, i, true);
+                if (v.Condition != null)
+                    Print(v.Condition, i, true);
+                else
+                    Write("1", 0);
                 Write(") ", 0);
                 WriteLine('{', 0);
                 foreach (var bodyNode in v.Body.Nodes)
