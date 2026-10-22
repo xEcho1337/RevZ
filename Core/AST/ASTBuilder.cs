@@ -1120,7 +1120,10 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         }
 
         if (!allowDiamondInlining)
+        {
+            SimplifyTerminalIfs(nodes);
             return new Block(block.SymbolTable, nodes.ToImmutableArray());
+        }
 
         var changed = true;
         while (changed)
@@ -1136,7 +1139,75 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             }
         }
 
+        SimplifyTerminalIfs(nodes);
         return new Block(block.SymbolTable, nodes.ToImmutableArray());
+    }
+
+    private static void SimplifyTerminalIfs(List<Node> nodes)
+    {
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                if (nodes[i] is not IfStmt ifStmt
+                    || ifStmt.False == null
+                    || !TryGetReturn(ifStmt.True, out var terminal)
+                    || !EndsControlFlow(ifStmt.False))
+                    continue;
+
+                // if (cond) return; else X;  ->  if (!cond) X; return;
+                nodes[i] = new IfStmt(new LogicalNot(ifStmt.Condition), ifStmt.False, null);
+                nodes.Insert(i + 1, terminal);
+                changed = true;
+                break;
+            }
+        }
+    }
+
+    private static bool TryGetReturn(Node node, out Return terminal)
+    {
+        switch (node)
+        {
+            case Return @return:
+                terminal = @return;
+                return true;
+
+            case Block { Nodes.Length: 1 } block when block.Nodes[0] is Return @return:
+                terminal = @return;
+                return true;
+
+            default:
+                terminal = null!;
+                return false;
+        }
+    }
+
+    private static bool EndsControlFlow(Node node)
+    {
+        switch (node)
+        {
+            case Block block:
+                return EndsControlFlow(block.Nodes);
+
+            case Identifier identifier:
+                return identifier.Symbol.Kind == SymbolKind.Label;
+
+            case Return or Unreachable or Goto or BreakStmt:
+                return true;
+
+            case CallFunction call:
+                return IsNoReturnCall(call.Symbol?.Name);
+
+            case IfStmt ifStmt:
+                return EndsControlFlow(ifStmt.True)
+                    && ifStmt.False != null
+                    && EndsControlFlow(ifStmt.False);
+
+            default:
+                return false;
+        }
     }
 
     private static Node ReplaceChild(
@@ -1272,7 +1343,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         return false;
     }
 
-    private static bool EndsControlFlow(List<Node> nodes)
+    private static bool EndsControlFlow(IReadOnlyList<Node> nodes)
     {
         if (nodes.Count == 0)
             return false;
