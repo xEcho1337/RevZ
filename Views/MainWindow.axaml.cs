@@ -371,6 +371,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         FunctionsTree.ItemsSource = nodes;
         
         PopulateDisassembly(decompiler);
+        DecompilerView.SetDecompiler(decompiler);
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)
@@ -385,7 +386,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
 
         if (node.Payload is FunctionItem item)
+        {
             DisassemblyView.ScrollToFunction(item.Name);
+            DecompilerView.ShowFunction(item.Name);
+        }
     }
 
     private void PopulateDisassembly(Decompiler decompiler)

@@ -12,15 +12,23 @@ using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
+using Revbro.Core.Decompilation;
+using Revbro.Core.Decompilation.x86;
+using Revbro.Core.Elf;
 using Revbro.Theme;
 
 namespace Revbro.Views.Panels;
 
 public partial class DecompilerView : UserControl, INotifyPropertyChanged
 {
+    private const string EmptyText = "/* Decompile a binary to get started */";
+
+    private readonly Dictionary<string, string> _sources = [];
+
     private bool _editorConfigured;
     private TextEditor? _editor;
     private TabData? _selectedTab;
+    private Decompiler? _decompiler;
 
     public ObservableCollection<TabData> Tabs { get; } = [];
 
@@ -48,84 +56,21 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         InitializeComponent();
         DataContext = this;
+    }
 
-        OpenTab("main", """
-                        int32_t main(int32_t argc, char** argv)
-                        {
-                            if (argc < 2)
-                            {
-                                printf("Usage: %s <input_file>\n", argv[0]);
-                                return 1;
-                            }
+    public void SetDecompiler(Decompiler decompiler)
+    {
+        _decompiler = decompiler;
+        _sources.Clear();
+        ClearTabs();
 
-                            int32_t fd = open(argv[1], O_RDONLY);
-                            if (fd < 0)
-                            {
-                                perror("open");
-                                return 1;
-                            }
+        var defaultFunction = decompiler.File.Functions.FirstOrDefault(
+                                  f => f.Name == "main" && decompiler.Ast.GetFunctionNode(f.Name) is not null)
+                              ?? decompiler.File.Functions.FirstOrDefault(
+                                  f => decompiler.Ast.GetFunctionNode(f.Name) is not null);
 
-                            char header[16];
-                            read(fd, header, 16);
-                            uint32_t magic = *(uint32_t*)header;
-
-                            if (magic != 0xDEADBEEF)
-                            {
-                                printf("Invalid magic: 0x%X\n", magic);
-                                close(fd);
-                                return 1;
-                            }
-
-                            int32_t result = process_file(fd);
-                            close(fd);
-                            return result;
-                        }
-                        """);
-
-        OpenTab("validate_input", """
-                                  bool validate_input(const char* buffer, size_t length)
-                                  {
-                                      if (buffer == NULL || length == 0)
-                                          return false;
-
-                                      if (length > MAX_BUFFER_SIZE)
-                                      {
-                                          fprintf(stderr, "Input too large: %zu bytes\n", length);
-                                          return false;
-                                      }
-
-                                      uint32_t checksum = 0;
-                                      for (size_t i = 0; i < length; i++)
-                                      {
-                                          checksum += (uint8_t)buffer[i];
-                                          checksum = (checksum << 1) | (checksum >> 31);
-                                      }
-
-                                      if (checksum != expected_checksum)
-                                      {
-                                          printf("Checksum mismatch: got 0x%X, expected 0x%X\n",
-                                                 checksum, expected_checksum);
-                                          return false;
-                                      }
-
-                                      return true;
-                                  }
-                                  """);
-
-        OpenTab("xor_decrypt", """
-                               void xor_decrypt(uint8_t* data, size_t size, uint32_t key)
-                               {
-                                   uint32_t state = key;
-                                   uint8_t* end = data + size;
-
-                                   while (data < end)
-                                   {
-                                       state = state * 0x41C64E6D + 0x3039;
-                                       *data ^= (uint8_t)(state >> 16);
-                                       data++;
-                                   }
-                               }
-                               """);
+        if (defaultFunction is not null)
+            ShowFunction(defaultFunction.Name);
     }
 
     public TabData OpenTab(string name, TextDocument document)
@@ -160,6 +105,59 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         return tab;
     }
 
+    public void ShowFunction(string name)
+    {
+        if (_decompiler is null)
+            return;
+
+        if (!_sources.TryGetValue(name, out var source))
+        {
+            source = BuildFunctionSource(name);
+            _sources[name] = source;
+        }
+
+        OpenTab(name, source);
+    }
+
+    private string BuildFunctionSource(string name)
+    {
+        if (_decompiler is null)
+            return EmptyText;
+
+        var function = _decompiler.Ast.GetFunctionNode(name);
+        if (function is null)
+            return $"/* No decompiled body found for {name} */";
+
+        try
+        {
+            var builder = new SourceCodeBuilder
+            {
+                CIntTypes = _decompiler.File.Architecture switch
+                {
+                    ElfArch.x86 => CTypes.IntTypes_x86,
+                    ElfArch.x64 => CTypes.IntTypes_x64,
+                    _ => throw new NotSupportedException(
+                        $"C types not implemented for {_decompiler.File.Architecture}")
+                }
+            };
+
+            return builder.Build(function);
+        }
+        catch (Exception ex)
+        {
+            return $"/* Failed to decompile {name}: {ex.Message} */";
+        }
+    }
+
+    private void ClearTabs()
+    {
+        Tabs.Clear();
+        SelectedTab = null;
+
+        if (_editor is not null)
+            _editor.Text = EmptyText;
+    }
+
     public void CloseTab(TabData tab)
     {
         var index = Tabs.IndexOf(tab);
@@ -172,7 +170,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             if (Tabs.Count > 0)
                 SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
             else if (_editor is not null)
-                _editor.Text = "/* Decompile a binary to get started */";
+                _editor.Text = EmptyText;
         }
     }
 

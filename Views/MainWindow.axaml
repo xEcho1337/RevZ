@@ -302,7 +302,7 @@
                                     BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1,0,0,0"
                                     IsVisible="{Binding IsWorkSpaceOpen}">
-                                <panels:DecompilerView/>
+                                <panels:DecompilerView x:Name="DecompilerView"/>
                             </Border>
                         </Grid>
 

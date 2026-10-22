@@ -15,4 +15,16 @@ public static class CTypes
         null,
         "long",
     ];
+
+    public static readonly ImmutableArray<string?> IntTypes_x86 = [
+        null,
+        "char",
+        "short",
+        null,
+        "int",
+        null,
+        null,
+        null,
+        "long long",
+    ];
 }
