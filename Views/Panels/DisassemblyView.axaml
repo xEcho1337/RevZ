@@ -18,7 +18,7 @@
             <ColumnDefinition Width="*" MinWidth="100"/>
         </Grid.ColumnDefinitions>
         <Border Grid.Column="0" MinWidth="4" Classes="RightPanel">
-            <panels:JumpGraphView Width="30" x:Name="JumpGraph"/>
+            <panels:JumpGraphView x:Name="JumpGraph"/>
         </Border>
 
         <GridSplitter Grid.Column="1"
