@@ -67,8 +67,36 @@ public class Decompiler(ElfFile file)
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
 
+        ResolveCallTargets();
+
         mod.FinishIR();
         PhiElimination.Run(mod);
         _ast = new ASTBuilder(mod).Build();
+    }
+
+    private void ResolveCallTargets()
+    {
+        var names = new Dictionary<ulong, string>();
+
+        foreach (var function in File.Functions)
+            names.TryAdd(function.Address, function.Name);
+
+        foreach (var (address, name) in File.Relocations)
+            names.TryAdd(address, name);
+
+        foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
+        {
+            if (instruction.Mnemonic != "call")
+                continue;
+
+            foreach (var operand in instruction.Operands)
+            {
+                if (operand is not ImmediateOperand { ReferenceName: null } target)
+                    continue;
+
+                if (target.Value >= 0 && names.TryGetValue((ulong)target.Value, out var name))
+                    target.ReferenceName = name;
+            }
+        }
     }
 }
