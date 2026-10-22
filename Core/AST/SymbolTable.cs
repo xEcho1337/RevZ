@@ -48,9 +48,9 @@ public class SymbolTable(SymbolTable? previous)
     // Used for labels. If we remove them this is unnecessary.
     public Symbol GetOrAdd(Symbol sym)
     {
-        var s_get = Get(sym.Name);
-        if (s_get != null)
-            return s_get;
+        var sGet = Get(sym.Name);
+        if (sGet != null)
+            return sGet;
 
         Add(sym);
         return sym;

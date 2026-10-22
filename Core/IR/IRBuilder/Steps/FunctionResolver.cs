@@ -4,22 +4,22 @@ using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
-public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingConvention> _call_convs)
+public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingConvention> callConvs)
 {
     private readonly List<Function> functions = _functions;
-    private readonly ImmutableArray<CallingConvention> call_convs = _call_convs;
+    private readonly ImmutableArray<CallingConvention> _callConvs = callConvs;
 
     private (CallingConvention, byte) FindCallConv(Function func)
     {
-        var initial_reg_values = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
+        var initialRegValues = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
 
         Dictionary<CallingConvention, byte> match = [];
         // Find the longest call conv match
-        foreach (var conv in call_convs)
+        foreach (var conv in _callConvs)
         {
             byte count = 0;
 
-            foreach (var v in initial_reg_values)
+            foreach (var v in initialRegValues)
             {
                 if (v.Register.StackPointer)
                     continue;

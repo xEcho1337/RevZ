@@ -7,7 +7,7 @@ namespace Tools
         byte MinArgumentsNeeded();
 
         [DoesNotReturn]
-        void Usage(string tool_name);
+        void Usage(string toolName);
         void Run(string[] args);
     }
 }

@@ -134,8 +134,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             {
                 CIntTypes = _decompiler.File.Architecture switch
                 {
-                    ElfArch.x86 => CTypes.IntTypes_x86,
-                    ElfArch.x64 => CTypes.IntTypes_x64,
+                    ElfArch.x86 => CTypes.IntTypesX86,
+                    ElfArch.x64 => CTypes.IntTypesX64,
                     _ => throw new NotSupportedException(
                         $"C types not implemented for {_decompiler.File.Architecture}")
                 }

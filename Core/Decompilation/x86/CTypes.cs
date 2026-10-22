@@ -4,7 +4,7 @@ namespace Revbro.Core.Decompilation.x86;
 
 public static class CTypes
 {
-    public static readonly ImmutableArray<string?> IntTypes_x64 = [
+    public static readonly ImmutableArray<string?> IntTypesX64 = [
         null,
         "char",
         "short",
@@ -16,7 +16,7 @@ public static class CTypes
         "long",
     ];
 
-    public static readonly ImmutableArray<string?> IntTypes_x86 = [
+    public static readonly ImmutableArray<string?> IntTypesX86 = [
         null,
         "char",
         "short",

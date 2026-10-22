@@ -21,19 +21,19 @@ public abstract class IRBuilder
 
     protected Dictionary<Register, Value> regs = [];
 
-    const string GENERIC_VALUE_NAME = "x";
+    const string GenericValueName = "x";
 
     // Dictionary<variable name, variable number>
     protected readonly Dictionary<string, uint> vars = [];
 
-    protected NamedValue CreateNamedValue(string? _name, TypeInfo type_info)
+    protected NamedValue CreateNamedValue(string? _name, TypeInfo typeInfo)
     {
-        var name = _name ?? GENERIC_VALUE_NAME;
+        var name = _name ?? GenericValueName;
 
         var version = vars.GetValueOrDefault(name);
         vars[name] = ++version;
 
-        values.Add(new NamedValue(name, version, type_info));
+        values.Add(new NamedValue(name, version, typeInfo));
         return (NamedValue)values[^1];
     }
 
@@ -43,19 +43,19 @@ public abstract class IRBuilder
         return (Const)values[^1];
     }
 
-    protected InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo type_info)
+    protected InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo typeInfo)
     {
-        var reg_name = reg.ToString();
-        var version = vars.GetValueOrDefault(reg_name);
-        vars[reg_name] = ++version;
+        var regName = reg.ToString();
+        var version = vars.GetValueOrDefault(regName);
+        vars[regName] = ++version;
 
-        values.Add(new InitialRegisterValue(reg, version, type_info));
+        values.Add(new InitialRegisterValue(reg, version, typeInfo));
         return (InitialRegisterValue)values[^1];
     }
-    private Value CreatePhiInstruction(string reg_name, TypeInfo type_info, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
+    private Value CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
     {
-        var name = $"phi_{reg_name}";
-        var v = CreateNamedValue(name, type_info);
+        var name = $"phi_{regName}";
+        var v = CreateNamedValue(name, typeInfo);
 
         block.Add((new Phi(v, blocks, inputs), address));
         return v;
@@ -64,53 +64,53 @@ public abstract class IRBuilder
     protected Value GetRegister(Register reg, SourceInfo address)
     {
         // Check if the register was already assign in this block
-        if (regs.TryGetValue(reg, out var reg_v))
-            return reg_v;
+        if (regs.TryGetValue(reg, out var regV))
+            return regV;
 
-        HashSet<(BasicBlock, Value)> reg_list = [];
-        bool all_types_equal = true;
-        byte max_type_size = 0;
+        HashSet<(BasicBlock, Value)> regList = [];
+        bool allTypesEqual = true;
+        byte maxTypeSize = 0;
 
         {
-            TypeInfo? last_type = null;
-            foreach (var (pred_block, pred_regs) in predecessors)
+            TypeInfo? lastType = null;
+            foreach (var (predBlock, predRegs) in predecessors)
             {
-                if (pred_regs.TryGetValue(reg, out var preg_v))
+                if (predRegs.TryGetValue(reg, out var pregV))
                 {
-                    if (last_type == null)
-                        last_type = preg_v.Type;
+                    if (lastType == null)
+                        lastType = pregV.Type;
 
-                    if (all_types_equal && preg_v.Type != last_type)
-                        all_types_equal = false;
+                    if (allTypesEqual && pregV.Type != lastType)
+                        allTypesEqual = false;
 
-                    if (preg_v.Type.Size > max_type_size)
-                        max_type_size = preg_v.Type.Size;
+                    if (pregV.Type.Size > maxTypeSize)
+                        maxTypeSize = pregV.Type.Size;
 
-                    reg_list.Add((pred_block, preg_v));
+                    regList.Add((predBlock, pregV));
                 }
             }
         }
 
         Value v;
-        switch (reg_list.Count)
+        switch (regList.Count)
         {
             // If the register was not found in the predecessors create a value
             case 0:
                 v = CreateInitialRegisterValue(reg, new UnknownType(reg.Size));
                 break;
             case 1:
-                v = reg_list.First().Item2;
+                v = regList.First().Item2;
                 break;
 
             // Create Phi
             default:
-                TypeInfo type = all_types_equal ? reg_list.First().Item2.Type : new UnknownType(max_type_size);
+                TypeInfo type = allTypesEqual ? regList.First().Item2.Type : new UnknownType(maxTypeSize);
                 v = CreatePhiInstruction(
                     reg.ToString(),
                     type,
-                    reg_list
+                    regList
                         .Select(i => i.Item1).ToArray(),
-                    reg_list
+                    regList
                         .Select(i => i.Item2).ToArray(),
                     address
                 );
@@ -124,11 +124,11 @@ public abstract class IRBuilder
     protected bool IsBlockEmpty()
         => block.Count == 0;
 
-    protected void AddBlock(Instruction terminator, Value[]? value_used, SourceInfo address)
+    protected void AddBlock(Instruction terminator, Value[]? valueUsed, SourceInfo address)
     {
-        if (value_used != null)
+        if (valueUsed != null)
         {
-            foreach (var v in value_used)
+            foreach (var v in valueUsed)
                 v.UsedBy.Add(terminator);
         }
 
@@ -147,15 +147,15 @@ public abstract class IRBuilder
         regs = [];
     }
 
-    protected void Add(Instruction instruction, Value value_used, SourceInfo address)
+    protected void Add(Instruction instruction, Value valueUsed, SourceInfo address)
     {
-        value_used.UsedBy.Add(instruction);
+        valueUsed.UsedBy.Add(instruction);
         block.Add((instruction, address));
     }
 
-    protected void Add(Instruction instruction, Value[] values_used, SourceInfo address)
+    protected void Add(Instruction instruction, Value[] valuesUsed, SourceInfo address)
     {
-        foreach (var v in values_used)
+        foreach (var v in valuesUsed)
             v.UsedBy.Add(instruction);
         block.Add((instruction, address));
     }

@@ -12,8 +12,8 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
     private readonly Func<ulong, string?>? stringResolver = resolveString;
 
-    private readonly SymbolTable root_syms = new(null);
-    private readonly List<Node> root_nodes = [];
+    private readonly SymbolTable _rootSyms = new(null);
+    private readonly List<Node> _rootNodes = [];
 
     private Node Translate(SymbolTable syms, OperatorTarget target)
     {
@@ -169,22 +169,22 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
             case CBranch v:
                 {
-                    Node true_node;
+                    Node trueNode;
                     if (v.TrueTarget != null)
-                        true_node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
+                        trueNode = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
                     else
-                        true_node = new Goto(Translate(syms, v.Target));
+                        trueNode = new Goto(Translate(syms, v.Target));
 
-                    Node? false_node;
+                    Node? falseNode;
                     if (v.FalseTarget != null)
-                        false_node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
+                        falseNode = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
                     else
-                        false_node = null;
+                        falseNode = null;
 
                     return new IfStmt(
                         Translate(syms, v.Cmp),
-                        true_node,
-                        false_node
+                        trueNode,
+                        falseNode
                     );
                 }
 
@@ -201,7 +201,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
     private void BuildFunc(IR.Function func)
     {
-        SymbolTable syms = new(root_syms);
+        SymbolTable syms = new(_rootSyms);
         foreach (var param in func.Parameters)
             syms.Add(new(SymbolKind.FunctionParam, param.Item2, param.Item1));
 
@@ -220,9 +220,9 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             nodes.Add(Translate(syms, block.Terminator.Item1));
         }
 
-        root_nodes.Add(
+        _rootNodes.Add(
             new Function(
-                root_syms.Get(func.Name)!,
+                _rootSyms.Get(func.Name)!,
                 func.Parameters,
                 func.CallConv!,
                 new Block(syms, nodes.ToImmutableArray())
@@ -233,14 +233,14 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     public AST Build()
     {
         foreach (var func in Mod.Functions)
-            root_syms.Add(new(SymbolKind.Function, func.Name, func.Type));
+            _rootSyms.Add(new(SymbolKind.Function, func.Name, func.Type));
 
         foreach (var func in Mod.Functions)
             BuildFunc(func);
 
-        return new(root_syms)
+        return new(_rootSyms)
         {
-            RootNodes = root_nodes,
+            RootNodes = _rootNodes,
         };
     }
 }

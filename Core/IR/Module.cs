@@ -7,9 +7,9 @@ using Revbro.Core.IR.IRBuilder.Steps;
 
 namespace Revbro.Core.IR;
 
-public class Module(ImmutableArray<CallingConvention> _call_convs)
+public class Module(ImmutableArray<CallingConvention> callConvs)
 {
-    public readonly ImmutableArray<CallingConvention> CallConvs = _call_convs;
+    public readonly ImmutableArray<CallingConvention> CallConvs = callConvs;
 
     private readonly List<Function> _functions = [];
     public IReadOnlyList<Function> Functions => _functions.AsReadOnly();

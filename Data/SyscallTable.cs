@@ -2,9 +2,9 @@
 // This file is at kernel version: 7.0.0
 namespace Revbro.Data;
 
-public class SyscallInfo(string name, byte number_of_params) {
+public class SyscallInfo(string name, byte numberOfParams) {
     public readonly string Name = name;
-    public readonly byte NumberOfParams = number_of_params;
+    public readonly byte NumberOfParams = numberOfParams;
 
     public bool Deprecated { get; init; } = false;
 }

@@ -26,7 +26,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
 
-    public LastComparison? last_comparison;
+    private LastComparison? _lastComparison;
 
     public byte PointerSize { get; init; } = PointerSize;
 
@@ -90,15 +90,15 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
     private void CreateComparison(Value lhs, Value? _rhs, SourceInfo address)
     {
-        last_comparison = new(lhs, _rhs ?? CreateConstValue(null, TypeInfo.Bit8, 0), address);
+        _lastComparison = new(lhs, _rhs ?? CreateConstValue(null, TypeInfo.Bit8, 0), address);
     }
 
-    private Value GetRegister(CapstoneX86Register cs_reg, X86Instruction instr)
+    private Value GetRegister(CapstoneX86Register csReg, X86Instruction instr)
     {
-        if (cs_reg.Id == X86RegisterId.X86_REG_RIP)
+        if (csReg.Id == X86RegisterId.X86_REG_RIP)
             return CreateConstValue(false, TypeInfo.Bit64, instr.Address + instr.Bytes.Length);
         else
-            return GetRegister(Registers.GetRegister(cs_reg), (SourceInfo)instr.Address);
+            return GetRegister(Registers.GetRegister(csReg), (SourceInfo)instr.Address);
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, X86Instruction instr)
@@ -141,19 +141,19 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         if (mem.Displacement != 0)
             values[idx++] = CreateConstValue(true, PointerSize, mem.Displacement);
 
-        TypeInfo ret_type = new PointerType(new IntType(false, PointerSize), PointerSize);
+        TypeInfo retType = new PointerType(new IntType(false, PointerSize), PointerSize);
         switch (idx)
         {
             case 1:
                 {
-                    var ret = CreateNamedValue("mem", ret_type);
+                    var ret = CreateNamedValue("mem", retType);
                     Add(new Copy(ret, values[0]), values[0], addr);
 
                     return ret;
                 }
             case 2:
                 {
-                    var ret = CreateNamedValue("mem", ret_type);
+                    var ret = CreateNamedValue("mem", retType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, ret, values[0], values[1]),
                         [values[0], values[1]],
@@ -171,7 +171,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         addr
                     );
 
-                    var ret = CreateNamedValue("mem", ret_type);
+                    var ret = CreateNamedValue("mem", retType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, ret, v1, values[2]),
                         [v1, values[2]],
@@ -196,7 +196,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         addr
                     );
 
-                    var ret = CreateNamedValue("mem", ret_type);
+                    var ret = CreateNamedValue("mem", retType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, ret, v2, values[3]),
                         [v2, values[3]],
@@ -253,30 +253,30 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
     private (OperatorTarget, Value) GetOperatorTarget(X86Instruction instr, X86Operand op)
     {
         OperatorTarget target;
-        Value value_used;
+        Value valueUsed;
         switch (op.Type)
         {
             case X86OperandType.Register:
-                value_used = GetRegister(op.Register, instr);
-                target = new TargetRegister(value_used);
+                valueUsed = GetRegister(op.Register, instr);
+                target = new TargetRegister(valueUsed);
                 break;
             case X86OperandType.Immediate:
-                value_used = CreateConstValue(true, op.Size, op.Immediate);
-                target = new TargetAbsolute((Const)value_used);
+                valueUsed = CreateConstValue(true, op.Size, op.Immediate);
+                target = new TargetAbsolute((Const)valueUsed);
                 break;
             case X86OperandType.Memory:
-                value_used = ComputeMemAddr(op.Memory, instr);
-                target = new TargetMemAddress(value_used);
+                valueUsed = ComputeMemAddr(op.Memory, instr);
+                target = new TargetMemAddress(valueUsed);
                 break;
 
             default:
                 throw new InvalidEncodingException(instr);
         }
 
-        return (target, value_used);
+        return (target, valueUsed);
     }
 
-    public IR.Function Build(string function_name, X86Instruction[] asm)
+    public IR.Function Build(string functionName, X86Instruction[] asm)
     {
         foreach (var instr in asm)
         {
@@ -303,9 +303,9 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                 case X86InstructionId.X86_INS_JLE:
                 case X86InstructionId.X86_INS_JMP:
                     {
-                        var (jmp_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
+                        var (jmpTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
 
-                        AddBlock(new Branch(jmp_target, null), [value_used], addr);
+                        AddBlock(new Branch(jmpTarget, null), [valueUsed], addr);
                         break;
                     }
 
@@ -314,40 +314,40 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         var lhs = details.Operands[0];
                         var rhs = details.Operands[1];
 
-                        Value lhs_value;
+                        Value lhsValue;
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register, instr);
+                                lhsValue = GetRegister(lhs.Register, instr);
                                 break;
                             case X86OperandType.Memory:
-                                var mem_addr = ComputeMemAddr(lhs.Memory, instr);
-                                lhs_value = CreateNamedValue(null, new UnknownType(lhs.Size));
+                                var memAddr = ComputeMemAddr(lhs.Memory, instr);
+                                lhsValue = CreateNamedValue(null, new UnknownType(lhs.Size));
 
-                                Add(new Load((NamedValue)lhs_value, mem_addr), mem_addr, addr);
+                                Add(new Load((NamedValue)lhsValue, memAddr), memAddr, addr);
                                 break;
 
                             default:
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        Value rhs_value;
+                        Value rhsValue;
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register, instr);
+                                rhsValue = GetRegister(rhs.Register, instr);
                                 break;
                             case X86OperandType.Immediate:
-                                bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
+                                bool signExtend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xA9 })) // REX.W + A9 id
                                     || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0xF7 }) && (ModRm.GetReg(details.ModRm) == 0)); // REX.W + F7 /0 id
 
-                                rhs_value = CreateConstValue(sign_extend, rhs.Size, rhs.Immediate);
+                                rhsValue = CreateConstValue(signExtend, rhs.Size, rhs.Immediate);
                                 break;
                             case X86OperandType.Memory:
-                                var mem_addr = ComputeMemAddr(rhs.Memory, instr);
-                                rhs_value = CreateNamedValue(null, new UnknownType(rhs.Size));
+                                var memAddr = ComputeMemAddr(rhs.Memory, instr);
+                                rhsValue = CreateNamedValue(null, new UnknownType(rhs.Size));
 
-                                Add(new Load((NamedValue)rhs_value, mem_addr), mem_addr, addr);
+                                Add(new Load((NamedValue)rhsValue, memAddr), memAddr, addr);
                                 break;
 
                             default:
@@ -355,7 +355,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         }
 
                         var res = CreateNamedValue("test", new UnknownType(TypeInfo.Bit64));
-                        Add(new BinaryOperation(BinaryOperation.Operator.And, res, lhs_value, rhs_value), [lhs_value, rhs_value], addr);
+                        Add(new BinaryOperation(BinaryOperation.Operator.And, res, lhsValue, rhsValue), [lhsValue, rhsValue], addr);
 
                         CreateComparison(res, null, addr);
                         break;
@@ -365,47 +365,47 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         var lhs = details.Operands[0];
                         var rhs = details.Operands[1];
 
-                        Value lhs_value;
+                        Value lhsValue;
                         switch (lhs.Type)
                         {
                             case X86OperandType.Register:
-                                lhs_value = GetRegister(lhs.Register, instr);
+                                lhsValue = GetRegister(lhs.Register, instr);
                                 break;
                             case X86OperandType.Memory:
-                                var mem_addr = ComputeMemAddr(lhs.Memory, instr);
-                                lhs_value = CreateNamedValue(null, new UnknownType(lhs.Size));
+                                var memAddr = ComputeMemAddr(lhs.Memory, instr);
+                                lhsValue = CreateNamedValue(null, new UnknownType(lhs.Size));
 
-                                Add(new Load((NamedValue)lhs_value, mem_addr), mem_addr, addr);
+                                Add(new Load((NamedValue)lhsValue, memAddr), memAddr, addr);
                                 break;
 
                             default:
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        Value rhs_value;
+                        Value rhsValue;
                         switch (rhs.Type)
                         {
                             case X86OperandType.Register:
-                                rhs_value = GetRegister(rhs.Register, instr);
+                                rhsValue = GetRegister(rhs.Register, instr);
                                 break;
                             case X86OperandType.Immediate:
-                                bool sign_extend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
+                                bool signExtend = (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x3D })) // REX.W + 3D id
                                     || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 7)); // REX.W + 81 /7 id
 
-                                rhs_value = CreateConstValue(sign_extend, rhs.Size, rhs.Immediate);
+                                rhsValue = CreateConstValue(signExtend, rhs.Size, rhs.Immediate);
                                 break;
                             case X86OperandType.Memory:
-                                var mem_addr = ComputeMemAddr(rhs.Memory, instr);
-                                rhs_value = CreateNamedValue(null, new UnknownType(rhs.Size));
+                                var memAddr = ComputeMemAddr(rhs.Memory, instr);
+                                rhsValue = CreateNamedValue(null, new UnknownType(rhs.Size));
 
-                                Add(new Load((NamedValue)rhs_value, mem_addr), mem_addr, addr);
+                                Add(new Load((NamedValue)rhsValue, memAddr), memAddr, addr);
                                 break;
 
                             default:
                                 throw new InvalidEncodingException(instr);
                         }
 
-                        CreateComparison(lhs_value, rhs_value, addr);
+                        CreateComparison(lhsValue, rhsValue, addr);
                         break;
                     }
 
@@ -416,11 +416,11 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         var dest = details.Operands[0];
                         var src = details.Operands[1];
 
-                        Value src_value;
+                        Value srcValue;
                         switch (src.Type)
                         {
                             case X86OperandType.Register:
-                                src_value = GetRegister(src.Register, instr);
+                                srcValue = GetRegister(src.Register, instr);
                                 break;
 
                             case X86OperandType.Immediate:
@@ -435,14 +435,14 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                                 else
                                     signed = null;
 
-                                src_value = CreateConstValue(signed, src.Size, src.Immediate);
+                                srcValue = CreateConstValue(signed, src.Size, src.Immediate);
                                 break;
 
                             case X86OperandType.Memory:
-                                src_value = CreateNamedValue(null, new UnknownType(src.Size));
-                                var mem_addr = ComputeMemAddr(src.Memory, instr);
+                                srcValue = CreateNamedValue(null, new UnknownType(src.Size));
+                                var memAddr = ComputeMemAddr(src.Memory, instr);
 
-                                Add(new Load((NamedValue)src_value, mem_addr), mem_addr, addr);
+                                Add(new Load((NamedValue)srcValue, memAddr), memAddr, addr);
                                 break;
 
                             default:
@@ -452,17 +452,17 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         switch (dest.Type)
                         {
                             case X86OperandType.Memory:
-                                var mem_addr = ComputeMemAddr(dest.Memory, instr);
+                                var memAddr = ComputeMemAddr(dest.Memory, instr);
 
-                                Add(new Store(mem_addr, src_value), [mem_addr, src_value], addr);
+                                Add(new Store(memAddr, srcValue), [memAddr, srcValue], addr);
                                 break;
 
                             case X86OperandType.Register:
-                                var dest_reg = Registers.GetRegister(dest.Register);
-                                var res = CreateNamedValue(dest_reg.ToString(), new UnknownType(src.Size));
+                                var destReg = Registers.GetRegister(dest.Register);
+                                var res = CreateNamedValue(destReg.ToString(), new UnknownType(src.Size));
 
-                                Add(new Copy(res, src_value), src_value, addr);
-                                regs[dest_reg] = src_value;
+                                Add(new Copy(res, srcValue), srcValue, addr);
+                                regs[destReg] = srcValue;
                                 break;
 
                             default:
@@ -474,10 +474,10 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
                 case X86InstructionId.X86_INS_CALL:
                     {
-                        var (call_target, value_used) = GetOperatorTarget(instr, details.Operands[0]);
-                        var (call_regs, defined_regs) = CaptureCallRegisters(addr);
+                        var (callTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
+                        var (callRegs, definedRegs) = CaptureCallRegisters(addr);
 
-                        Add(new Call(null, call_target, call_regs, defined_regs), value_used, addr);
+                        Add(new Call(null, callTarget, callRegs, definedRegs), valueUsed, addr);
                         ClobberCallerSaved();
                         break;
                     }
@@ -543,7 +543,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         if (!IsBlockEmpty())
             AddBlock(new Unreachable(), null, (SourceInfo)asm[^1].Address);
 
-        return new(function_name, (SourceInfo)asm[0].Address)
+        return new(functionName, (SourceInfo)asm[0].Address)
         {
             Blocks = blocks,
             Values = values,
@@ -558,14 +558,14 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         var src = instr.Details.Operands[1]; // source operand
         var dest = instr.Details.Operands[0]; // destination operand
 
-        Value src_value;
+        Value srcValue;
         switch (src.Type)
         {
             case X86OperandType.Register:
-                src_value = GetRegister(src.Register, instr);
+                srcValue = GetRegister(src.Register, instr);
                 break;
             case X86OperandType.Immediate:
-                bool sign_extend = instr.Id switch
+                bool signExtend = instr.Id switch
                 {
                     X86InstructionId.X86_INS_ADD =>
                         (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
@@ -594,13 +594,13 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
 
-                src_value = CreateConstValue(sign_extend, src.Size, src.Immediate);
+                srcValue = CreateConstValue(signExtend, src.Size, src.Immediate);
                 break;
             case X86OperandType.Memory:
                 var mem = ComputeMemAddr(src.Memory, instr);
-                src_value = CreateNamedValue(null, new IntType(false, PointerSize));
+                srcValue = CreateNamedValue(null, new IntType(false, PointerSize));
 
-                Add(new Load((NamedValue)src_value, mem), mem, addr);
+                Add(new Load((NamedValue)srcValue, mem), mem, addr);
                 break;
 
             default:
@@ -609,28 +609,28 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
 
         IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
-        Value dest_value;
+        Value destValue;
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
-                    dest_value = GetRegister(dest.Register, instr);
+                    destValue = GetRegister(dest.Register, instr);
                     var res = CreateNamedValue("arith", type);
 
-                    Add(new BinaryOperation(op, res, dest_value, src_value), [dest_value, src_value], addr);
+                    Add(new BinaryOperation(op, res, destValue, srcValue), [destValue, srcValue], addr);
                     regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:
                 {
-                    dest_value = CreateNamedValue(null, new IntType(false, dest.Size));
+                    destValue = CreateNamedValue(null, new IntType(false, dest.Size));
                     var mem = ComputeMemAddr(dest.Memory, instr);
 
                     var res = CreateNamedValue("arith", type);
                     AddRange(
                         [
-                            (new Load((NamedValue)dest_value, mem), [mem]),
-                            (new BinaryOperation(op, res, dest_value, src_value), [dest_value, src_value]),
+                            (new Load((NamedValue)destValue, mem), [mem]),
+                            (new BinaryOperation(op, res, destValue, srcValue), [destValue, srcValue]),
                             (new Store(mem, res), [mem, res]),
                         ],
                         addr
@@ -648,7 +648,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             case X86InstructionId.X86_INS_SUB:
             case X86InstructionId.X86_INS_SAL:
             case X86InstructionId.X86_INS_SAR:
-                CreateComparison(dest_value, src_value, addr);
+                CreateComparison(destValue, srcValue, addr);
                 break;
         }
     }
@@ -664,18 +664,18 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         if (dest.Type != X86OperandType.Immediate)
             throw new InvalidEncodingException(instr);
 
-        if (last_comparison == null)
+        if (_lastComparison == null)
             throw new Exception($"0x{addr:X8}: Jcc must be preceded with an instruction that \"produces\" flags");
 
-        var cmp_val = CreateNamedValue("cmp", new BooleanType());
+        var cmpVal = CreateNamedValue("cmp", new BooleanType());
         Add(
-            new Comparison(cmp_val, last_comparison.LHS, last_comparison.RHS, op, signed),
-            [last_comparison.LHS, last_comparison.RHS],
-            last_comparison.Address
+            new Comparison(cmpVal, _lastComparison.LHS, _lastComparison.RHS, op, signed),
+            [_lastComparison.LHS, _lastComparison.RHS],
+            _lastComparison.Address
         );
 
         // Capstone (or Capstone.NET) already "convert" the relative immediate into absolute addresses
-        var jump_to = CreateConstValue(true, dest.Size, dest.Immediate);
-        AddBlock(new CBranch(cmp_val, new TargetAbsolute(jump_to), null, null), [cmp_val, jump_to], addr);
+        var jumpTo = CreateConstValue(true, dest.Size, dest.Immediate);
+        AddBlock(new CBranch(cmpVal, new TargetAbsolute(jumpTo), null, null), [cmpVal, jumpTo], addr);
     }
 }

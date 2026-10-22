@@ -167,12 +167,12 @@ public class SourceCodeBuilder
 
                 Write("(", 0);
 
-                for (var arg_idx = 0; arg_idx < v.Arguments.Length; arg_idx++)
+                for (var argIdx = 0; argIdx < v.Arguments.Length; argIdx++)
                 {
-                    if (arg_idx > 0)
+                    if (argIdx > 0)
                         Write(", ", 0);
 
-                    Print(v.Arguments[arg_idx], i, true);
+                    Print(v.Arguments[argIdx], i, true);
                 }
 
                 WriteLine(");", 0);

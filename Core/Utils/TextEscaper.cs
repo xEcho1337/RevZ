@@ -4,13 +4,13 @@ namespace Revbro.Core.Utils;
 
 public static class TextEscaper
 {
-    public static string CharLiteral(char c, bool is_string)
+    public static string CharLiteral(char c, bool isString)
     {
         return c switch
         {
             '\\' => @"\\",
-            '"' => is_string ? "\\\"" : "\"",
-            '\'' => is_string ? "'" : "\\'",
+            '"' => isString ? "\\\"" : "\"",
+            '\'' => isString ? "'" : "\\'",
             '\n' => "\\n",
             '\r' => "\\r",
             '\t' => "\\t",

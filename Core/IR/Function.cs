@@ -6,9 +6,9 @@ namespace Revbro.Core.IR;
 
 public record Loop(BasicBlock Header, ImmutableArray<BasicBlock> Body, BasicBlock BackEdge, BasicBlock? ExitEdge);
 
-public class Function(string name, SourceInfo start_address)
+public class Function(string name, SourceInfo startAddress)
 {
-    public SourceInfo StartAddress { get; } = start_address;
+    public SourceInfo StartAddress { get; } = startAddress;
 
     public string Name { get; set; } = name;
     public TypeInfo Type { get; set; } = new VoidType();

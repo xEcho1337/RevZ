@@ -22,14 +22,14 @@ public class Decompiler(ElfFile file)
     public AST.AST Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 
 #if DEBUG
-    private bool _already_ran;
+    private bool _alreadyRan;
 #endif
 
     public void Run()
     {
 #if DEBUG
-        Debug.Assert(!_already_ran, "cannot run Decompiler twice");
-        _already_ran = true;
+        Debug.Assert(!_alreadyRan, "cannot run Decompiler twice");
+        _alreadyRan = true;
 #endif
 
         Module mod;

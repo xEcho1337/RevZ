@@ -8,7 +8,7 @@ public static class DeadCodeElimination
     {
         foreach (var block in function.Blocks)
         {
-            List<int> indicies_to_remove = [];
+            List<int> indiciesToRemove = [];
 
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
@@ -25,10 +25,10 @@ public static class DeadCodeElimination
                 block.Instructions.RemoveAt(i);
             }
 
-            indicies_to_remove.Sort();
-            indicies_to_remove.Reverse();
+            indiciesToRemove.Sort();
+            indiciesToRemove.Reverse();
 
-            foreach (var i in indicies_to_remove)
+            foreach (var i in indiciesToRemove)
                 block.Instructions.RemoveAt(i);
         }
     }

@@ -12,7 +12,7 @@ sealed class Rex
 
 sealed class ModRm
 {
-    public static byte GetReg(byte mod_rm) => (byte)((mod_rm >> 3) & 0b111);
+    public static byte GetReg(byte modRm) => (byte)((modRm >> 3) & 0b111);
 }
 
 public static class Registers
