@@ -276,12 +276,63 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         return (target, valueUsed);
     }
 
+    /// <summary>
+    /// Collects the addresses where a basic block must start: the function entry, the
+    /// instructions following a control-flow instruction and every direct jump target.
+    /// </summary>
+    private static HashSet<ulong> CollectLeaders(X86Instruction[] asm)
+    {
+        HashSet<ulong> leaders = [];
+        if (asm.Length == 0)
+            return leaders;
+
+        var instructionAddresses = asm.Select(instr => (ulong)instr.Address).ToHashSet();
+        leaders.Add((ulong)asm[0].Address);
+
+        for (var i = 0; i < asm.Length; i++)
+        {
+            var instr = asm[i];
+            var isJump = instr.Id == X86InstructionId.X86_INS_JMP || JccInfo.ContainsKey(instr.Id);
+            if (!isJump && instr.Id != X86InstructionId.X86_INS_RET)
+                continue;
+
+            if (isJump
+                && instr.Details.Operands.Length > 0
+                && instr.Details.Operands[0].Type == X86OperandType.Immediate)
+            {
+                var target = unchecked((ulong)instr.Details.Operands[0].Immediate);
+                if (instructionAddresses.Contains(target))
+                    leaders.Add(target);
+            }
+
+            if (i + 1 < asm.Length)
+                leaders.Add((ulong)asm[i + 1].Address);
+        }
+
+        return leaders;
+    }
+
     public IR.Function Build(string functionName, X86Instruction[] asm)
     {
+        var leaders = CollectLeaders(asm);
+
         foreach (var instr in asm)
         {
             var details = instr.Details;
             SourceInfo addr = (SourceInfo)instr.Address;
+
+            // Jump targets and instructions following a branch must start a new block even when
+            // the preceding instruction is not a terminator.
+            if (instr.Id != X86InstructionId.X86_INS_NOP && leaders.Contains((ulong)instr.Address) && ShouldSplitAt(addr))
+            {
+                var fallThrough = CreateConstValue(false, PointerSize, (long)instr.Address);
+                SplitBlock(new TargetAbsolute((Const)fallThrough), fallThrough, addr);
+            }
+
+            // NOPs are skipped and are frequently used as alignment padding between a jump and
+            // its target, so they must not become the entry address of the next block.
+            if (instr.Id != X86InstructionId.X86_INS_NOP)
+                BeginBlock(addr);
 
             switch (instr.Id)
             {
@@ -291,16 +342,6 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                 case X86InstructionId.X86_INS_NOP:
                     continue;
 
-                case X86InstructionId.X86_INS_JE:
-                case X86InstructionId.X86_INS_JNE:
-                case X86InstructionId.X86_INS_JA:
-                case X86InstructionId.X86_INS_JAE:
-                case X86InstructionId.X86_INS_JB:
-                case X86InstructionId.X86_INS_JBE:
-                case X86InstructionId.X86_INS_JG:
-                case X86InstructionId.X86_INS_JGE:
-                case X86InstructionId.X86_INS_JL:
-                case X86InstructionId.X86_INS_JLE:
                 case X86InstructionId.X86_INS_JMP:
                     {
                         var (jmpTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
@@ -665,7 +706,13 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             throw new InvalidEncodingException(instr);
 
         if (_lastComparison == null)
-            throw new Exception($"0x{addr:X8}: Jcc must be preceded with an instruction that \"produces\" flags");
+        {
+            // Some flag producers are not modeled yet. Keep the control flow intact instead of
+            // failing the whole decompilation: the jump becomes an unconditional branch.
+            var (fallbackTarget, fallbackValue) = GetOperatorTarget(instr, dest);
+            AddBlock(new Branch(fallbackTarget, null), [fallbackValue], addr);
+            return;
+        }
 
         var cmpVal = CreateNamedValue("cmp", new BooleanType());
         Add(

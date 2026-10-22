@@ -206,8 +206,9 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             syms.Add(new(SymbolKind.FunctionParam, param.Item2, param.Item1));
 
         List<Node> nodes = [];
-        foreach (var block in func.Blocks)
+        for (var blockIndex = 0; blockIndex < func.Blocks.Count; blockIndex++)
         {
+            var block = func.Blocks[blockIndex];
             nodes.Add(
                 new Label(
                     syms.GetOrAdd(new(SymbolKind.Label, block.GetLabel(), new VoidType()))
@@ -216,6 +217,12 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
             foreach (var instr in block.Instructions)
                 nodes.Add(Translate(syms, instr.Item1));
+
+            // A branch to the immediately following block is just a fall-through.
+            if (blockIndex + 1 < func.Blocks.Count
+                && block.Terminator.Item1 is Branch { BlockTarget: { } target }
+                && ReferenceEquals(target, func.Blocks[blockIndex + 1]))
+                continue;
 
             nodes.Add(Translate(syms, block.Terminator.Item1));
         }

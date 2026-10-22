@@ -19,6 +19,11 @@ public abstract class IRBuilder
     // Current block
     private List<(Instruction, SourceInfo)> block = [];
 
+    // Address of the machine instruction that starts the current block. It is kept separate from
+    // the instructions because some IR instructions (e.g. the Comparison generated for a Jcc) are
+    // attached to the block with the address of an earlier machine instruction.
+    private SourceInfo? blockEntryAddress;
+
     protected Dictionary<Register, Value> regs = [];
 
     const string GenericValueName = "x";
@@ -124,6 +129,30 @@ public abstract class IRBuilder
     protected bool IsBlockEmpty()
         => block.Count == 0;
 
+    /// <summary>
+    /// Whether the current block must be closed before the instruction at <paramref name="address"/>.
+    /// This is used to split blocks at jump targets that are not preceded by a branch.
+    /// </summary>
+    protected bool ShouldSplitAt(SourceInfo address)
+        => block.Count > 0 && blockEntryAddress != address;
+
+    /// <summary>
+    /// Ends the current block with an implicit fall-through to <paramref name="address"/>.
+    /// Register state is preserved: the edge is linear and the following block keeps using the
+    /// same values.
+    /// </summary>
+    protected void SplitBlock(OperatorTarget target, Value targetValue, SourceInfo address)
+    {
+        var savedRegs = regs;
+        AddBlock(new Branch(target, null), [targetValue], address);
+        regs = savedRegs;
+    }
+
+    protected void BeginBlock(SourceInfo address)
+    {
+        blockEntryAddress ??= address;
+    }
+
     protected void AddBlock(Instruction terminator, Value[]? valueUsed, SourceInfo address)
     {
         if (valueUsed != null)
@@ -133,6 +162,7 @@ public abstract class IRBuilder
         }
 
         BasicBlock b = new(
+            blockEntryAddress ?? address,
             predecessors
                 .Select(p => p.Item1)
                 .ToList(),
@@ -145,6 +175,7 @@ public abstract class IRBuilder
 
         block = [];
         regs = [];
+        blockEntryAddress = null;
     }
 
     protected void Add(Instruction instruction, Value valueUsed, SourceInfo address)

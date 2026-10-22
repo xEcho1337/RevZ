@@ -64,9 +64,9 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
                     case CBranch v:
                         v.TrueTarget = ResolveBasicBlock(v.Target, func);
 
-                        if (func.Blocks.Count == (i + 1))
-                            throw new NotImplementedException("fallthrough to next function");
-                        v.FalseTarget = func.Blocks[i + 1];
+                        // The fall-through block is the next one in address order. A conditional
+                        // jump as the very last instruction of a function has no fall-through.
+                        v.FalseTarget = i + 1 < func.Blocks.Count ? func.Blocks[i + 1] : null;
                         break;
                 }
             }
