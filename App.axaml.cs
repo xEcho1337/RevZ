@@ -10,6 +10,11 @@ namespace Revbro;
 
 public class App : Application
 {
+    public App()
+    {
+        Name = "Revbro";
+    }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
