@@ -14,7 +14,6 @@ public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingC
         var initialRegValues = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
 
         Dictionary<CallingConvention, byte> match = [];
-        // Find the longest call conv match
         foreach (var conv in _callConvs)
         {
             byte count = 0;

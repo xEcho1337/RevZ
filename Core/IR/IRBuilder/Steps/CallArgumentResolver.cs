@@ -5,10 +5,6 @@ using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
-/// <summary>
-/// Resolves the arguments of every call instruction using the calling convention
-/// of the callee and the register values captured at the call site.
-/// </summary>
 public class CallArgumentResolver(List<Function> _functions, ImmutableArray<CallingConvention> _callConvs)
 {
     private readonly List<Function> functions = _functions;

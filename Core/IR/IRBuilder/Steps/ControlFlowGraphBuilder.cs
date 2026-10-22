@@ -109,9 +109,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             FindLoops(func);
     }
 
-    /// <summary>
-    /// Finds the natural loops of <paramref name="func"/> using dominators and back edges.
-    /// </summary>
+    // Natural loops via dominators and back edges.
     private static void FindLoops(Function func)
     {
         var blocks = func.Blocks;
@@ -224,8 +222,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
 
         foreach (var (headerIndex, latches) in backEdgesByHeader.OrderBy(pair => pair.Key))
         {
-            // Collect the natural loop body by walking predecessors backwards from every
-            // latch until the header is reached. The header itself belongs to the body.
+            // Walk predecessors from each latch; the header belongs to the body.
             var body = new HashSet<int> { headerIndex };
             work = new Stack<int>(latches);
 
@@ -247,8 +244,7 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
             if (body.Count == 1)
                 continue;
 
-            // Reject loops with extra entries: the header must dominate every body block
-            // and no edge from outside the body may enter it.
+            // Reject loops with extra entries.
             var isClosed = true;
             foreach (var blockIndex in body)
             {

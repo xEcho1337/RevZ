@@ -107,8 +107,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
                         syms.Add(sym);
 
-                        // Phi elimination may define the same result in several predecessor
-                        // blocks, so the declaration must stay assignable.
+                        // Phi copies may define the same symbol in several predecessors.
                         return new VarDecl(sym, false, val);
                     }
 
@@ -147,8 +146,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
                     syms.Add(sym);
 
-                    // Comparisons are re-evaluated at the end of structured loops, so they
-                    // cannot be declared const.
+                    // Comparisons are re-evaluated by the loop tail.
                     return new VarDecl(sym, false, condition);
                 }
             case Call v:
@@ -227,10 +225,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private static Label CreateLabel(SymbolTable syms, BasicBlock block)
         => new(syms.GetOrAdd(new Symbol(SymbolKind.Label, block.GetLabel(), new VoidType())));
 
-    /// <summary>
-    /// Selects the loops that can be rendered as <c>while</c> statements. Nested loops are
-    /// allowed, but partially overlapping (irreducible) loops are ignored.
-    /// </summary>
     private List<LoopLayout> SelectLoops(IR.Function func)
     {
         var candidates = new List<LoopLayout>();
@@ -240,7 +234,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 candidates.Add(layout);
         }
 
-        // Prefer outer loops so nested loops are emitted inside their parent body.
         candidates.Sort((a, b) =>
         {
             var length = (b.End - b.Start).CompareTo(a.End - a.Start);
@@ -272,12 +265,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         return !disjoint && !contains;
     }
 
-    /// <summary>
-    /// Accepts reducible loops laid out in a contiguous block range with the header at one end.
-    /// A canonical while must exit to the block immediately after the range; an infinite loop
-    /// may have both header edges inside and explicit exits from the body. Exit-only blocks may
-    /// sit inside the range as long as they cannot re-enter the loop.
-    /// </summary>
     private static bool TryCreateLoopLayout(IR.Function func, Loop loop, out LoopLayout layout)
     {
         layout = null!;
@@ -305,9 +292,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         var headerIndex = blocks.IndexOf(loop.Header);
 
-        // Blocks that are not part of the natural loop may still sit between the loop blocks
-        // when they are only reachable from inside the loop and lead out of it. Emitting such
-        // exit regions inside the while keeps their labels and gotos valid.
+        // Exit-only blocks between loop blocks are emitted inside the while.
         var exitRegion = new HashSet<BasicBlock>();
         for (var i = start; i <= end; i++)
         {
@@ -334,8 +319,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         if (!trueInside && !falseInside)
             return false;
 
-        // Both header branches inside the loop describe an infinite loop whose exits are
-        // explicit branches inside the body (while (1) ... break/continue).
+        // Both header edges stay inside: while (1) with explicit breaks.
         var infinite = trueInside && falseInside;
 
         if (!infinite)
@@ -343,7 +327,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             var insideTarget = trueInside ? branch.TrueTarget : branch.FalseTarget;
             var outsideTarget = trueInside ? branch.FalseTarget : branch.TrueTarget;
 
-            // The false path of the while must continue with the block right after the loop.
             if (end + 1 >= blocks.Count || outsideTarget != blocks[end + 1])
                 return false;
 
@@ -352,10 +335,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 return false;
         }
 
-        // When the loop has exactly one latch and that latch is the last body block, the
-        // back edge can be represented by the natural fall-through at the end of the while.
-        // The header instructions are then emitted again at the bottom to recompute the
-        // condition for the next iteration.
+        // A single latch at the end of the body becomes the implicit back edge.
         var lastBodyIndex = headerIndex == start ? end : end - 1;
         var lastBodyBlock = blocks[lastBodyIndex];
         var backEdgeSources = body
@@ -392,11 +372,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             _ => false,
         };
 
-    /// <summary>
-    /// A block may be located between two loop blocks without belonging to the natural loop
-    /// (for example the trampoline generated for a <c>break</c>). It can be emitted inside the
-    /// while only when it is reached exclusively from the loop and leaves the loop again.
-    /// </summary>
     private static bool IsExitRegionBlock(
         IR.Function func,
         BasicBlock block,
@@ -424,8 +399,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         if (!hasPredecessor)
             return false;
 
-        // Exit regions must leave the loop: any edge back into the body would make the
-        // supposed exit path part of the natural loop instead.
+        // Exit regions must not re-enter the loop.
         return GetSuccessors(block).All(target => !body.Contains(target));
     }
 
@@ -488,9 +462,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     {
         var header = loop.Header;
 
-        // Prefer a structured body for the common while (1) shape. Falling back to the
-        // labeled form keeps the decompiler correct for CFGs that cannot be reduced to
-        // if/else, break and a natural loop back edge.
+        // Structured form is preferred; the labeled fallback keeps irreducible CFGs correct.
         if (loop.Infinite
             && TryEmitStructuredInfiniteLoop(syms, func, loop, loopsByStart, out var structured))
         {
@@ -498,8 +470,6 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             return;
         }
 
-        // The label is emitted before the loop so that back edges can re-enter it and
-        // recompute the condition (or the header instructions for an infinite loop).
         nodes.Add(CreateLabel(syms, header));
 
         if (header.Terminator.Item1 is not CBranch branch)
@@ -510,9 +480,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         if (loop.Infinite)
         {
-            // Header variables must remain visible after the loop, so the header instructions
-            // stay before the while. The header branch is emitted at the top of the body and
-            // back edges jump to the header label, re-evaluating it on every iteration.
+            // Header instructions stay before the while so their symbols remain visible.
             nodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
             bodyNodes.Add(Translate(syms, branch));
 
@@ -536,8 +504,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         else
             EmitRange(syms, func, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
 
-        // The implicit back edge falls through to the bottom of the body. Re-emit the header
-        // instructions so the condition is recomputed before the next while check.
+        // Re-evaluate the header at the end of the body.
         if (loop.ImplicitBackEdge != null)
             bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
 
@@ -620,8 +587,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 return false;
         }
 
-        // Every outside edge becomes a break, so all of them must leave through the same
-        // block immediately after the loop.
+        // Every exit becomes a break, so all must leave through the block after the loop.
         for (var i = loop.Start + 1; i <= loop.End; i++)
         {
             foreach (var target in GetSuccessors(func.Blocks[i]))
@@ -882,8 +848,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 loopsByStart);
         }
 
-        // A branch to the physically next block is a fall-through. When the other branch
-        // joins that block after a short path, emit the path as an if-then instead of gotos.
+        // When the other edge falls through, emit the short path as if-then.
         if (blockIndex + 1 < func.Blocks.Count
             && ReferenceEquals(falseTarget, func.Blocks[blockIndex + 1])
             && allowed.Contains(trueTarget))
@@ -987,29 +952,23 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         nodes.Add(CreateLabel(syms, block));
         nodes.AddRange(block.Instructions.Select(instr => Translate(syms, instr.Item1)));
 
-        // The latch of a natural while falls through to the repeated header instructions at
-        // the end of the body instead of jumping back explicitly.
+        // The latch falls through to the re-emitted header.
         if (ReferenceEquals(block, implicitBackEdge))
             return;
 
         if (block.Terminator.Item1 is Branch { BlockTarget: { } target })
         {
-            // A branch is only a fall-through when its target is the next block emitted in
-            // this range. At the end of a loop body the physical next block is outside the
-            // while, so the branch must stay explicit or the loop would run again.
+            // Only a branch to the next block in this range is a fall-through.
             var isFallThrough = blockIndex + 1 <= rangeEnd
                 && ReferenceEquals(target, func.Blocks[blockIndex + 1]);
 
-            // The preheader of a loop whose header is the last block of the loop can jump
-            // directly to the header label. Since the while is emitted right after the
-            // preheader, that jump is just a fall-through as well.
+            // A preheader can fall through into the while.
             var entersLoopByFallthrough = !isFallThrough
                 && blockIndex + 1 <= rangeEnd
                 && loopsByStart.TryGetValue(blockIndex + 1, out var nextLoop)
                 && ReferenceEquals(nextLoop.Header, target);
 
-            // A branch back to the header of an enclosing loop must stay explicit: the label
-            // before the while has to be reached so that the condition is evaluated again.
+            // Jumps to an enclosing loop header stay explicit.
             if ((isFallThrough || entersLoopByFallthrough) && !enclosingHeaders.Contains(target))
                 return;
         }

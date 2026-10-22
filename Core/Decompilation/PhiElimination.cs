@@ -8,8 +8,6 @@ public static class PhiElimination
     {
         foreach (var func in mod.Functions)
         {
-            // Loop in reverse order, so we can remove the instructions at the
-            // end for the iteration without any problem.
             for (int i = func.Blocks.Count - 1; i >= 0; i--)
             {
                 var funcBlock = func.Blocks[i];

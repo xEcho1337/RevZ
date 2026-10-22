@@ -18,13 +18,12 @@ public record Condition(IR.Comparison.Operand Op, Node Lhs, Node Rhs) : Node;
 public record BinaryOperation(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs) : Node;
 public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
 public record Assign(Node Lhs, Node Rhs) : Node;
-public record IfStmt(/*TODO: Condition*/ Node Condition, /*TODO: Block*/ Node True, /*TODO: Block*/ Node? False) : Node;
+public record IfStmt(Node Condition, Node True, Node? False) : Node;
 // A null condition represents an infinite loop (`while (1)`).
 public record WhileStmt(Node? Condition, Block Body) : Node;
 public record BreakStmt : Node;
 public record LogicalNot(Node Value) : Node;
 
-// Or the Symbol to a function or a Node describing an Identifier or a MemAddress
 public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments) : Node;
 
 public record Return(Node? Value) : Node;

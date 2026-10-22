@@ -53,22 +53,18 @@ public class DataResolver(ElfFile elf)
             return SymbolicValue.Global(symbol, address);
         }
         
-        // check symbols (functions/globals)
         var name = TryGetSymbolName(address);
         if (name != null) return SymbolicValue.Global(name, address);
 
-        // check for strings in data sections (.rodata, .data, etc.)
         var s = TryReadStringAt(address);
         return s != null ? SymbolicValue.String(s) : SymbolicValue.Constant(address);
     }
 
     private string? TryGetSymbolName(ulong address)
     {
-        // check standard symbols
         var sym = elf.Symbols.Find(s => s.Entry.Address == address);
         if (sym != null && !string.IsNullOrEmpty(sym.Name)) return sym.Name;
 
-        // check relocations (for PLT calls like printf@plt)
         return elf.Relocations.GetValueOrDefault(address);
     }
 
@@ -76,7 +72,6 @@ public class DataResolver(ElfFile elf)
 
     private string? TryReadStringAt(ulong address)
     {
-        // find the section that contains this virtual address
         var section = elf.Sections.Find(s => 
             address >= s.Header.Address && 
             address < s.Header.Address + s.Header.Size);
@@ -85,9 +80,7 @@ public class DataResolver(ElfFile elf)
 
         var offset = (uint)(address - section.Header.Address);
         
-        // basic heuristic: only check sections likely to have strings.
-        // Compilers may merge string literals into sections such as
-        // `.rodata.str1.1`, so match the whole `.rodata`/`.data` family.
+        // Sections such as `.rodata.str1.1` also hold strings.
         if (!section.Name.StartsWith(".rodata", StringComparison.Ordinal)
             && !section.Name.StartsWith(".data", StringComparison.Ordinal))
         {

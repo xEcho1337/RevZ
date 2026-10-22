@@ -1,6 +1,4 @@
-// Address of where the assembly instruction lives
 global using SourceInfo = ulong;
-//
 
 using System.Collections.Frozen;
 using System.Collections.Generic;
@@ -16,19 +14,15 @@ public abstract class IRBuilder
 
     protected readonly List<Value> values = [];
 
-    // Current block
     private List<(Instruction, SourceInfo)> block = [];
 
-    // Address of the machine instruction that starts the current block. It is kept separate from
-    // the instructions because some IR instructions (e.g. the Comparison generated for a Jcc) are
-    // attached to the block with the address of an earlier machine instruction.
+    // Kept separate from the instructions: optimizations can remove the first one.
     private SourceInfo? blockEntryAddress;
 
     protected Dictionary<Register, Value> regs = [];
 
     const string GenericValueName = "x";
 
-    // Dictionary<variable name, variable number>
     protected readonly Dictionary<string, uint> vars = [];
 
     protected NamedValue CreateNamedValue(string? _name, TypeInfo typeInfo)
@@ -68,7 +62,6 @@ public abstract class IRBuilder
 
     protected Value GetRegister(Register reg, SourceInfo address)
     {
-        // Check if the register was already assign in this block
         if (regs.TryGetValue(reg, out var regV))
             return regV;
 
@@ -99,7 +92,6 @@ public abstract class IRBuilder
         Value v;
         switch (regList.Count)
         {
-            // If the register was not found in the predecessors create a value
             case 0:
                 v = CreateInitialRegisterValue(reg, new UnknownType(reg.Size));
                 break;
@@ -107,7 +99,6 @@ public abstract class IRBuilder
                 v = regList.First().Item2;
                 break;
 
-            // Create Phi
             default:
                 TypeInfo type = allTypesEqual ? regList.First().Item2.Type : new UnknownType(maxTypeSize);
                 v = CreatePhiInstruction(
@@ -129,18 +120,10 @@ public abstract class IRBuilder
     protected bool IsBlockEmpty()
         => block.Count == 0;
 
-    /// <summary>
-    /// Whether the current block must be closed before the instruction at <paramref name="address"/>.
-    /// This is used to split blocks at jump targets that are not preceded by a branch.
-    /// </summary>
     protected bool ShouldSplitAt(SourceInfo address)
         => block.Count > 0 && blockEntryAddress != address;
 
-    /// <summary>
-    /// Ends the current block with an implicit fall-through to <paramref name="address"/>.
-    /// Register state is preserved: the edge is linear and the following block keeps using the
-    /// same values.
-    /// </summary>
+    // The edge is linear: the following block keeps the current register values.
     protected void SplitBlock(OperatorTarget target, Value targetValue, SourceInfo address)
     {
         var savedRegs = regs;

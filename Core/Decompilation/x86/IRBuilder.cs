@@ -32,7 +32,6 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
     public ImmutableArray<CallingConvention> CallConvs { get; init; } = CallConvs ?? CallingConventions.Conventions;
 
-    // Dictionary<Binary operator, operator>
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
         new Dictionary<X86InstructionId, BinaryOperation.Operator>()
         {
@@ -46,13 +45,10 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             [X86InstructionId.X86_INS_SAR] = BinaryOperation.Operator.RShift,
         }.ToFrozenDictionary();
 
-    // JCXZ, JECXZ and JRCXZ are not included (storing also a nullable register just for implementing three instruction)
-    // Dictionary<Jcc instruction, (Condition operator, signed, OPTIONAL register to check)>
+    // JCXZ, JECXZ and JRCXZ are not included.
     public static readonly FrozenDictionary<X86InstructionId, (Comparison.Operand, bool)> JccInfo =
         new Dictionary<X86InstructionId, (Comparison.Operand, bool)>()
         {
-            // JC
-
             [X86InstructionId.X86_INS_JE] = (Comparison.Operand.Equal, false),
 
             [X86InstructionId.X86_INS_JG] = (Comparison.Operand.Greater, true),
@@ -61,23 +57,13 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             [X86InstructionId.X86_INS_JL] = (Comparison.Operand.Less, true),
             [X86InstructionId.X86_INS_JLE] = (Comparison.Operand.LessEqual, true),
 
-            // JNA, JNAE, JNB, JNBE, JNC
-
             [X86InstructionId.X86_INS_JNE] = (Comparison.Operand.NotEqual, false),
-
-            // JNG, JNGE, JNL, JNLE
 
             // TODO: JNO, JNP, JNS
 
-            // JNZ
-
             // TODO: JO, JP
 
-            // JPE, JPO
-
             [X86InstructionId.X86_INS_JS] = (Comparison.Operand.Less, true),
-
-            // JZ
 
             [X86InstructionId.X86_INS_JA] = (Comparison.Operand.Greater, false),
             [X86InstructionId.X86_INS_JAE] = (Comparison.Operand.GreaterEqual, false),
@@ -112,8 +98,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
         var addr = (SourceInfo)instr.Address;
 
-        // RIP-relative operands already identify an absolute address, so keep it as a
-        // single constant instead of rebuilding "next instruction + displacement".
+        // Keep RIP-relative operands as an absolute constant.
         if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
         {
             var target = unchecked((long)((ulong)instr.Address + (ulong)instr.Bytes.Length + (ulong)mem.Displacement));
@@ -239,8 +224,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
     private void ClobberCallerSaved()
     {
-        // Call results are not modeled yet, so keep output registers as-is instead of
-        // turning them into fake function parameters after the call.
+        // Call results are not modeled yet: treat output registers as clobbered.
         var outputs = CallConvs.Select(callConv => callConv.Output).ToHashSet();
 
         foreach (var register in CallConvs.SelectMany(callConv => callConv.CallerSaved).Distinct())
@@ -276,10 +260,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         return (target, valueUsed);
     }
 
-    /// <summary>
-    /// Collects the addresses where a basic block must start: the function entry, the
-    /// instructions following a control-flow instruction and every direct jump target.
-    /// </summary>
+    // Function entry, instructions after control flow, and direct jump targets.
     private static HashSet<ulong> CollectLeaders(X86Instruction[] asm)
     {
         HashSet<ulong> leaders = [];
@@ -321,16 +302,14 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             var details = instr.Details;
             SourceInfo addr = (SourceInfo)instr.Address;
 
-            // Jump targets and instructions following a branch must start a new block even when
-            // the preceding instruction is not a terminator.
+            // Jump targets and the following instruction start a new block.
             if (instr.Id != X86InstructionId.X86_INS_NOP && leaders.Contains((ulong)instr.Address) && ShouldSplitAt(addr))
             {
                 var fallThrough = CreateConstValue(false, PointerSize, (long)instr.Address);
                 SplitBlock(new TargetAbsolute((Const)fallThrough), fallThrough, addr);
             }
 
-            // NOPs are skipped and are frequently used as alignment padding between a jump and
-            // its target, so they must not become the entry address of the next block.
+            // NOP padding must not become the entry address of the next block.
             if (instr.Id != X86InstructionId.X86_INS_NOP)
                 BeginBlock(addr);
 
@@ -538,19 +517,8 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                 case X86InstructionId.X86_INS_SYSENTER:
                 case X86InstructionId.X86_INS_SYSCALL:
                     {
-                        // TODO: just save register state. Then there is the
-                        // SyscallResolver pass.
+                        // TODO: save register state and add a SyscallResolver pass.
                         break;
-                        //List<Value> args = [];
-                        //foreach (var reg in Registers.SyscallCallingConvention)
-                        //    args.Add(GetRegister(reg, addr));
-
-                        //var number = GetRegister(Registers.RAX, addr);
-                        //var ret = CreateValue("syscall_res", new UnknownType(PointerSize /* RAX/EAX size */));
-
-                        //block.Add((new Syscall(ret, number, args), addr));
-                        //regs[Registers.RAX] = ret;
-                        //break;
                     }
 
                 case X86InstructionId.X86_INS_LEA:
@@ -707,8 +675,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
         if (_lastComparison == null)
         {
-            // Some flag producers are not modeled yet. Keep the control flow intact instead of
-            // failing the whole decompilation: the jump becomes an unconditional branch.
+            // Unmodeled flag producers: keep control flow as an unconditional branch.
             var (fallbackTarget, fallbackValue) = GetOperatorTarget(instr, dest);
             AddBlock(new Branch(fallbackTarget, null), [fallbackValue], addr);
             return;
@@ -721,7 +688,6 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             _lastComparison.Address
         );
 
-        // Capstone (or Capstone.NET) already "convert" the relative immediate into absolute addresses
         var jumpTo = CreateConstValue(true, dest.Size, dest.Immediate);
         AddBlock(new CBranch(cmpVal, new TargetAbsolute(jumpTo), null, null), [cmpVal, jumpTo], addr);
     }

@@ -8,11 +8,7 @@ public class BasicBlock
 {
     public FrozenSet<BasicBlock> Predecessors { get; }
 
-    /// <summary>
-    /// Address of the first machine instruction of the block. This is captured when the block is
-    /// built and never derived from <see cref="Instructions"/>, because optimization passes can
-    /// remove the instructions that made up the beginning of the block.
-    /// </summary>
+    // Captured at build time: optimizations can remove the first instruction.
     public SourceInfo EntryAddress { get; }
 
     public List<(Instruction, SourceInfo)> Instructions { get; }

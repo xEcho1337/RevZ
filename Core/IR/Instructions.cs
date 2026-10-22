@@ -98,14 +98,12 @@ public class Store(Value address, Value data) : Instruction([address, data])
     public new bool HasSideEffects { get; } = true;
 }
 
-// Zero-extends an integer
 public class ZeroExtend(NamedValue result, Value @int, byte toSize) : InstructionValue(result, [@int])
 {
     public byte ToSize { get; init; } = toSize;
     public Value Int => Operands[0];
 }
 
-// Sign-extends an integer
 public class SignExtend(NamedValue result, Value @int, byte toSize) : InstructionValue(result, [@int])
 {
     public byte ToSize { get; init; } = toSize;
@@ -143,27 +141,24 @@ public class Comparison(NamedValue result, Value lhs, Value rhs, Comparison.Oper
         };
 }
 
-// Not an `InstructionValue` because Result can be null and is not necessary for copy propagation.
-// The first operand is the Value of OperatorTarget, followed by the call arguments.
+// Not an InstructionValue: Result is nullable and unused by copy propagation.
+// Operand 0 is the target; arguments follow.
 public class Call(
     Value? result,
     OperatorTarget target,
     FrozenDictionary<Register, Value> regs,
     FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value])
 {
-    // TODO
     public Value? Result { get; init; } = result;
     public OperatorTarget Target { get; set; } = target;
 
-    /// <summary>Register values captured at the call site, used to resolve arguments later.</summary>
     public FrozenDictionary<Register, Value> Regs { get; init; } = regs;
 
-    /// <summary>Argument registers that hold a value defined by the caller.</summary>
     public FrozenSet<Register> DefinedRegisters { get; init; } = definedRegisters ?? [];
 
     public Function? FunctionTarget { get; set; }
 
-    /// <summary>Arguments are stored after the target in <see cref="Instruction.Operands"/>.</summary>
+    // Arguments follow the target in Operands.
     public Value[] Arguments => Operands[1..];
 
     public new bool HasSideEffects { get; } = true;
@@ -185,7 +180,7 @@ public class Call(
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
-        // If equal to `target.Value`
+        // Operand 0 is the target.
         if (idx == 0) {
             if (newValue is Const c)
                 Target = new TargetAbsolute(c);
@@ -194,9 +189,9 @@ public class Call(
     }
 }
 
-// The first operand is the syscall number
 public class Syscall(NamedValue result, Value[] arguments) : InstructionValue(result, arguments)
 {
+    // Operand 0 is the syscall number.
     public Value[] Arguments => Operands;
 
     public new bool HasSideEffects { get; } = true;
@@ -251,7 +246,7 @@ public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
-        // If equal to `target.Value`
+        // Operand 0 is the target.
         if (idx == 0) {
             if (newValue is Const c)
                 Target = new TargetAbsolute(c);
@@ -260,8 +255,7 @@ public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator
     }
 }
 
-// `TrueTarget` and `FalseTarget` are assigned to a non-null value on CFG construction
-// The first operand is the Value of OperatorTarget
+// Targets are filled by CFG construction; operand 0 is the comparison.
 public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, BasicBlock? falseTarget) : Terminator([cmp, target.Value])
 {
     public OperatorTarget Target { get; set; } = target;
@@ -274,7 +268,7 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
-        // If equal to `target.Value`
+        // Operand 0 is the target.
         if (idx == 0) {
             if (newValue is Const c)
                 Target = new TargetAbsolute(c);
@@ -283,7 +277,6 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     }
 }
 
-// TODO:
 public class Return() : Terminator([])
 {
     public new bool HasSideEffects { get; } = true;

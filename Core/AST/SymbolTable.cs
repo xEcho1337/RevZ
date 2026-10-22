@@ -28,7 +28,6 @@ public class SymbolTable(SymbolTable? previous)
     {
         if (!symbols.Add(sym))
             return;
-            // throw new SymbolAlreadyExistException(sym);
     }
 
     public Symbol? Get(string name)
@@ -45,7 +44,6 @@ public class SymbolTable(SymbolTable? previous)
         return null;
     }
 
-    // Used for labels. If we remove them this is unnecessary.
     public Symbol GetOrAdd(Symbol sym)
     {
         var sGet = Get(sym.Name);

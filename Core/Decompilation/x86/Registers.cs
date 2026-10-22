@@ -43,8 +43,7 @@ public static class Registers
 
     public static readonly Register[] SyscallCallingConvention = [RDI, RSI, RDX, R10, R8, R9];
 
-    // We keep the same name, but different size because 1) they are the same "cells of memory"
-    // and 2) we keep a dictionary with Rxx registers as keys.
+    // Aliases address the same storage, so they share the dictionary key.
     public static Register GetRegister(CapstoneX86Register reg)
     {
         return reg.Id switch

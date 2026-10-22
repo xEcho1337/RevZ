@@ -25,7 +25,6 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
         new FunctionResolver(_functions, CallConvs).Run();
         new CallArgumentResolver(_functions, CallConvs).Run();
-        // SyscallResolver
 
         foreach (var func in _functions)
         {

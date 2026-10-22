@@ -31,5 +31,4 @@ public class FunctionPrototype
     public DataType ReturnType { get; set; }
     public List<DataType> Arguments { get; set; } = [];
     public bool IsVariadic { get; init; }
-    //public Func<BlockContext, int>? ExtraArgsResolver { get; set; }
 }
