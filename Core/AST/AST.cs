@@ -24,7 +24,7 @@ public record WhileStmt(Node? Condition, Block Body) : Node;
 public record BreakStmt : Node;
 public record LogicalNot(Node Value) : Node;
 
-public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments) : Node;
+public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node;
 
 public record Return(Node? Value) : Node;
 public record Unreachable : Node;

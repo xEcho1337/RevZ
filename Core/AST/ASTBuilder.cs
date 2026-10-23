@@ -147,10 +147,19 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         .Select(argument => TranslateArgument(syms, argument))
                         .ToImmutableArray();
 
-                    if (v.FunctionTarget != null)
-                        return new CallFunction(syms.Get(v.FunctionTarget.Name), null, arguments);
+                    Symbol? result = null;
+                    if (v.Result is NamedValue value)
+                    {
+                        result = syms.GetOrAdd(new Symbol(
+                            SymbolKind.Variable,
+                            value.GetNameVersion(),
+                            value.Type));
+                    }
 
-                    return new CallFunction(null, Translate(syms, v.Target), arguments);
+                    if (v.FunctionTarget != null)
+                        return new CallFunction(syms.Get(v.FunctionTarget.Name), null, arguments, result);
+
+                    return new CallFunction(null, Translate(syms, v.Target), arguments, result);
                 }
             case IR.BinaryOperation v:
                 {

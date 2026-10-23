@@ -184,10 +184,13 @@ public class SourceCodeBuilder
                 break;
 
             case CallFunction v:
+                if (v.Result != null)
+                    Write($"{Stringify(v.Result.Type)} {v.Result.Name} = ", i);
+
                 if (v.Symbol != null)
-                    Write(v.Symbol.Name, i);
+                    Write(v.Symbol.Name, v.Result != null ? 0 : i);
                 else
-                    Print(v.Node, i, false);
+                    Print(v.Node!, i, v.Result != null);
 
                 Write("(", 0);
 

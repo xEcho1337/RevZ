@@ -497,7 +497,8 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         var (callTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
                         var (callRegs, definedRegs) = CaptureCallRegisters(addr);
 
-                        Add(new Call(null, callTarget, callRegs, definedRegs), valueUsed, addr);
+                        var result = CreateNamedValue("call", new UnknownType(PointerSize));
+                        Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
                         ClobberCallerSaved();
                         break;
                     }
