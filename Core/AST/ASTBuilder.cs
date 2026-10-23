@@ -38,6 +38,14 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         {
             case InlineLoadValue v:
                 return new MemAddress(Translate(syms, v.Address));
+            case InlineCallValue v:
+                var call = v.Call;
+                var arguments = call.Arguments
+                    .Select(argument => TranslateArgument(syms, argument))
+                    .ToImmutableArray();
+                return call.FunctionTarget != null
+                    ? new CallFunction(syms.Get(call.FunctionTarget.Name), null, arguments)
+                    : new CallFunction(null, Translate(syms, call.Target), arguments);
 
             case Const v:
                 switch (v.Type)
@@ -69,7 +77,15 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     var sym = syms.Get(v.GetNameVersion());
                     if (sym != null)
                         return new Identifier(sym);
-                    throw new Exception($"Cannot find symbol {v.GetNameVersion()}");
+
+                    // Values coming from an SSA back-edge (in particular memory
+                    // temporaries) can be encountered while emitting a structured
+                    // loop before the block that first assigns them.  Treat the
+                    // value like an initial register and install it in the current
+                    // scope so translation remains order-independent.
+                    sym = new Symbol(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                    syms.Add(sym);
+                    return new Identifier(sym);
                 }
 
             default:
