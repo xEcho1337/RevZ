@@ -272,7 +272,7 @@ public class SourceCodeBuilder
         Print(node, indent + 1, false);
     }
 
-    public string Build(AST.AST ast)
+    public string Build(Ast ast)
     {
         foreach (var node in ast.RootNodes)
             Print(node, 0, false);

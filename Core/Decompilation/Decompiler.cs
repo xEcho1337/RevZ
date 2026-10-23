@@ -18,8 +18,8 @@ public class Decompiler(ElfFile file)
 
     public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
 
-    private AST.AST? _ast;
-    public AST.AST Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
+    private AST.Ast? _ast;
+    public AST.Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 
 #if DEBUG
     private bool _alreadyRan;
@@ -76,7 +76,7 @@ public class Decompiler(ElfFile file)
 
         mod.FinishIR();
         PhiElimination.Run(mod);
-        _ast = new ASTBuilder(mod, dataResolver.ResolveString).Build();
+        _ast = new AstBuilder(mod, dataResolver.ResolveString).Build();
     }
 
     private void ResolveDataReferences(DataResolver dataResolver)

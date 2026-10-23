@@ -40,7 +40,7 @@ public record CharLiteral(byte Char) : Literal;
 public record NumberLiteral(long Number) : Literal;
 public record BooleanLiteral(bool Boolean) : Literal;
 
-public class AST(SymbolTable syms)
+public class Ast(SymbolTable syms)
 {
     public SymbolTable RootSyms = syms;
     public List<Node> RootNodes = [];

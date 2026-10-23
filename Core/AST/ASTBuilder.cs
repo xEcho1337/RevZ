@@ -6,12 +6,8 @@ using Revbro.Core.IR;
 
 namespace Revbro.Core.AST;
 
-public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
+public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 {
-    private readonly Module Mod = mod;
-
-    private readonly Func<ulong, string?>? stringResolver = resolveString;
-
     private readonly SymbolTable _rootSyms = new(null);
     private readonly List<Node> _rootNodes = [];
 
@@ -41,12 +37,15 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         switch (val)
         {
             case Const v:
-                if (v.Type is IntType { Size: TypeInfo.Bit8, Signed: false })
-                    return new CharLiteral((byte)v.Immediate);
-                else if (v.Type is IntType)
-                    return new NumberLiteral(v.Immediate);
-                else
-                    goto default;
+                switch (v.Type)
+                {
+                    case IntType { Size: TypeInfo.Bit8, Signed: false }:
+                        return new CharLiteral((byte)v.Immediate);
+                    case IntType:
+                        return new NumberLiteral(v.Immediate);
+                }
+
+                goto default;
 
             case InitialRegisterValue v:
                 {
@@ -56,12 +55,10 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     {
                         return new Identifier(sym);
                     }
-                    else
-                    {
-                        sym = new(SymbolKind.Variable, v.GetNameVersion(), v.Type);
-                        syms.Add(sym);
-                        return new Identifier(sym);
-                    }
+
+                    sym = new Symbol(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                    syms.Add(sym);
+                    return new Identifier(sym);
                 }
 
             case NamedValue v:
@@ -69,8 +66,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     var sym = syms.Get(v.GetNameVersion());
                     if (sym != null)
                         return new Identifier(sym);
-                    else
-                        throw new Exception($"Cannot find symbol {v.GetNameVersion()}");
+                    throw new Exception($"Cannot find symbol {v.GetNameVersion()}");
                 }
 
             default:
@@ -81,7 +77,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private Node TranslateArgument(SymbolTable syms, Value argument)
     {
         if (argument is Const { Immediate: >= 0 } constant
-            && stringResolver?.Invoke((ulong)constant.Immediate) is { } text)
+            && resolveString?.Invoke((ulong)constant.Immediate) is { } text)
         {
             return new StringLiteral(text);
         }
@@ -89,7 +85,7 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         return Translate(syms, argument);
     }
 
-    private Node Translate(SymbolTable syms, IR.Instruction instr)
+    private Node Translate(SymbolTable syms, Instruction instr)
     {
         switch (instr)
         {
@@ -102,14 +98,12 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     {
                         return new Assign(Translate(syms, v.Result), val);
                     }
-                    else
-                    {
-                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
-                        syms.Add(sym);
 
-                        // Phi copies may define the same symbol in several predecessors.
-                        return new VarDecl(sym, false, val);
-                    }
+                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    syms.Add(sym);
+
+                    // Phi copies may define the same symbol in several predecessors.
+                    return new VarDecl(sym, false, val);
 
                 }
             case Load v:
@@ -119,12 +113,10 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     {
                         return new Assign(Translate(syms, v.Result), Translate(syms, v.Address));
                     }
-                    else
-                    {
-                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
-                        syms.Add(sym);
-                        return new VarDecl(sym, /*TODO:*/ false, Translate(syms, v.Address));
-                    }
+
+                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    syms.Add(sym);
+                    return new VarDecl(sym, /*TODO:*/ false, Translate(syms, v.Address));
                 }
             case Store v:
                 return new Assign(
@@ -173,18 +165,16 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     {
                         return new Assign(new Identifier(sym), node);
                     }
-                    else
-                    {
-                        sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
-                        syms.Add(sym);
-                        return new VarDecl(sym, /*TODO:*/ false, node);
-                    }
+
+                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    syms.Add(sym);
+                    return new VarDecl(sym, /*TODO:*/ false, node);
                 }
             case Branch v:
                 {
                     Node node;
                     if (v.BlockTarget != null)
-                        node = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.BlockTarget.GetLabel(), new VoidType())));
+                        node = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.BlockTarget.GetLabel(), new VoidType())));
                     else
                         node = Translate(syms, v.Target);
 
@@ -194,13 +184,13 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 {
                     Node trueNode;
                     if (v.TrueTarget != null)
-                        trueNode = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
+                        trueNode = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
                     else
                         trueNode = new Goto(Translate(syms, v.Target));
 
                     Node? falseNode;
                     if (v.FalseTarget != null)
-                        falseNode = new Identifier(syms.GetOrAdd(new(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
+                        falseNode = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
                     else
                         falseNode = null;
 
@@ -1356,15 +1346,15 @@ public class ASTBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         }
     }
 
-    public AST Build()
+    public Ast Build()
     {
-        foreach (var func in Mod.Functions)
+        foreach (var func in mod.Functions)
             _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
-        foreach (var func in Mod.Functions)
+        foreach (var func in mod.Functions)
             BuildFunc(func);
 
-        return new AST(_rootSyms)
+        return new Ast(_rootSyms)
         {
             RootNodes = _rootNodes
         };
