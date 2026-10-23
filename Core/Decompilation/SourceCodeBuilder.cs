@@ -154,7 +154,23 @@ public class SourceCodeBuilder
 
             case IfStmt v:
                 Write("if (", i);
-                Print(v.Condition, i, true);
+                var condition = v.Condition;
+
+                // Converts if (a & a == b) to if (a == b)
+                if (v.Condition is Condition sameCond 
+                    && sameCond.Lhs is Revbro.Core.AST.BinaryOperation { Op: BinaryOperation.Operator.And } binaryOp
+                    && binaryOp.Rhs == binaryOp.Lhs)
+                {
+                    condition = new Condition(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);
+                }
+
+                // Converts if (!(a == b)) to if (a != b)
+                if (v.Condition is LogicalNot { Value: Condition { Op: Comparison.Operand.Equal } cond })
+                {
+                    condition = new Condition(Comparison.Operand.NotEqual, cond.Lhs, cond.Rhs);
+                }
+                
+                Print(condition, i, true);
                 Write(") ", 0);
                 PrintConditionalBody(v.True, i);
 
@@ -263,7 +279,7 @@ public class SourceCodeBuilder
                 Write($"\"{TextEscaper.StringLiteral(v.String)}\"", i);
                 break;
             case CharLiteral v:
-                Write(TextEscaper.CharLiteral((char)v.Char, false), i);
+                Write($"'{TextEscaper.CharLiteral((char)v.Char, false)}'", i);
                 break;
             case NumberLiteral v:
                 Write(FormatNumber(v.Number), i);
