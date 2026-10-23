@@ -1008,6 +1008,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         references = CollectLabelReferences(body);
         body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
         body = InlineAddressAliases(body);
+        body = RemoveDeadPhiAssignments(body);
 
         _rootNodes.Add(
             new Function(
@@ -1040,6 +1041,83 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         }
 
         return new Block(block.SymbolTable, result.ToImmutableArray());
+    }
+
+    private static Block RemoveDeadPhiAssignments(Block block)
+    {
+        var reads = new HashSet<Symbol>();
+        CollectPhiReads(block, reads, null);
+        return RemoveDeadPhiAssignments(block, reads);
+    }
+
+    private static void CollectPhiReads(Node node, HashSet<Symbol> reads, Symbol? writeTarget)
+    {
+        switch (node)
+        {
+            case Identifier id when id.Symbol.Name.StartsWith("phi_", StringComparison.Ordinal)
+                && !ReferenceEquals(id.Symbol, writeTarget):
+                reads.Add(id.Symbol);
+                break;
+            case Assign a:
+                CollectPhiReads(a.Lhs, reads, a.Lhs is Identifier lhs ? lhs.Symbol : null);
+                CollectPhiReads(a.Rhs, reads, null);
+                break;
+            case VarDecl v:
+                CollectPhiReads(v.Value, reads, null);
+                break;
+            case Block b:
+                foreach (var child in b.Nodes) CollectPhiReads(child, reads, null);
+                break;
+            case IfStmt v:
+                CollectPhiReads(v.Condition, reads, null); CollectPhiReads(v.True, reads, null);
+                if (v.False != null) CollectPhiReads(v.False, reads, null);
+                break;
+            case WhileStmt v:
+                if (v.Condition != null) CollectPhiReads(v.Condition, reads, null);
+                CollectPhiReads(v.Body, reads, null);
+                break;
+            case Condition v:
+                CollectPhiReads(v.Lhs, reads, null); CollectPhiReads(v.Rhs, reads, null); break;
+            case BinaryOperation v:
+                CollectPhiReads(v.Lhs, reads, null); CollectPhiReads(v.Rhs, reads, null); break;
+            case LogicalNot v: CollectPhiReads(v.Value, reads, null); break;
+            case MemAddress v: CollectPhiReads(v.Value, reads, null); break;
+            case StackSlot v: CollectPhiReads(v.Address, reads, null); break;
+            case CallFunction v:
+                if (v.Node != null) CollectPhiReads(v.Node, reads, null);
+                foreach (var arg in v.Arguments) CollectPhiReads(arg, reads, null);
+                break;
+            case Return v when v.Value != null: CollectPhiReads(v.Value, reads, null); break;
+        }
+    }
+
+    private static Block RemoveDeadPhiAssignments(Block block, HashSet<Symbol> reads)
+    {
+        var nodes = new List<Node>();
+        foreach (var node in block.Nodes)
+        {
+            if (node is VarDecl { Symbol: var symbol } decl
+                && symbol.Name.StartsWith("phi_", StringComparison.Ordinal)
+                && !reads.Contains(symbol))
+                continue;
+
+            if (node is Assign { Lhs: Identifier { Symbol: var assignedSymbol } }
+                && assignedSymbol.Name.StartsWith("phi_", StringComparison.Ordinal)
+                && !reads.Contains(assignedSymbol))
+                continue;
+
+            nodes.Add(node switch
+            {
+                IfStmt v => v with
+                {
+                    True = v.True is Block t ? RemoveDeadPhiAssignments(t, reads) : v.True,
+                    False = v.False is Block f ? RemoveDeadPhiAssignments(f, reads) : v.False
+                },
+                WhileStmt v => v with { Body = RemoveDeadPhiAssignments(v.Body, reads) },
+                _ => node
+            });
+        }
+        return new Block(block.SymbolTable, nodes.ToImmutableArray());
     }
 
     private static Node InlineAddressAliasesNode(Node node)
