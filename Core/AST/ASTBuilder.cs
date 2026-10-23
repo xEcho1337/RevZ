@@ -114,7 +114,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         return new Assign(Translate(syms, v.Result), Translate(syms, v.Address));
                     }
 
-                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    TypeInfo info = v.Address.Type; // Use target type instead
+                    sym = new Symbol(SymbolKind.Variable, v.Result.GetNameVersion(), info);
                     syms.Add(sym);
                     return new VarDecl(sym, /*TODO:*/ false, Translate(syms, v.Address));
                 }
