@@ -23,11 +23,6 @@ public class DecompilerColorizer : DocumentColorizingTransformer
             @"//.*|/\*[\s\S]*?\*/",
             Theme.Comments);
 
-        // Strings / chars
-        Match(lineStart, text,
-            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
-            Theme.Strings);
-        
         // Segments
         Match(lineStart, text,
             "(fs|gs|cs|ss|ds|es)",
@@ -78,6 +73,11 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
             Theme.Keywords);
+        
+        // Strings / chars
+        Match(lineStart, text,
+            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
+            Theme.Strings);
     }
     
     private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0) 
