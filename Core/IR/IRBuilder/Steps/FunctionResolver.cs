@@ -4,17 +4,14 @@ using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
-public class FunctionResolver(List<Function> _functions, ImmutableArray<CallingConvention> callConvs)
+public class FunctionResolver(List<Function> functions, ImmutableArray<CallingConvention> callConvs)
 {
-    private readonly List<Function> functions = _functions;
-    private readonly ImmutableArray<CallingConvention> _callConvs = callConvs;
-
     private (CallingConvention, byte) FindCallConv(Function func)
     {
         var initialRegValues = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
 
         Dictionary<CallingConvention, byte> match = [];
-        foreach (var conv in _callConvs)
+        foreach (var conv in callConvs)
         {
             byte count = 0;
 

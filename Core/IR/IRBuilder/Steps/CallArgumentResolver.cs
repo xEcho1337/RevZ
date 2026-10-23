@@ -5,11 +5,8 @@ using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
-public class CallArgumentResolver(List<Function> _functions, ImmutableArray<CallingConvention> _callConvs)
+public class CallArgumentResolver(List<Function> functions, ImmutableArray<CallingConvention> callConvs)
 {
-    private readonly List<Function> functions = _functions;
-    private readonly ImmutableArray<CallingConvention> callConvs = _callConvs;
-
     private CallingConvention GetDefaultCallConv()
         => callConvs.FirstOrDefault(callConv => callConv.Default)
            ?? (callConvs.Length > 0
