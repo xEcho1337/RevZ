@@ -34,8 +34,10 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
                 previousInstructionCount = func.Blocks.Sum(b => b.Instructions.Count);
 
                 CopyPropagation.Run(func);
+                SingleUseInlining.Run(func);
                 ConstantPropagation.Run(func);
                 ConstantFolding.Run(func);
+                CommonSubexpressionElimination.Run(func);
                 DeadCodeElimination.Run(func);
             } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
         }

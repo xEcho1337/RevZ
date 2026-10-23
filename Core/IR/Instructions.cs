@@ -197,7 +197,7 @@ public class Syscall(NamedValue result, Value[] arguments) : InstructionValue(re
     public new bool HasSideEffects { get; } = true;
 }
 
-public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Value lhs, Value rhs) : Instruction([lhs, rhs])
+public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Value lhs, Value rhs) : InstructionValue(result, [lhs, rhs])
 {
     public Operator Op { get; init; } = op;
     public NamedValue Result { get; init; } = result;

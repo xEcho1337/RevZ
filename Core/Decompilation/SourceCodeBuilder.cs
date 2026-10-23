@@ -5,6 +5,9 @@ using System.Text;
 using Revbro.Core.AST;
 using Revbro.Core.IR;
 using Revbro.Core.Utils;
+using BinaryOperation = Revbro.Core.IR.BinaryOperation;
+using Return = Revbro.Core.AST.Return;
+using Unreachable = Revbro.Core.AST.Unreachable;
 
 namespace Revbro.Core.Decompilation;
 
@@ -93,25 +96,33 @@ public class SourceCodeBuilder
 
             case Condition v:
                 Print(v.Lhs, i, false);
-                Write($" {IR.Comparison.GetOpChars(v.Op)} ", 0);
+                Write($" {Comparison.GetOpChars(v.Op)} ", 0);
                 Print(v.Rhs, i, true);
                 break;
             case AST.BinaryOperation v:
+                if (v.Rhs is NumberLiteral { Number: < 0 } stackPtr
+                    && v is { Op: BinaryOperation.Operator.Add, Lhs: Identifier id }
+                    && id.Symbol.Name.StartsWith("rsp"))
+                {
+                    Write($"stack_{FormatMagnitude(stackPtr.Number)}", 0);
+                    break;
+                }
+
                 Print(v.Lhs, i, false);
 
                 if (v.Rhs is NumberLiteral { Number: < 0 } negative
-                    && (v.Op == IR.BinaryOperation.Operator.Add || v.Op == IR.BinaryOperation.Operator.Sub))
+                    && (v.Op == BinaryOperation.Operator.Add || v.Op == BinaryOperation.Operator.Sub))
                 {
-                    var op = v.Op == IR.BinaryOperation.Operator.Add
-                        ? IR.BinaryOperation.Operator.Sub
-                        : IR.BinaryOperation.Operator.Add;
+                    var op = v.Op == BinaryOperation.Operator.Add
+                        ? BinaryOperation.Operator.Sub
+                        : BinaryOperation.Operator.Add;
 
-                    Write($" {IR.BinaryOperation.GetOpChars(op)} ", 0);
+                    Write($" {BinaryOperation.GetOpChars(op)} ", 0);
                     Write(FormatMagnitude(negative.Number), 0);
                 }
                 else
                 {
-                    Write($" {IR.BinaryOperation.GetOpChars(v.Op)} ", 0);
+                    Write($" {BinaryOperation.GetOpChars(v.Op)} ", 0);
                     Print(v.Rhs, i, true);
                 }
                 break;
@@ -190,7 +201,7 @@ public class SourceCodeBuilder
 
                 WriteLine(");", 0);
                 break;
-            case AST.Return v:
+            case Return v:
                 if (v.Value != null)
                 {
                     Write("return ", i);
@@ -202,7 +213,7 @@ public class SourceCodeBuilder
                     WriteLine("return;", i);
                 }
                 break;
-            case AST.Unreachable:
+            case Unreachable:
                 WriteLine("__unreachable();", i);
                 break;
 
