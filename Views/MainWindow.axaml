@@ -153,14 +153,16 @@
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
                         <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
-                            <Button Classes="ToolButton">
+                            <ToggleButton Classes="ToolButton"
+                                          IsChecked="{Binding InvertConditionals}"
+                                          Click="ToggleInvertConditionals">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                                         <Svg Path="/Assets/Icons/google/settings.svg"/>
                                     </Viewbox>
-                                    <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Invert ifs" VerticalAlignment="Center"/>
                                 </StackPanel>
-                            </Button>
+                            </ToggleButton>
                             
                             <Button Classes="ToolButton" Click="OpenFileAndShow">
                                 <StackPanel Orientation="Horizontal" Spacing="6">

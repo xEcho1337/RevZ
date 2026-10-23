@@ -1020,6 +1020,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         var references = CollectLabelReferences(body);
         body = StructureBlock(body, syms, references, true);
+        body = InlineUniqueGotoTargets(body);
+        body = InlineTerminalLabels(body);
 
         references = CollectLabelReferences(body);
         body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
@@ -1160,6 +1162,218 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         }
         return new Block(block.SymbolTable, nodes.ToImmutableArray());
     }
+
+    // A label with one explicit incoming edge can be folded into that edge when
+    // it is a forward, terminal block.  Requiring the preceding node to end
+    // control flow prevents us from changing an implicit fall-through edge.
+    private static Block InlineUniqueGotoTargets(Block block)
+    {
+        var nodes = block.Nodes
+            .Select(node => node switch
+            {
+                IfStmt v => v with
+                {
+                    True = v.True is Block t ? InlineUniqueGotoTargets(t) : v.True,
+                    False = v.False is Block f ? InlineUniqueGotoTargets(f) : v.False,
+                },
+                WhileStmt v => v with { Body = InlineUniqueGotoTargets(v.Body) },
+                _ => node,
+            })
+            .ToList();
+
+        while (true)
+        {
+            var references = CollectLabelReferences(new Block(block.SymbolTable, nodes.ToImmutableArray()));
+            var changed = false;
+
+            for (var gotoIndex = 0; gotoIndex < nodes.Count; gotoIndex++)
+            {
+                var target = FindInlineTarget(nodes, gotoIndex, references);
+                if (target == null)
+                    continue;
+
+                var labelIndex = nodes.FindIndex(gotoIndex + 1, node =>
+                    node is Label { Symbol: var label } && ReferenceEquals(label, target));
+                if (labelIndex <= gotoIndex)
+                    continue;
+
+                var end = NextLabelIndex(nodes, labelIndex);
+                var targetNodes = nodes.GetRange(labelIndex + 1, end - labelIndex - 1);
+                if (targetNodes.Count == 0
+                    || ContainsLabel(targetNodes)
+                    || targetNodes.Any(ContainsLoop)
+                    || !CanInlineTarget(nodes, end, block.SymbolTable, targetNodes))
+                    continue;
+
+                var replacement = new Block(block.SymbolTable, targetNodes.ToImmutableArray());
+                nodes = nodes
+                    .Select((node, index) => index == gotoIndex
+                        ? node is Goto ? replacement : ReplaceControlTarget(node, target, replacement)
+                        : ReplaceControlTarget(node, target, replacement))
+                    .ToList();
+                nodes.RemoveRange(labelIndex, end - labelIndex);
+                changed = true;
+                break;
+            }
+
+            if (!changed)
+                break;
+        }
+
+        return new Block(block.SymbolTable, nodes.ToImmutableArray());
+    }
+
+    private static Block InlineTerminalLabels(Block block)
+    {
+        var nodes = block.Nodes.ToList();
+        var labels = nodes
+            .Select((node, index) => (node, index))
+            .Where(pair => pair.node is Label)
+            .ToArray();
+
+        foreach (var (node, labelIndex) in labels.Reverse())
+        {
+            if (node is not Label { Symbol: var label })
+                continue;
+
+            var end = NextLabelIndex(nodes, labelIndex);
+            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not Return terminal)
+                continue;
+
+            nodes = nodes
+                .Select(child => ReplaceGotoWithReturn(child, label))
+                .ToList();
+            nodes.RemoveRange(labelIndex, end - labelIndex);
+        }
+
+        return new Block(block.SymbolTable, nodes.ToImmutableArray());
+    }
+
+    private static Node ReplaceGotoWithReturn(Node node, Symbol label)
+        => node switch
+        {
+            Goto { Node: Identifier { Symbol: var target } } when ReferenceEquals(target, label)
+                => new Return(null),
+            IfStmt v => v with
+            {
+                True = ReplaceGotoWithReturn(v.True, label),
+                False = v.False == null ? null : ReplaceGotoWithReturn(v.False, label),
+            },
+            Block block => new Block(block.SymbolTable, block.Nodes
+                .Select(child => ReplaceGotoWithReturn(child, label))
+                .ToImmutableArray()),
+            _ => node,
+        };
+
+    private static bool CanInlineTarget(
+        List<Node> nodes,
+        int end,
+        SymbolTable syms,
+        List<Node> targetNodes)
+    {
+        if (EndsControlFlow(new Block(syms, targetNodes.ToImmutableArray())))
+            return true;
+
+        // A block may fall through to the next label.  Permit that only when
+        // the fall-through region itself is terminal, such as a shared return.
+        if (end >= nodes.Count || nodes[end] is not Label)
+            return false;
+
+        var nextEnd = NextLabelIndex(nodes, end);
+        var fallThrough = nodes.GetRange(end + 1, nextEnd - end - 1);
+        return fallThrough.Count > 0
+            && !ContainsLabel(fallThrough)
+            && !fallThrough.Any(ContainsLoop)
+            && EndsControlFlow(new Block(syms, fallThrough.ToImmutableArray()));
+    }
+
+    private static Symbol? FindInlineTarget(
+        List<Node> nodes,
+        int index,
+        Dictionary<Symbol, int> references)
+    {
+        var target = FindControlTarget(nodes[index], references);
+
+        return target?.Kind == SymbolKind.Label
+            && references.GetValueOrDefault(target) == 1
+            ? target
+            : null;
+    }
+
+    private static Node ReplaceControlTarget(Node node, Symbol target, Block replacement)
+        => node switch
+        {
+            IfStmt v => v with
+            {
+                True = ReplaceBranchTarget(v.True, target, replacement),
+                False = v.False == null ? null : ReplaceBranchTarget(v.False, target, replacement),
+            },
+            Block block => new Block(block.SymbolTable, block.Nodes
+                .Select(child => ReplaceControlTarget(child, target, replacement))
+                .ToImmutableArray()),
+            _ => node,
+        };
+
+    private static Symbol? GetDirectLabelTarget(Node node)
+    {
+        if (node is Identifier { Symbol: var identifier }
+            && identifier.Kind == SymbolKind.Label)
+            return identifier;
+
+        if (node is Goto @goto)
+            return GetDirectLabelTarget(@goto.Node);
+
+        if (node is not Block { Nodes.Length: > 0 } block)
+            return null;
+
+        return block.Nodes.Length == 1
+            ? GetDirectLabelTarget(block.Nodes[0])
+            : null;
+    }
+
+    private static Symbol? FindControlTarget(Node node, Dictionary<Symbol, int> references)
+    {
+        return node switch
+        {
+            Identifier { Symbol: var symbol } when symbol.Kind == SymbolKind.Label
+                && references.GetValueOrDefault(symbol) == 1 => symbol,
+            Goto @goto => GetDirectLabelTarget(@goto.Node) is { } target
+                && references.GetValueOrDefault(target) == 1
+                ? target
+                : null,
+            IfStmt v => FindControlTarget(v.True, references)
+                ?? (v.False == null ? null : FindControlTarget(v.False, references)),
+            Block block => block.Nodes.Select(child => FindControlTarget(child, references))
+                .FirstOrDefault(symbol => symbol != null),
+            _ => null,
+        };
+    }
+
+    private static bool IsTarget(Node node, Symbol target)
+        => GetDirectLabelTarget(node) is { } symbol && ReferenceEquals(symbol, target);
+
+    private static Node ReplaceBranchTarget(Node branch, Symbol target, Block replacement)
+    {
+        if (!IsTarget(branch, target))
+            return ReplaceControlTarget(branch, target, replacement);
+
+        if (branch is not Block block || block.Nodes.Length == 1)
+            return replacement;
+
+        return new Block(
+            block.SymbolTable,
+            block.Nodes[..^1].AddRange(replacement.Nodes));
+    }
+
+    private static bool ContainsLoop(Node node)
+        => node switch
+        {
+            WhileStmt => true,
+            Block block => block.Nodes.Any(ContainsLoop),
+            IfStmt ifStmt => ContainsLoop(ifStmt.True)
+                || (ifStmt.False != null && ContainsLoop(ifStmt.False)),
+            _ => false,
+        };
 
     private static Node InlineAddressAliasesNode(Node node)
         => node switch
@@ -1524,12 +1738,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         if (nodes.Count == 0)
             return false;
 
-        return nodes[^1] switch
-        {
-            Return or Unreachable or Goto or BreakStmt => true,
-            CallFunction call => IsNoReturnCall(call.Symbol?.Name),
-            _ => false,
-        };
+        return EndsControlFlow(nodes[^1]);
     }
 
     private static bool IsNoReturnCall(string? name)

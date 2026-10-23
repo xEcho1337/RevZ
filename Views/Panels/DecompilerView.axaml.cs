@@ -32,6 +32,20 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     public ObservableCollection<TabData> Tabs { get; } = [];
 
+    public bool InvertConditionals
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _sources.Clear();
+            if (SelectedTab is not null)
+                ShowFunction(SelectedTab.Name);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InvertConditionals)));
+        }
+    }
+
     public TabData? SelectedTab
     {
         get => _selectedTab;
@@ -132,6 +146,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         {
             var builder = new SourceCodeBuilder
             {
+                Settings = new SourceCodeBuilderSettings { InvertConditionals = InvertConditionals },
                 CIntTypes = _decompiler.File.Architecture switch
                 {
                     ElfArch.x86 => CTypes.IntTypesX86,

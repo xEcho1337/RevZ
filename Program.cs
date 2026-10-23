@@ -16,8 +16,10 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args is ["--cli", var path])
+        if (args.Length >= 2 && args[0] == "--cli")
         {
+            var path = args[1];
+            var invertConditionals = args.Skip(2).Contains("--invert-ifs");
             var parser = new ElfParser(path);
             parser.TraversePipeline();
             var decompiler = parser.GetDecompiler();
@@ -27,7 +29,11 @@ sealed class Program
                 : CTypes.IntTypesX86;
             foreach (var function in decompiler.Ast.RootNodes.OfType<Revbro.Core.AST.Function>())
             {
-                var builder = new SourceCodeBuilder { CIntTypes = types };
+                var builder = new SourceCodeBuilder
+                {
+                    Settings = new SourceCodeBuilderSettings { InvertConditionals = invertConditionals },
+                    CIntTypes = types
+                };
                 Console.WriteLine(builder.Build(function));
             }
             return;

@@ -49,6 +49,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 {
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 
+    public bool InvertConditionals
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
+                view.InvertConditionals = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InvertConditionals)));
+        }
+    }
+
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
@@ -173,6 +186,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void ToggleInvertConditionals(object? sender, RoutedEventArgs e)
+    {
+        InvertConditionals = !InvertConditionals;
+    }
     private void MaximizeWindow(object? sender, RoutedEventArgs e)
     {
         if (WindowState == WindowState.Maximized)
@@ -307,6 +325,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
+        DecompilerView.InvertConditionals = InvertConditionals;
 
         var rootNode = new TreeNode
         {

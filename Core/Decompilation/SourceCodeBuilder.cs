@@ -14,6 +14,7 @@ namespace Revbro.Core.Decompilation;
 public class SourceCodeBuilderSettings
 {
     public bool PreferStdintTypes { get; init; }
+    public bool InvertConditionals { get; init; }
 }
 
 public class SourceCodeBuilder
@@ -153,6 +154,19 @@ public class SourceCodeBuilder
                 break;
 
             case IfStmt v:
+                if (Settings.InvertConditionals
+                    && v.False != null
+                    && EndsControlFlow(v.False)
+                    && !EndsControlFlow(v.True))
+                {
+                    Write("if (", i);
+                    Print(new LogicalNot(v.Condition), i, true);
+                    Write(") ", 0);
+                    PrintConditionalBody(v.False, i);
+                    PrintBodyWithoutBraces(v.True, i);
+                    break;
+                }
+
                 Write("if (", i);
                 var condition = v.Condition;
 
@@ -292,6 +306,30 @@ public class SourceCodeBuilder
                 throw new NotImplementedException($"{node.GetType().Name}");
         }
     }
+
+    private void PrintBodyWithoutBraces(Node node, int indent)
+    {
+        if (node is Block block)
+        {
+            foreach (var child in block.Nodes)
+                Print(child, indent, false);
+            return;
+        }
+
+        Print(node, indent, false);
+    }
+
+    private static bool EndsControlFlow(Node node)
+        => node switch
+        {
+            Block block => block.Nodes.Length > 0 && EndsControlFlow(block.Nodes[^1]),
+            Return or Unreachable or Goto or BreakStmt => true,
+            IfStmt v => EndsControlFlow(v.True)
+                && v.False != null
+                && EndsControlFlow(v.False),
+            CallFunction call => call.Symbol?.Name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail",
+            _ => false,
+        };
 
     private void PrintConditionalBody(Node node, int indent)
     {
