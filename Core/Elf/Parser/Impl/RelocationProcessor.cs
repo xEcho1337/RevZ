@@ -20,7 +20,7 @@ public class RelocationProcessor : IProcessor
 
         var map = new Dictionary<ulong, string>();
 
-        var pltSection = file.GetSection(".plt") ?? file.GetSection(".plt.sec");
+        var pltSection = file.GetSection(".plt.sec") ?? file.GetSection(".plt");
 
         foreach (var section in file.Sections)
         {
@@ -55,7 +55,9 @@ public class RelocationProcessor : IProcessor
             var isPltReloc = section.Name.Contains(".plt", StringComparison.OrdinalIgnoreCase);
             var pltEntrySize = GetPltEntrySize(pltSection);
             var pltBase = pltSection?.Header.Address ?? 0;
-            var pltBias = pltBase != 0 && pltEntrySize != 0 ? 1UL : 0UL;
+            var pltBias = pltSection?.Name == ".plt" && pltBase != 0 && pltEntrySize != 0
+                ? 1UL
+                : 0UL;
             ulong pltIndex = 0;
 
             for (var i = 0; i < (int)count; i++)

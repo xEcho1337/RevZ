@@ -220,35 +220,40 @@ public class ElfFile
             }
         }
 
-        if (GetSectionIndex(".plt") is int pltIndex && GetSection(".rela.plt") is ElfSection relaPlt)
+        // Newer toolchains put lazy PLT entries in .plt.sec.  Unlike .plt,
+        // .plt.sec has no resolver slot, so its first entry is index zero.
+        var pltIndex = GetSectionIndex(".plt.sec") ?? GetSectionIndex(".plt");
+        var relaPlt = GetSection(".rela.plt.sec") ?? GetSection(".rela.plt");
+        if (pltIndex is int pltSectionIndex && relaPlt is ElfSection pltRelocations)
         {
-            var plt = Sections[pltIndex];
+            var plt = Sections[pltSectionIndex];
 
             var pltBase = plt.Header.Address;
             var pltEntrySize = plt.Header.EntrySize != 0
                 ? plt.Header.EntrySize
                 : 16UL;
-            var pltBias = (pltBase != 0 && pltEntrySize != 0)
+            var pltBias = plt.Name == ".plt" && pltBase != 0 && pltEntrySize != 0
                 ? 1UL
                 : 0UL;
 
-            var dynsymsHeader = SectionHeaders[(int)relaPlt.Header.Link];
+            var dynsymsHeader = SectionHeaders[(int)pltRelocations.Header.Link];
             var dynsymsSection = Sections.Find(s => s.Header == dynsymsHeader)!;
 
             var dynstrHeader = SectionHeaders[(int)dynsymsHeader.Link];
             var dynstrSection = Sections.Find(s => s.Header == dynstrHeader)!;
 
+            // Relocation records refer to the dynamic symbol table by index;
+            // preserve the table order instead of sorting by symbol address.
             var dynsyms = SymTableProcessor.ReadSymbolTable(dynsymsSection, dynstrSection, true)
-                .OrderBy(s => s.Entry.Address)
                 .ToArray();
 
-            var entrySize = relaPlt.Header.EntrySize != 0
-                ? relaPlt.Header.EntrySize
+            var entrySize = pltRelocations.Header.EntrySize != 0
+                ? pltRelocations.Header.EntrySize
                 : Is64Bit ? 24UL : 12UL;
-            int count = (int)relaPlt.Header.Size / (int)entrySize;
+            int count = (int)pltRelocations.Header.Size / (int)entrySize;
             list.EnsureCapacity(list.Count + count + 1);
 
-            using var ms = new MemoryStream(relaPlt.Data);
+            using var ms = new MemoryStream(pltRelocations.Data);
             using var br = new BinaryReader(ms);
 
             for (int i = 0; i < count; i++)
@@ -281,11 +286,12 @@ public class ElfFile
                         : null;
 
                     var size = GetPltFunctionSize(plt, pltAddress, nextPltAddress);
-                    list.Add(new(sym.Name, pltAddress, pltIndex, size));
+                    list.Add(new(sym.Name, pltAddress, pltSectionIndex, size));
                 }
             }
 
-            list.Add(new("plt", pltBase, pltIndex, pltEntrySize));
+            if (plt.Name == ".plt")
+                list.Add(new("plt", pltBase, pltSectionIndex, pltEntrySize));
         }
 
         return list.ToArray();
