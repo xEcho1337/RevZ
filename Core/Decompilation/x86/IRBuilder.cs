@@ -502,6 +502,9 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
                         var result = CreateNamedValue("call", new UnknownType(PointerSize));
                         Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
+
+                        // The call result is saved in RAX
+                        regs[CallConvs[0].Output] = result;
                         ClobberCallerSaved();
                         break;
                     }

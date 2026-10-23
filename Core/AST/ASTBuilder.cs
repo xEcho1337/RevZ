@@ -149,7 +149,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         .ToImmutableArray();
 
                     Symbol? result = null;
-                    if (v.Result is NamedValue value)
+                    // If the result isn't used, don't print it
+                    if (v.Result is NamedValue value && value.UsedBy.Count > 0)
                     {
                         result = syms.GetOrAdd(new Symbol(
                             SymbolKind.Variable,
