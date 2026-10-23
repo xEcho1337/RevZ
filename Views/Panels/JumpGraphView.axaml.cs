@@ -108,6 +108,29 @@ public partial class JumpGraphView : UserControl
     }
 
     /// <summary>
+    /// Returns the rows reached by the jump at <paramref name="sourceIndex"/>.
+    /// </summary>
+    public IEnumerable<int> GetTargetIndices(int sourceIndex)
+    {
+        if (_regions == null)
+            yield break;
+
+        foreach (var region in _regions)
+        {
+            if (sourceIndex < region.StartIndex || sourceIndex > region.EndIndex)
+                continue;
+
+            foreach (var arrow in region.Arrows)
+            {
+                if (arrow.SourceIndex == sourceIndex)
+                    yield return arrow.TargetIndex;
+            }
+
+            yield break;
+        }
+    }
+
+    /// <summary>
     /// The gutter starts at a fixed width but can then be resized with the splitter.
     /// </summary>
     protected override Size MeasureOverride(Size availableSize)

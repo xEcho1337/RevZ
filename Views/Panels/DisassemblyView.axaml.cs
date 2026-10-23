@@ -19,6 +19,8 @@ public partial class DisassemblyView : UserControl
 {
     private ObservableCollection<DisassemblyEntry>? _pendingItems;
     private Dictionary<DisassemblyEntry, int>? _itemIndices;
+    private readonly HashSet<int> _jumpTargetIndices = [];
+    private const string JumpTargetClass = "jump-target";
 
     public DisassemblyView()
     {
@@ -37,6 +39,9 @@ public partial class DisassemblyView : UserControl
 
         DisassemblyList?.ItemsSource = _pendingItems;
         JumpGraph?.SetItems(_pendingItems);
+
+        _jumpTargetIndices.Clear();
+        UpdateJumpTargetHighlights();
     }
 
     public void ScrollToFunction(string name)
@@ -232,6 +237,49 @@ public partial class DisassemblyView : UserControl
         SyncJumpGraph();
     }
 
+    private void OnDisassemblySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        UpdateJumpTargetHighlights();
+    }
+
+    /// <summary>
+    /// Highlights the rows reached by the currently selected jump instructions.
+    /// </summary>
+    private void UpdateJumpTargetHighlights()
+    {
+        if (JumpGraph == null || DisassemblyList == null || _itemIndices == null)
+            return;
+
+        _jumpTargetIndices.Clear();
+
+        if (DisassemblyList.SelectedItems is { } selectedItems)
+        {
+            foreach (var item in selectedItems)
+            {
+                if (item is not InstructionEntry entry)
+                    continue;
+
+                if (!_itemIndices.TryGetValue(entry, out var sourceIndex))
+                    continue;
+
+                foreach (var targetIndex in JumpGraph.GetTargetIndices(sourceIndex))
+                    _jumpTargetIndices.Add(targetIndex);
+            }
+        }
+
+        foreach (var container in DisassemblyList.GetVisualDescendants().OfType<ListBoxItem>())
+        {
+            var isTarget = container.DataContext is DisassemblyEntry entry
+                           && _itemIndices.TryGetValue(entry, out var index)
+                           && _jumpTargetIndices.Contains(index);
+
+            if (isTarget)
+                container.Classes.Add(JumpTargetClass);
+            else
+                container.Classes.Remove(JumpTargetClass);
+        }
+    }
+
     /// <summary>
     /// Keeps the jump graph glued to the list: the visible row closest to the middle of the
     /// viewport is used as an anchor, every other row is placed relative to it.
@@ -275,5 +323,7 @@ public partial class DisassemblyView : UserControl
             JumpGraph.ClearAnchor();
         else
             JumpGraph.SetAnchor(bestIndex, bestTop);
+
+        UpdateJumpTargetHighlights();
     }
 }

@@ -36,6 +36,7 @@
                      BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
                      PointerPressed="OnDisassemblyListPointerPressed"
+                     SelectionChanged="OnDisassemblySelectionChanged"
                      KeyDown="DisassemblyList_KeyDown">
 
                 <ListBox.ItemsPanel>
@@ -48,6 +49,12 @@
                     <Style Selector="ListBoxItem">
                         <Setter Property="Padding" Value="15,2"/>
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                    <Style Selector="ListBoxItem.jump-target:not(:selected)">
+                        <Setter Property="Background" Value="#14FFFFFF"/>
+                    </Style>
+                    <Style Selector="ListBoxItem.jump-target:not(:selected):pointerover">
+                        <Setter Property="Background" Value="#24FFFFFF"/>
                     </Style>
                 </ListBox.Styles>
 
