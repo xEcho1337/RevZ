@@ -120,10 +120,28 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         if (mem.Index != null)
         {
             var index = GetRegister(mem.Index, instr);
-            var scale = CreateConstValue(false, IntType.Bit8 /* 2-bit field */, mem.Scale);
+            // Capstone exposes the SIB scale as a multiplier (1, 2, 4 or 8),
+            // while the IR shift operation expects the logarithm of that
+            // multiplier.  A scale of one is the common unscaled-index case.
+            var scale = mem.Scale switch
+            {
+                1 => 0,
+                2 => 1,
+                4 => 2,
+                8 => 3,
+                _ => throw new InvalidEncodingException(mem),
+            };
 
-            values[idx] = CreateNamedValue("lshift_mem", new IntType(false, PointerSize));
-            Add(new BinaryOperation(BinaryOperation.Operator.LShift, (NamedValue)values[idx++], index, scale), [index, scale], addr);
+            if (scale == 0)
+            {
+                values[idx++] = index;
+            }
+            else
+            {
+                var shift = CreateConstValue(false, IntType.Bit8, scale);
+                values[idx] = CreateNamedValue("lshift_mem", new IntType(false, PointerSize));
+                Add(new BinaryOperation(BinaryOperation.Operator.LShift, (NamedValue)values[idx++], index, shift), [index, shift], addr);
+            }
         }
 
         if (mem.Displacement != 0)
