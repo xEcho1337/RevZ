@@ -230,12 +230,13 @@ public class SourceCodeBuilder
                 break;
 
             case MemAddress v:
-                if (v.Value is NumberLiteral l)
-                {
-                    Write($"*{FormatNumber(l.Number)}", i);
-                    break;
-                }
-                Print(v.Value, i, inline);
+                Write("*", i);
+                var needsParentheses = v.Value is not Identifier and not NumberLiteral;
+                if (needsParentheses)
+                    Write("(", 0);
+                Print(v.Value, 0, true);
+                if (needsParentheses)
+                    Write(")", 0);
                 break;
 
             case StringLiteral v:

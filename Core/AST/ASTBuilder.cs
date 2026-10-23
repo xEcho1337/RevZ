@@ -114,13 +114,17 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     var sym = syms.Get(v.Result.GetNameVersion());
                     if (sym != null)
                     {
-                        return new Assign(Translate(syms, v.Result), Translate(syms, v.Address));
+                        return new Assign(
+                            Translate(syms, v.Result),
+                            new MemAddress(Translate(syms, v.Address)));
                     }
 
-                    TypeInfo info = v.Address.Type; // Use target type instead
-                    sym = new Symbol(SymbolKind.Variable, v.Result.GetNameVersion(), info);
+                    sym = new Symbol(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
                     syms.Add(sym);
-                    return new VarDecl(sym, /*TODO:*/ false, Translate(syms, v.Address));
+                    return new VarDecl(
+                        sym,
+                        false,
+                        new MemAddress(Translate(syms, v.Address)));
                 }
             case Store v:
                 return new Assign(
