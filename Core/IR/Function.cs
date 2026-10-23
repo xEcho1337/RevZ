@@ -15,6 +15,7 @@ public class Function(string name, SourceInfo startAddress)
     public TypeInfo Type { get; set; } = new VoidType();
     public ImmutableArray<(TypeInfo, string)> Parameters = [];
     public CallingConvention? CallConv;
+    public bool IsExternal { get; init; }
 
     public List<BasicBlock> Blocks { get; set; } = [];
 

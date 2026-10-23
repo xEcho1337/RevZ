@@ -69,7 +69,7 @@ public class Decompiler(ElfFile file)
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
 
-        ResolveCallTargets();
+        ResolveCallTargets(mod);
 
         var dataResolver = new DataResolver(File);
         ResolveDataReferences(dataResolver);
@@ -106,7 +106,7 @@ public class Decompiler(ElfFile file)
         }
     }
 
-    private void ResolveCallTargets()
+    private void ResolveCallTargets(Module mod)
     {
         var names = new Dictionary<ulong, string>();
 
@@ -115,6 +115,44 @@ public class Decompiler(ElfFile file)
 
         foreach (var (address, name) in File.Relocations)
             names.TryAdd(address, name);
+
+        foreach (var function in File.GotFunctions)
+            names.TryAdd(function.Address, function.Name);
+
+        var externalFunctions = new Dictionary<ulong, IR.Function>();
+        foreach (var function in mod.Functions)
+            externalFunctions[function.StartAddress] = function;
+
+        foreach (var function in mod.Functions.ToArray())
+        {
+            foreach (var block in function.Blocks)
+            {
+                foreach (var (instruction, _) in block.Instructions)
+                {
+                    if (instruction is not Call call)
+                        continue;
+
+                    var address = call.Target switch
+                    {
+                        TargetAbsolute { Value: Const value } => (ulong?)value.Immediate,
+                        TargetMemAddress { Address: Const value } => (ulong?)value.Immediate,
+                        _ => null,
+                    };
+
+                    if (address is null || !names.TryGetValue(address.Value, out var name))
+                        continue;
+
+                    if (!externalFunctions.TryGetValue(address.Value, out var external))
+                    {
+                        external = new IR.Function(name, address.Value) { IsExternal = true };
+                        mod.Add(external);
+                        externalFunctions[address.Value] = external;
+                    }
+
+                    call.FunctionTarget = external;
+                }
+            }
+        }
 
         foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
         {

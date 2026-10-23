@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Revbro.Core.Elf.Parser.Impl;
 using Revbro.Core.Elf.Section;
 using Revbro.Core.Elf.Symbol;
@@ -91,6 +92,52 @@ public class ElfFile
     /// </summary>
     public Dictionary<ulong, string> Relocations { get; set; } = [];
 
+    public IReadOnlyList<ElfExternalFunction> GotFunctions
+        => field ??= BuildGotFunctions();
+
+    private IReadOnlyList<ElfExternalFunction> BuildGotFunctions()
+    {
+        var signatures = LoadSignatures();
+        return Relocations
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.Value))
+            .GroupBy(entry => entry.Value)
+            .Select(group =>
+            {
+                var entry = group.First();
+                signatures.TryGetValue(group.Key, out var signature);
+                return new ElfExternalFunction(group.Key, entry.Key, signature);
+            })
+            .ToArray();
+    }
+
+    private static Dictionary<string, string> LoadSignatures()
+    {
+        var paths = new[]
+        {
+            System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "musl-signatures.txt"),
+            System.IO.Path.Combine(Environment.CurrentDirectory, "Assets", "musl-signatures.txt"),
+        };
+
+        var path = paths.FirstOrDefault(File.Exists);
+        if (path == null)
+            return [];
+
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in File.ReadLines(path))
+        {
+            var separator = line.IndexOf("::", StringComparison.Ordinal);
+            if (separator < 0)
+                continue;
+
+            var declaration = line[(separator + 2)..].Trim();
+            var match = Regex.Match(declaration, @"(?<name>[A-Za-z_]\w*)\s*\(");
+            if (match.Success)
+                result.TryAdd(match.Groups["name"].Value, declaration);
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// All disassembled instructions from executable sections
     /// </summary>
@@ -150,7 +197,12 @@ public class ElfFile
 
     private ElfFunction[] GetFunctions()
     {
-        var functionSyms = Symbols.Where(s => !string.IsNullOrEmpty(s.Name) && s.Type == ElfSymbolType.Function);
+        const ulong ShfExecInstr = 0x4;
+        var functionSyms = Symbols.Where(s =>
+            !string.IsNullOrEmpty(s.Name)
+            && s.Type == ElfSymbolType.Function
+            && s.Entry.Section < SectionHeaders.Count
+            && (SectionHeaders[s.Entry.Section].Flags & ShfExecInstr) != 0);
         var functionsBySection = functionSyms
             .GroupBy(s => s.Entry.Section)
             .ToDictionary(g => g.Key, g => g.OrderBy(s => s.Entry.Address).ToArray());

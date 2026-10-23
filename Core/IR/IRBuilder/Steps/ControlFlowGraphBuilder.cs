@@ -45,6 +45,9 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
 
             case TargetAbsolute v:
                 return functions.Find(f => f.StartAddress == (SourceInfo)((Const)v.Value).Immediate);
+
+            case TargetMemAddress { Address: Const address }:
+                return functions.Find(f => f.StartAddress == (SourceInfo)address.Immediate);
         }
 
         return null;

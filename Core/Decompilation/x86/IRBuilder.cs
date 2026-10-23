@@ -105,6 +105,9 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             return CreateConstValue(false, PointerSize, target);
         }
 
+        if (mem.Base == null && mem.Index == null && mem.Segment == null)
+            return CreateConstValue(true, PointerSize, mem.Displacement);
+
         Value[] values = new Value[4];
         byte idx = 0;
 

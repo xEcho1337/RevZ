@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
+        <None Update="Assets\musl-signatures.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

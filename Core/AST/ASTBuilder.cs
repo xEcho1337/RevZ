@@ -1362,7 +1362,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
         foreach (var func in mod.Functions)
-            BuildFunc(func);
+            if (!func.IsExternal)
+                BuildFunc(func);
 
         return new Ast(_rootSyms)
         {
