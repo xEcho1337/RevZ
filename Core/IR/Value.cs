@@ -28,11 +28,14 @@ public record NamedValue(string Name, uint Version, TypeInfo Type) : Value(Type)
 
     public string GetNameVersion()
     {
-        return $"{(char.IsDigit(Name[^1]) ? $"{Name}_" : Name)}{Version}";
+        // Version one is the canonical value.  Add a suffix only when the
+        // same IR name has more than one SSA value.
+        return Version == 1 ? Name : $"{(char.IsDigit(Name[^1]) ? $"{Name}_" : Name)}{Version}";
     }
 }
 
 public record Const(bool? _signed, byte _size, long Immediate) : Value(new IntType(_signed, _size));
+
 public record InitialRegisterValue(Register Register, uint _version, TypeInfo Type) : NamedValue(Register.Name, _version, Type);
 
 public sealed record InlineLoadValue(Value Address, TypeInfo ValueType) : Value(ValueType);
