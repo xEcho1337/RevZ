@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder.Steps;
 
@@ -6,6 +7,12 @@ public static class DeadCodeElimination
 {
     public static void Run(Function function)
     {
+        var definitions = function.Blocks
+            .SelectMany(block => block.Instructions)
+            .Select(pair => pair.Item1)
+            .OfType<InstructionValue>()
+            .ToDictionary(instruction => instruction.Result);
+
         foreach (var block in function.Blocks)
         {
             List<int> indiciesToRemove = [];
@@ -15,7 +22,9 @@ public static class DeadCodeElimination
                 if (block.Instructions[i].Item1 is not InstructionValue instr)
                     continue;
 
-                if (instr.Result.UsedBy.Count != 0 || instr.HasSideEffects)
+                if (instr.Result.UsedBy.Count != 0
+                    || instr.HasSideEffects
+                    || IsReferencedByInlineLoad(instr.Result, function, definitions))
                     continue;
 
                 foreach (var op in instr.Operands)
@@ -31,6 +40,45 @@ public static class DeadCodeElimination
             foreach (var i in indiciesToRemove)
                 block.Instructions.RemoveAt(i);
         }
+    }
+
+    private static bool IsReferencedByInlineLoad(
+        Value value,
+        Function function,
+        Dictionary<NamedValue, InstructionValue> definitions)
+    {
+        foreach (var block in function.Blocks)
+        {
+            foreach (var (instruction, _) in block.Instructions)
+            {
+                foreach (var operand in instruction.Operands)
+                {
+                    if (operand is not InlineLoadValue inline)
+                        continue;
+
+                    if (References(inline.Address, value, definitions, []))
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool References(
+        Value current,
+        Value target,
+        Dictionary<NamedValue, InstructionValue> definitions,
+        HashSet<NamedValue> visited)
+    {
+        if (ReferenceEquals(current, target))
+            return true;
+
+        if (current is not NamedValue named || !visited.Add(named)
+            || !definitions.TryGetValue(named, out var definition))
+            return false;
+
+        return definition.Operands.Any(operand => References(operand, target, definitions, visited));
     }
 }
 

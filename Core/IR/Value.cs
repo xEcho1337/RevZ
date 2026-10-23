@@ -14,6 +14,7 @@ public abstract record Value(TypeInfo Type)
         {
             Const v => $"{v.Immediate}",
             InitialRegisterValue v => $"INITIAL({v.GetNameVersion()})",
+            InlineLoadValue v => $"LOAD({v.Address})",
 
             NamedValue v => v.GetNameVersion(),
         };
@@ -32,3 +33,5 @@ public record NamedValue(string Name, uint Version, TypeInfo Type) : Value(Type)
 
 public record Const(bool? _signed, byte _size, long Immediate) : Value(new IntType(_signed, _size));
 public record InitialRegisterValue(Register Register, uint _version, TypeInfo Type) : NamedValue(Register.Name, _version, Type);
+
+public sealed record InlineLoadValue(Value Address, TypeInfo ValueType) : Value(ValueType);

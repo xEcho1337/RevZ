@@ -36,6 +36,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     {
         switch (val)
         {
+            case InlineLoadValue v:
+                return new MemAddress(Translate(syms, v.Address));
+
             case Const v:
                 switch (v.Type)
                 {
