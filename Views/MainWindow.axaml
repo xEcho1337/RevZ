@@ -8,12 +8,11 @@
         MinWidth="500"
         MinHeight="500"
         WindowStartupLocation="CenterScreen"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
         CanResize="True"
         Width="1280"
         Height="860"
-        ExtendClientAreaToDecorationsHint="True"
-        Background="Transparent"
-        TransparencyLevelHint="AcrylicBlur"
         Title="Revbro">
     <Window.Styles>
         <Style Selector="Border.TopPanel">
@@ -112,8 +111,7 @@
 
     <Border x:Name="WindowChrome" 
             ClipToBounds="True"
-            BorderThickness="1" 
-            BorderBrush="{StaticResource WindowBorder}" 
+            BorderThickness="0" 
             Background="#0E1116">
         <Panel>
             <DockPanel LastChildFill="True">
@@ -359,25 +357,6 @@
                     </Border>
                 </Grid>
             </DockPanel>
-
-            <!-- Resize handles (hidden on macOS) -->
-            <Border x:Name="ResizeWest" Width="6" HorizontalAlignment="Left"
-                    Background="Transparent" Cursor="LeftSide"
-                    PointerPressed="ResizeWestHandler"/>
-            <Border x:Name="ResizeEast" Width="6" HorizontalAlignment="Right"
-                    Background="Transparent" Cursor="RightSide"
-                    PointerPressed="ResizeEastHandler"/>
-            <Border x:Name="ResizeSouth" Height="6" VerticalAlignment="Bottom"
-                    Background="Transparent" Cursor="BottomSide"
-                    PointerPressed="ResizeSouthHandler"/>
-            <Border x:Name="ResizeSouthWest" Width="10" Height="10"
-                    HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Background="Transparent" Cursor="BottomLeftCorner"
-                    PointerPressed="ResizeSouthWestHandler"/>
-            <Border x:Name="ResizeSouthEast" Width="10" Height="10"
-                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Background="Transparent" Cursor="BottomRightCorner"
-                    PointerPressed="ResizeSouthEastHandler"/>
         </Panel>
     </Border>
 </Window>

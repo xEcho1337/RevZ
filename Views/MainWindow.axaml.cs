@@ -164,27 +164,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
-
-        if (IsMac)
-        {
-            WindowDecorations = WindowDecorations.Full;
-            ExtendClientAreaToDecorationsHint = true;
-            WindowChrome.CornerRadius = new CornerRadius(10);
-
-            ResizeWest.IsVisible = false;
-            ResizeEast.IsVisible = false;
-            ResizeSouth.IsVisible = false;
-            ResizeSouthWest.IsVisible = false;
-            ResizeSouthEast.IsVisible = false;
-            
-            WindowChrome.CornerRadius = new CornerRadius(0);
-            WindowChrome.BorderThickness = new Thickness(0);
-        }
-        else
-        {
-            WindowDecorations = WindowDecorations.None;
-        }
-
+        
         DataContext = this;
         RecentFiles.CollectionChanged += (_, _) =>
         {
