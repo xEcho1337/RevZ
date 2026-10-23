@@ -1022,38 +1022,81 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private static Block InlineAddressAliases(Block block)
     {
         var result = new List<Node>();
-        for (var i = 0; i < block.Nodes.Length; i++)
+        var source = block.Nodes.ToArray();
+        for (var i = 0; i < source.Length; i++)
         {
-            var current = block.Nodes[i];
+            var current = InlineAddressAliasesNode(source[i]);
             if (current is VarDecl decl
                 && decl.Symbol.Type is PointerType
-                && i + 1 < block.Nodes.Length
-                && block.Nodes[i + 1] is Assign assign
-                && assign.Lhs is MemAddress { Value: Identifier { Symbol: var used } }
-                && ReferenceEquals(used, decl.Symbol))
+                && decl.Value is not MemAddress
+                && source.Skip(i + 1).Sum(n => CountSymbolReferences(n, decl.Symbol)) == 1)
             {
-                var address = decl.Value is MemAddress or StackSlot
-                    ? decl.Value
-                    : new MemAddress(decl.Value);
-                result.Add(new Assign(address, assign.Rhs));
-                i++;
+                for (var j = i + 1; j < source.Length; j++)
+                    source[j] = ReplaceSymbol(source[j], decl.Symbol, decl.Value);
                 continue;
             }
 
-            result.Add(current switch
-            {
-                IfStmt conditional => conditional with
-                {
-                    True = conditional.True is Block t ? InlineAddressAliases(t) : conditional.True,
-                    False = conditional.False is Block f ? InlineAddressAliases(f) : conditional.False
-                },
-                WhileStmt loop => loop with { Body = InlineAddressAliases(loop.Body) },
-                _ => current
-            });
+            result.Add(current);
         }
 
         return new Block(block.SymbolTable, result.ToImmutableArray());
     }
+
+    private static Node InlineAddressAliasesNode(Node node)
+        => node switch
+        {
+            IfStmt v => v with
+            {
+                True = v.True is Block t ? InlineAddressAliases(t) : v.True,
+                False = v.False is Block f ? InlineAddressAliases(f) : v.False
+            },
+            WhileStmt v => v with { Body = InlineAddressAliases(v.Body) },
+            _ => node
+        };
+
+    private static int CountSymbolReferences(Node node, Symbol symbol)
+        => node switch
+        {
+            null => 0,
+            Identifier v when ReferenceEquals(v.Symbol, symbol) => 1,
+            Identifier => 0,
+            Block v => v.Nodes.Sum(n => CountSymbolReferences(n, symbol)),
+            Condition v => CountSymbolReferences(v.Lhs, symbol) + CountSymbolReferences(v.Rhs, symbol),
+            BinaryOperation v => CountSymbolReferences(v.Lhs, symbol) + CountSymbolReferences(v.Rhs, symbol),
+            VarDecl v => CountSymbolReferences(v.Value, symbol),
+            Assign v => CountSymbolReferences(v.Lhs, symbol) + CountSymbolReferences(v.Rhs, symbol),
+            IfStmt v => CountSymbolReferences(v.Condition, symbol)
+                + CountSymbolReferences(v.True, symbol) + CountSymbolReferences(v.False!, symbol),
+            WhileStmt v => CountSymbolReferences(v.Body, symbol)
+                + (v.Condition == null ? 0 : CountSymbolReferences(v.Condition, symbol)),
+            LogicalNot v => CountSymbolReferences(v.Value, symbol),
+            CallFunction v => v.Arguments.Sum(a => CountSymbolReferences(a, symbol))
+                + (v.Node == null ? 0 : CountSymbolReferences(v.Node, symbol)),
+            Return v => v.Value == null ? 0 : CountSymbolReferences(v.Value, symbol),
+            Goto v => CountSymbolReferences(v.Node, symbol),
+            MemAddress v => CountSymbolReferences(v.Value, symbol),
+            StackSlot v => CountSymbolReferences(v.Address, symbol),
+            _ => 0
+        };
+
+    private static Node ReplaceSymbol(Node node, Symbol symbol, Node replacement)
+        => node switch
+        {
+            Identifier v when ReferenceEquals(v.Symbol, symbol) => replacement,
+            Condition v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
+            BinaryOperation v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
+            Assign v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
+            IfStmt v => v with { Condition = ReplaceSymbol(v.Condition, symbol, replacement), True = ReplaceSymbol(v.True, symbol, replacement), False = v.False == null ? null : ReplaceSymbol(v.False, symbol, replacement) },
+            WhileStmt v => v with { Condition = v.Condition == null ? null : ReplaceSymbol(v.Condition, symbol, replacement), Body = (Block)ReplaceSymbol(v.Body, symbol, replacement) },
+            LogicalNot v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
+            CallFunction v => v with { Node = v.Node == null ? null : ReplaceSymbol(v.Node, symbol, replacement), Arguments = v.Arguments.Select(a => ReplaceSymbol(a, symbol, replacement)).ToImmutableArray() },
+            Return v => v with { Value = v.Value == null ? null : ReplaceSymbol(v.Value, symbol, replacement) },
+            Goto v => v with { Node = ReplaceSymbol(v.Node, symbol, replacement) },
+            MemAddress v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
+            StackSlot v => v with { Address = ReplaceSymbol(v.Address, symbol, replacement) },
+            Block v => new Block(v.SymbolTable, v.Nodes.Select(n => ReplaceSymbol(n, symbol, replacement)).ToImmutableArray()),
+            _ => node
+        };
 
     private static Dictionary<Symbol, int> CollectLabelReferences(Node node)
     {
