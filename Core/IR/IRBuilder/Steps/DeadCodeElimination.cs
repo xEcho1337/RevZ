@@ -24,7 +24,7 @@ public static class DeadCodeElimination
 
                 if (instr.Result.UsedBy.Count != 0
                     || instr.HasSideEffects
-                    || IsReferencedByInlineLoad(instr.Result, function, definitions))
+                    || IsReferencedByInlineValue(instr.Result, function, definitions))
                     continue;
 
                 foreach (var op in instr.Operands)
@@ -42,7 +42,7 @@ public static class DeadCodeElimination
         }
     }
 
-    private static bool IsReferencedByInlineLoad(
+    private static bool IsReferencedByInlineValue(
         Value value,
         Function function,
         Dictionary<NamedValue, InstructionValue> definitions)
@@ -53,10 +53,13 @@ public static class DeadCodeElimination
             {
                 foreach (var operand in instruction.Operands)
                 {
-                    if (operand is not InlineLoadValue inline)
-                        continue;
+                    if (operand is InlineLoadValue inline
+                        && References(inline.Address, value, definitions, []))
+                        return true;
 
-                    if (References(inline.Address, value, definitions, []))
+                    if (operand is InlineCallValue call
+                        && call.Call.Operands.Any(callOperand =>
+                            References(callOperand, value, definitions, [])))
                         return true;
                 }
             }

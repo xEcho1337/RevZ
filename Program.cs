@@ -1,5 +1,10 @@
 ﻿using Avalonia;
 using System;
+using System.Linq;
+using Revbro.Core.Decompilation;
+using Revbro.Core.Decompilation.x86;
+using Revbro.Core.Elf;
+using Revbro.Core.Elf.Parser;
 
 namespace Revbro;
 
@@ -9,8 +14,27 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp()
-        .StartWithClassicDesktopLifetime(args);
+    public static void Main(string[] args)
+    {
+        if (args is ["--cli", var path])
+        {
+            var parser = new ElfParser(path);
+            parser.TraversePipeline();
+            var decompiler = parser.GetDecompiler();
+            decompiler.Run();
+            var types = decompiler.File.Architecture == ElfArch.x64
+                ? CTypes.IntTypesX64
+                : CTypes.IntTypesX86;
+            foreach (var function in decompiler.Ast.RootNodes.OfType<Revbro.Core.AST.Function>())
+            {
+                var builder = new SourceCodeBuilder { CIntTypes = types };
+                Console.WriteLine(builder.Build(function));
+            }
+            return;
+        }
+
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

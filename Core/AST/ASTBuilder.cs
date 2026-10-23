@@ -1043,13 +1043,25 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         for (var i = 0; i < source.Length; i++)
         {
             var current = InlineAddressAliasesNode(source[i]);
-            if (current is VarDecl decl
-                && decl.Symbol.Type is PointerType
-                && decl.Value is not MemAddress
-                && source.Skip(i + 1).Sum(n => CountSymbolReferences(n, decl.Symbol)) == 1)
+            Symbol? symbol = current switch
+            {
+                VarDecl decl => decl.Symbol,
+                Assign { Lhs: Identifier id } => id.Symbol,
+                _ => null,
+            };
+            Node? value = current switch
+            {
+                VarDecl decl => decl.Value,
+                Assign { Rhs: var rhs } => rhs,
+                _ => null,
+            };
+
+            if ((symbol is { Type: PointerType } || IsInlineSafe(value))
+                && value is not null
+                && source.Skip(i + 1).Sum(n => CountSymbolReferences(n, symbol)) == 1)
             {
                 for (var j = i + 1; j < source.Length; j++)
-                    source[j] = ReplaceSymbol(source[j], decl.Symbol, decl.Value);
+                    source[j] = ReplaceSymbol(source[j], symbol, value);
                 continue;
             }
 
@@ -1058,6 +1070,19 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         return new Block(block.SymbolTable, result.ToImmutableArray());
     }
+
+    private static bool IsInlineSafe(Node? node)
+        => node switch
+        {
+            null => false,
+            Identifier or StringLiteral or CharLiteral or NumberLiteral or BooleanLiteral => true,
+            BinaryOperation v => IsInlineSafe(v.Lhs) && IsInlineSafe(v.Rhs),
+            Condition v => IsInlineSafe(v.Lhs) && IsInlineSafe(v.Rhs),
+            LogicalNot v => IsInlineSafe(v.Value),
+            MemAddress v => IsInlineSafe(v.Value),
+            StackSlot v => IsInlineSafe(v.Address),
+            _ => false,
+        };
 
     private static Block RemoveDeadPhiAssignments(Block block)
     {
@@ -1179,6 +1204,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Identifier v when ReferenceEquals(v.Symbol, symbol) => replacement,
             Condition v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
             BinaryOperation v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
+            VarDecl v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
             Assign v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
             IfStmt v => v with { Condition = ReplaceSymbol(v.Condition, symbol, replacement), True = ReplaceSymbol(v.True, symbol, replacement), False = v.False == null ? null : ReplaceSymbol(v.False, symbol, replacement) },
             WhileStmt v => v with { Condition = v.Condition == null ? null : ReplaceSymbol(v.Condition, symbol, replacement), Body = (Block)ReplaceSymbol(v.Body, symbol, replacement) },

@@ -40,6 +40,19 @@ public class SourceCodeBuilder
         Write(c.ToString() + '\n', indent);
     }
 
+    private void PrintConditionOperand(Node node, int indent)
+    {
+        if (node is AST.BinaryOperation)
+        {
+            Write("(", 0);
+            Print(node, indent, true);
+            Write(")", 0);
+            return;
+        }
+
+        Print(node, indent, true);
+    }
+
     private string Stringify(TypeInfo type)
     {
         switch (type)
@@ -95,16 +108,16 @@ public class SourceCodeBuilder
                 break;
 
             case Condition v:
-                Print(v.Lhs, i, false);
+                PrintConditionOperand(v.Lhs, i);
                 Write($" {Comparison.GetOpChars(v.Op)} ", 0);
-                Print(v.Rhs, i, true);
+                PrintConditionOperand(v.Rhs, i);
                 break;
             case AST.BinaryOperation v:
                 if (v.Rhs is NumberLiteral { Number: < 0 } stackPtr
                     && v is { Op: BinaryOperation.Operator.Add, Lhs: Identifier id }
                     && id.Symbol.Name.StartsWith("rsp"))
                 {
-                    Write($"stack_{FormatMagnitude(stackPtr.Number)}", 0);
+                    Write($"stack_{FormatMagnitude(stackPtr.Number)}", i);
                     break;
                 }
 
@@ -171,7 +184,7 @@ public class SourceCodeBuilder
 
             case LogicalNot v:
                 Write("!", i);
-                if (v.Value is Identifier or Condition)
+                if (v.Value is Identifier)
                 {
                     Print(v.Value, i, true);
                 }
@@ -202,7 +215,10 @@ public class SourceCodeBuilder
                     Print(v.Arguments[argIdx], i, true);
                 }
 
-                WriteLine(");", 0);
+                if (inline)
+                    Write(")", 0);
+                else
+                    WriteLine(");", 0);
                 break;
             case Return v:
                 if (v.Value != null)

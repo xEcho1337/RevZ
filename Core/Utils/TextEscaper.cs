@@ -15,6 +15,7 @@ public static class TextEscaper
             '\r' => "\\r",
             '\t' => "\\t",
             '\0' => "\\0",
+            _ when char.IsControl(c) => $"\\x{(int)c:X2}",
 
             _ => c.ToString(),
         };

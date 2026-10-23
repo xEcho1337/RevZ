@@ -35,6 +35,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
                 CopyPropagation.Run(func);
                 SingleUseInlining.Run(func);
+                CallResultInlining.Run(func);
                 ConstantPropagation.Run(func);
                 ConstantFolding.Run(func);
                 CommonSubexpressionElimination.Run(func);
