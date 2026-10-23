@@ -33,6 +33,9 @@ public record Label(Symbol Symbol) : Node;
 public record Goto(Node Node) : Node;
 
 public record MemAddress(Node Value) : Node;
+// A stack slot is represented as a named storage location in the source
+// output. It is distinct from a pointer value that happens to point to it.
+public record StackSlot(Node Address) : Node;
 
 public abstract record Literal : Node;
 public record StringLiteral(string String) : Literal;

@@ -239,6 +239,10 @@ public class SourceCodeBuilder
                     Write(")", 0);
                 break;
 
+            case StackSlot v:
+                Print(v.Address, i, inline);
+                break;
+
             case StringLiteral v:
                 Write($"\"{TextEscaper.StringLiteral(v.String)}\"", i);
                 break;

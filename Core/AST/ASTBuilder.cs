@@ -111,12 +111,17 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
             case Load v:
                 {
+                    var address = Translate(syms, v.Address);
+                    Node loaded = address is BinaryOperation { Lhs: Identifier { Symbol.Name: var name } }
+                        && name.StartsWith("rsp", StringComparison.Ordinal)
+                        ? new StackSlot(address)
+                        : new MemAddress(address);
                     var sym = syms.Get(v.Result.GetNameVersion());
                     if (sym != null)
                     {
                         return new Assign(
                             Translate(syms, v.Result),
-                            new MemAddress(Translate(syms, v.Address)));
+                            loaded);
                     }
 
                     sym = new Symbol(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
@@ -124,13 +129,17 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     return new VarDecl(
                         sym,
                         false,
-                        new MemAddress(Translate(syms, v.Address)));
+                        loaded);
                 }
             case Store v:
-                return new Assign(
-                    new MemAddress(Translate(syms, v.Address)),
-                    Translate(syms, v.Data)
-                );
+                {
+                    var address = Translate(syms, v.Address);
+                    Node destination = address is BinaryOperation { Lhs: Identifier { Symbol.Name: var name } }
+                        && name.StartsWith("rsp", StringComparison.Ordinal)
+                        ? new StackSlot(address)
+                        : new MemAddress(address);
+                    return new Assign(destination, Translate(syms, v.Data));
+                }
             case Comparison v:
                 {
                     var condition = new Condition(
@@ -998,6 +1007,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         references = CollectLabelReferences(body);
         body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
+        body = InlineAddressAliases(body);
 
         _rootNodes.Add(
             new Function(
@@ -1007,6 +1017,42 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 body
             )
         );
+    }
+
+    private static Block InlineAddressAliases(Block block)
+    {
+        var result = new List<Node>();
+        for (var i = 0; i < block.Nodes.Length; i++)
+        {
+            var current = block.Nodes[i];
+            if (current is VarDecl decl
+                && decl.Symbol.Type is PointerType
+                && i + 1 < block.Nodes.Length
+                && block.Nodes[i + 1] is Assign assign
+                && assign.Lhs is MemAddress { Value: Identifier { Symbol: var used } }
+                && ReferenceEquals(used, decl.Symbol))
+            {
+                var address = decl.Value is MemAddress or StackSlot
+                    ? decl.Value
+                    : new MemAddress(decl.Value);
+                result.Add(new Assign(address, assign.Rhs));
+                i++;
+                continue;
+            }
+
+            result.Add(current switch
+            {
+                IfStmt conditional => conditional with
+                {
+                    True = conditional.True is Block t ? InlineAddressAliases(t) : conditional.True,
+                    False = conditional.False is Block f ? InlineAddressAliases(f) : conditional.False
+                },
+                WhileStmt loop => loop with { Body = InlineAddressAliases(loop.Body) },
+                _ => current
+            });
+        }
+
+        return new Block(block.SymbolTable, result.ToImmutableArray());
     }
 
     private static Dictionary<Symbol, int> CollectLabelReferences(Node node)
