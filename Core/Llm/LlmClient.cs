@@ -13,14 +13,16 @@ public class LlmClient
 {
     private readonly HttpClient _http;
     private readonly LlmConfig _config;
+    public string Model { get; set; }
 
     public LlmClient(LlmConfig config)
     {
         _config = config;
+        Model = config.Model;
 
         _http = new HttpClient
         {
-            BaseAddress = new Uri(config.BaseUrl)
+            BaseAddress = new Uri(config.BaseUrl.TrimEnd('/') + "/")
         };
 
         if (!string.IsNullOrWhiteSpace(config.ApiKey))
@@ -31,9 +33,33 @@ public class LlmClient
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_config.BaseUrl) &&
-        !string.IsNullOrWhiteSpace(_config.Model);
+        !string.IsNullOrWhiteSpace(Model);
 
     public bool IsEnabled { get; set; } = true;
+
+    public async Task<IReadOnlyList<string>> FetchModelsAsync()
+    {
+        var directory = Uri.EscapeDataString(Environment.CurrentDirectory);
+        using var response = await _http.GetAsync($"api/model?directory={directory}");
+        response.EnsureSuccessStatusCode();
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (!payload.TryGetProperty("data", out var models) || models.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return models.EnumerateArray()
+            .Select(model =>
+            {
+                var provider = model.TryGetProperty("providerID", out var providerId)
+                    ? providerId.GetString()
+                    : null;
+                var id = model.TryGetProperty("id", out var modelId) ? modelId.GetString() : null;
+                return string.IsNullOrWhiteSpace(provider) ? id : $"{provider}/{id}";
+            })
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Cast<string>()
+            .ToArray();
+    }
 
     public async Task<string> Chat(IEnumerable<(string role, string content)> conversation)
     {
@@ -63,12 +89,12 @@ public class LlmClient
     {
         var request = new
         {
-            model = _config.Model,
+            model = Model,
             messages = messages.ToArray(),
             temperature = 0.1
         };
 
-        using var response = await _http.PostAsJsonAsync("/v1/chat/completions", request);
+        using var response = await _http.PostAsJsonAsync("v1/chat/completions", request);
         response.EnsureSuccessStatusCode();
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();

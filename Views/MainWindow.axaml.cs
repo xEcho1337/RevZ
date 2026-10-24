@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -51,7 +52,7 @@ public sealed class TreeNode
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     public ChatToolViewModel ChatViewModel { get; } =
-        new(new LlmClient(new LlmConfig { BaseUrl = "http://localhost" }));
+        new(new LlmClient(LlmConfig.FromEnvironment()));
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 
@@ -185,6 +186,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         
         DataContext = this;
+        _ = PrintAvailableModelsAsync();
         RecentFiles.CollectionChanged += (_, _) =>
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
@@ -192,6 +194,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
+    }
+
+    private async Task PrintAvailableModelsAsync()
+    {
+        try
+        {
+            var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
+            ChatViewModel.ViewModel.SetModels(models);
+            Console.WriteLine("Available OpenCode models:");
+            foreach (var model in models)
+                Console.WriteLine($"- {model}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Unable to fetch OpenCode models: {ex.Message}");
+        }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

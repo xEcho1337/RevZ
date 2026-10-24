@@ -28,6 +28,26 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
+
+        <Style Selector="ComboBox.modelSelector">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#9CA3AF"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="MinHeight" Value="24"/>
+        </Style>
+
+        <Style Selector="ComboBox.modelSelector:pointerover">
+            <Setter Property="Background" Value="#252B35"/>
+            <Setter Property="Foreground" Value="#D1D5DB"/>
+        </Style>
+
+        <Style Selector="ComboBox.modelSelector:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#252B35"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -97,21 +117,30 @@
         <Border Grid.Row="1"
                 BorderBrush="#23262D"
                 BorderThickness="0,1,0,0">
-            <TextBox x:Name="InputBox" 
-                     Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                     AcceptsReturn="False"
-                     HorizontalAlignment="Stretch"
-                     BorderThickness="0"
-                     Background="Transparent"
-                     PlaceholderForeground="#808080"
-                     TextWrapping="Wrap"
-                     FontSize="12"
-                     FontFamily="{StaticResource CodeFont}"
-                     PlaceholderText="Type your task..."
-                     VerticalAlignment="Center" 
-                     MinHeight="80" 
-                     Margin="0">
-            </TextBox>
+            <Grid RowDefinitions="*, Auto">
+                <TextBox Grid.Row="0" x:Name="InputBox"
+                         Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="False"
+                         HorizontalAlignment="Stretch"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         PlaceholderForeground="#808080"
+                         TextWrapping="Wrap"
+                         FontSize="12"
+                         FontFamily="{StaticResource CodeFont}"
+                         PlaceholderText="Type your task..."
+                         VerticalAlignment="Center"
+                         MinHeight="80"
+                         Margin="0"/>
+                <ComboBox Grid.Row="1"
+                          Classes="modelSelector"
+                          ItemsSource="{Binding ViewModel.Models}"
+                          SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
+                          PlaceholderText="Model"
+                          Width="170"
+                          HorizontalAlignment="Left"
+                          Margin="8,2,4,4"/>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

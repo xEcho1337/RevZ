@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,13 +21,14 @@ public partial class ChatSessionViewModel : ObservableObject
     ];
     
     private readonly LlmClient _llm;
+    public LlmClient Client => _llm;
     private bool _waitingForResponse;
 
 
     [ObservableProperty]
     private string _inputText = string.Empty;
     [ObservableProperty]
-    private string? _selectedModel = "gemma4:31b-cloud";
+    private string? _selectedModel;
 
     public ChatSessionViewModel(LlmClient llm)
     {
@@ -84,6 +86,21 @@ public partial class ChatSessionViewModel : ObservableObject
     partial void OnInputTextChanged(string value)
     {
         SendCommand?.NotifyCanExecuteChanged();
+    }
+
+    partial void OnSelectedModelChanged(string? value)
+    {
+        _llm.Model = value ?? string.Empty;
+    }
+
+    public void SetModels(IEnumerable<string> models)
+    {
+        Models.Clear();
+        foreach (var model in models)
+            Models.Add(model);
+
+        if (SelectedModel is null || !Models.Contains(SelectedModel))
+            SelectedModel = Models.FirstOrDefault();
     }
 }
 
