@@ -157,7 +157,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool AreDisassemblyAndDecompilerOpen => IsDisassemblyOpen && IsDecompilerOpen;
 
     private double _savedFunctionsWidth = 250;
-    private double _savedAgentWidth = 250;
+    private double _savedAgentWidth = 350;
 
     public GridLength FunctionsColWidth => IsFunctionsOpen
         ? new GridLength(_savedFunctionsWidth)
@@ -202,7 +202,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
             ChatViewModel.ViewModel.SetModels(models);
-            Console.WriteLine("Available OpenCode models:");
+            Console.WriteLine("Available free OpenCode models:");
             foreach (var model in models)
                 Console.WriteLine($"- {model}");
         }

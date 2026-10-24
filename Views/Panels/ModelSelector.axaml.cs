@@ -86,6 +86,7 @@ public partial class ModelSelector : UserControl
                 var provider = separator >= 0 ? value[..separator] : string.Empty;
                 return new ModelOption(value, GetModelDisplayName(value), GetIconPath(provider));
             })
+            .OrderBy(x => x.DisplayText)
             .ToArray();
     }
 

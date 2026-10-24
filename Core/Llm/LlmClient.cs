@@ -40,19 +40,34 @@ public class LlmClient
     public async Task<IReadOnlyList<string>> FetchModelsAsync()
     {
         var directory = Uri.EscapeDataString(Environment.CurrentDirectory);
-        using var response = await _http.GetAsync($"api/model?directory={directory}");
-        response.EnsureSuccessStatusCode();
+        using var providerResponse = await _http.GetAsync($"api/provider?directory={directory}");
+        providerResponse.EnsureSuccessStatusCode();
+        var providerPayload = await providerResponse.Content.ReadFromJsonAsync<JsonElement>();
+        if (!providerPayload.TryGetProperty("data", out var providers) || providers.ValueKind != JsonValueKind.Array)
+            return [];
 
-        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
-        if (!payload.TryGetProperty("data", out var models) || models.ValueKind != JsonValueKind.Array)
+        var activeProviders = providers.EnumerateArray()
+            .Where(provider => provider.TryGetProperty("id", out var id) &&
+                               provider.TryGetProperty("api", out _))
+            .Select(provider => provider.GetProperty("id").GetString())
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        using var modelResponse = await _http.GetAsync($"api/model?directory={directory}");
+        modelResponse.EnsureSuccessStatusCode();
+        var modelPayload = await modelResponse.Content.ReadFromJsonAsync<JsonElement>();
+        if (!modelPayload.TryGetProperty("data", out var models) || models.ValueKind != JsonValueKind.Array)
             return [];
 
         return models.EnumerateArray()
+            .Where(model => model.TryGetProperty("providerID", out var provider) &&
+                            activeProviders.Contains(provider.GetString() ?? string.Empty))
+            .Where(model => model.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean())
+            .Where(model => model.TryGetProperty("status", out var status) && status.GetString() == "active")
+            .Where(IsFreeModel)
             .Select(model =>
             {
-                var provider = model.TryGetProperty("providerID", out var providerId)
-                    ? providerId.GetString()
-                    : null;
+                var provider = model.GetProperty("providerID").GetString();
                 var id = model.TryGetProperty("id", out var modelId) ? modelId.GetString() : null;
                 return string.IsNullOrWhiteSpace(provider) ? id : $"{provider}/{id}";
             })
@@ -60,6 +75,22 @@ public class LlmClient
             .Cast<string>()
             .ToArray();
     }
+
+    private static bool IsFreeModel(JsonElement model)
+    {
+        if (!model.TryGetProperty("cost", out var costs))
+            return true;
+
+        if (costs.ValueKind != JsonValueKind.Array || costs.GetArrayLength() == 0)
+            return false;
+
+        return costs.EnumerateArray().All(cost => GetNumber(cost, "input") == 0);
+    }
+
+    private static double GetNumber(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var property) && property.TryGetDouble(out var value)
+            ? value
+            : double.NaN;
 
     public async Task<string> Chat(IEnumerable<(string role, string content)> conversation)
     {
