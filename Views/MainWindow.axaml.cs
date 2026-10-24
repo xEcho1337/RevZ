@@ -368,7 +368,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsFunctionsOpen = true;
         IsDisassemblyOpen = true;
         IsDecompilerOpen = true;
-        IsAgentOpen = false;
     }
 
     // ── Decompiler wiring (ex-WorkspaceView) ────────────────────
