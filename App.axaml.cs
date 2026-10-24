@@ -14,6 +14,14 @@ public class App : Application
     {
         Name = "Revbro";
     }
+    
+    private void AppAbout_OnClick(object? sender, System.EventArgs args) {
+
+    }
+
+    private void AppSettings_OnClick(object? sender, System.EventArgs args) {
+    
+    }
 
     public override void Initialize()
     {

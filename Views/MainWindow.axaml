@@ -108,6 +108,24 @@
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
         </Style>
     </Window.Styles>
+    
+    <NativeMenu.Menu>
+        <NativeMenu>
+            <NativeMenuItem Header="File" IsVisible="true">
+                <NativeMenu>                    
+                    <NativeMenuItem Header="Open…" Click="FileOpen_OnClick" Gesture="Meta+O" />
+                    <NativeMenuItem Header="Save…" Click="FileSaveAs_OnClick" Gesture="Meta+S" />
+                    <NativeMenuItem Header="Export C…" Click="FileSaveAs_OnClick" Gesture="Meta+E" />
+                </NativeMenu>
+            </NativeMenuItem>
+            <NativeMenuItem Header="Edit" IsEnabled="true">
+                <NativeMenu>
+                    <NativeMenuItem Header="Undo" Gesture="Meta+Z" />
+                    <NativeMenuItem Header="Redo" Gesture="Meta+Y" />
+                </NativeMenu>
+            </NativeMenuItem>
+        </NativeMenu>
+    </NativeMenu.Menu>
 
     <Border x:Name="WindowChrome" 
             ClipToBounds="True"

@@ -49,7 +49,14 @@
              <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>
-  
+
+     <NativeMenu.Menu>
+         <NativeMenu>
+             <NativeMenuItem Header="About Revbro…" Click="AppAbout_OnClick" />
+             <NativeMenuItem Header="Settings…" Click="AppSettings_OnClick" />
+         </NativeMenu>
+     </NativeMenu.Menu>
+         
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
