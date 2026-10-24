@@ -246,7 +246,7 @@
                                            VerticalAlignment="Center"
                                            TextAlignment="Center"
                                            Margin="20"
-                                           Text="Open a binary or drag and dropf"
+                                           Text="Open a binary or drag and drop"
                                            TextWrapping="Wrap"></TextBlock>
                                 
                                 <TreeView Grid.Column="0" 
