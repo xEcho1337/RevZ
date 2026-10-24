@@ -99,9 +99,7 @@
 
         </Grid>
         
-        <Border Grid.Column="0" Classes="RightPanel"
-                CornerRadius="0,0,0,12"
-                MinWidth="100"/>
+        <Border Grid.Column="0" Classes="RightPanel" MinWidth="100"/>
 
         <GridSplitter Grid.Column="0"
                       HorizontalAlignment="Right"
