@@ -161,10 +161,11 @@
                          MinHeight="80"
                          Margin="0"/>
                 <local:ModelSelector Grid.Row="1"
-                          ItemsSource="{Binding ViewModel.Models}"
-                          SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
-                          HorizontalAlignment="Left"
-                          Margin="8"/>
+                                     Cursor="Hand"
+                                     ItemsSource="{Binding ViewModel.Models}"
+                                     SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
+                                     HorizontalAlignment="Left"
+                                     Margin="8"/>
                 <Button Grid.Row="1"
                         Classes="sendButton"
                         Cursor="Hand"

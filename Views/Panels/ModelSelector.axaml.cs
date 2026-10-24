@@ -12,6 +12,8 @@ public sealed record ModelOption(string Value, string DisplayText, string IconPa
 
 public partial class ModelSelector : UserControl
 {
+    private bool _isRefreshing;
+
     private static readonly Dictionary<string, string> ProviderIcons = new(StringComparer.OrdinalIgnoreCase)
     {
         ["opencode"] = "/Assets/Icons/providers/opencode.svg",
@@ -77,21 +79,31 @@ public partial class ModelSelector : UserControl
             ? 100
             : models.Max(model => GetModelDisplayName(model.ToString() ?? string.Empty).Length) * 7 + 58;
         ModelPopup.Width = Math.Max(180, longestModelWidth);
-        ModelList.ItemsSource = models
-            .Where(model => string.IsNullOrWhiteSpace(query) || model.ToString()!.Contains(query, System.StringComparison.OrdinalIgnoreCase))
-            .Select(model =>
-            {
-                var value = model.ToString()!;
-                var separator = value.IndexOf('/');
-                var provider = separator >= 0 ? value[..separator] : string.Empty;
-                return new ModelOption(value, GetModelDisplayName(value), GetIconPath(provider));
-            })
-            .OrderBy(x => x.DisplayText)
-            .ToArray();
+        _isRefreshing = true;
+        try
+        {
+            ModelList.SelectedItem = null;
+            ModelList.ItemsSource = models
+                .Where(model => string.IsNullOrWhiteSpace(query) || model.ToString()!.Contains(query, System.StringComparison.OrdinalIgnoreCase))
+                .Select(model =>
+                {
+                    var value = model.ToString()!;
+                    var separator = value.IndexOf('/');
+                    var provider = separator >= 0 ? value[..separator] : string.Empty;
+                    return new ModelOption(value, GetModelDisplayName(value), GetIconPath(provider));
+                })
+                .OrderBy(x => x.DisplayText)
+                .ToArray();
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
     }
 
     private void SelectModel(object? sender, SelectionChangedEventArgs e)
     {
+        if (_isRefreshing) return;
         if (ModelList.SelectedItem is null) return;
         SelectedItem = ((ModelOption)ModelList.SelectedItem).Value;
         UpdateButtonText();
