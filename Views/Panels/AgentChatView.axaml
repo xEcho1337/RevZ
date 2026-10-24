@@ -48,6 +48,34 @@
             <Setter Property="Background" Value="#252B35"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
+
+        <Style Selector="Button.sendButton">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+
+        <Style Selector="Button.sendButton:pointerover">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="Button.sendButton:pressed">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="Button.sendButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="Button.sendButton:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -136,7 +164,25 @@
                           ItemsSource="{Binding ViewModel.Models}"
                           SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
                           HorizontalAlignment="Left"
-                          Margin="8,2,4,4"/>
+                          Margin="8"/>
+                <Button Grid.Row="1"
+                        Classes="sendButton"
+                        Cursor="Hand"
+                        Click="SendMessage"
+                        HorizontalAlignment="Right"
+                        Margin="8"
+                        Width="28"
+                        Height="28">
+                    
+                    <Path Data="M 0,4 L 4,0 L 8,4 M 4,1 L 4,10"
+                          Width="10"
+                          Height="12"
+                          Stroke="{StaticResource TextPrimary}"
+                          StrokeThickness="1.3"
+                          Stretch="Fill"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                </Button>
             </Grid>
         </Border>
     </Grid>

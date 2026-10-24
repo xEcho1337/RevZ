@@ -63,6 +63,13 @@ public partial class AgentChatView : UserControl
         // Consume plain Enter before the TextBox can insert a line break.
         e.Handled = true;
 
+        SendMessage();
+    }
+
+    private void SendMessage(object? sender, RoutedEventArgs e) => SendMessage();
+
+    private void SendMessage()
+    {
         var vm = InputBox.DataContext as ChatToolViewModel ?? DataContext as ChatToolViewModel;
         if (vm is null)
             return;
