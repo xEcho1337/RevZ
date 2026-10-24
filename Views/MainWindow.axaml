@@ -328,7 +328,7 @@
                                 BorderThickness="1,0,0,0"
                                 MinWidth="200"
                                 IsVisible="{Binding IsAgentOpen}">
-                            <panels:AgentChatView/>
+                            <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
                         </Border>
 
                         <!-- Splitter 2 (sopra l'agent panel per hit test) -->

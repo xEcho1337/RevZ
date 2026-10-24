@@ -51,7 +51,7 @@ public sealed class TreeNode
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     public ChatToolViewModel ChatViewModel { get; } =
-        new(new LlmClient(new LlmConfig()));
+        new(new LlmClient(new LlmConfig { BaseUrl = "http://localhost" }));
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 

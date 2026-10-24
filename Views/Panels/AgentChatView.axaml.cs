@@ -2,6 +2,7 @@ using System;
 using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Revbro.ViewModels.Panels.Chat;
 
@@ -12,6 +13,8 @@ public partial class AgentChatView : UserControl
     public AgentChatView()
     {
         InitializeComponent();
+
+        InputBox.AddHandler(InputElement.KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
 
         DataContextChanged += ChatToolView_DataContextChanged;
     }
@@ -47,16 +50,27 @@ public partial class AgentChatView : UserControl
     private void InputBox_OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
-        
-        if (DataContext is not ChatToolViewModel vm) return;
-        
-        var text = vm.ViewModel.InputText.Trim();
-        
-        if (string.IsNullOrWhiteSpace(text)) return;
-        
-        if (!vm.ViewModel.SendCommand.CanExecute(null)) return;
-        
-        vm.ViewModel.SendCommand.Execute(null);
+
+        if ((e.KeyModifiers & KeyModifiers.Shift) != 0)
+        {
+            var caret = InputBox.CaretIndex;
+            InputBox.Text = InputBox.Text.Insert(caret, Environment.NewLine);
+            InputBox.CaretIndex = caret + Environment.NewLine.Length;
+            e.Handled = true;
+            return;
+        }
+
+        // Consume plain Enter before the TextBox can insert a line break.
         e.Handled = true;
+
+        Console.WriteLine("Handled!");
+        var vm = InputBox.DataContext as ChatToolViewModel ?? DataContext as ChatToolViewModel;
+        if (vm is null)
+            return;
+
+        Console.WriteLine("Sending");
+
+        if (!string.IsNullOrWhiteSpace(vm.ViewModel.InputText))
+            vm.ViewModel.SendCommand.Execute(null);
     }
 }
