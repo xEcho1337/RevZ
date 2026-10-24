@@ -13,8 +13,11 @@ using Revbro.Core;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Elf.Parser;
 using Revbro.Core.Elf.Section;
+using Revbro.Core.Llm;
+using Revbro.Core.LLM;
 using Revbro.Core.Utils;
 using Revbro.Utils;
+using Revbro.ViewModels.Panels.Chat;
 
 namespace Revbro.Views;
 
@@ -47,6 +50,9 @@ public sealed class TreeNode
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
+    public ChatToolViewModel ChatViewModel { get; } =
+        new(new LlmClient(new LlmConfig()));
+
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 
     public bool InvertConditionals
@@ -163,6 +169,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public double FunctionsPanelMinWidth => IsFunctionsOpen ? 180 : 0;
     public double AgentPanelMinWidth => IsAgentOpen ? 200 : 0;
 
+    public new event PropertyChangedEventHandler? PropertyChanged;
+
     private void FirePanelStateChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
@@ -171,9 +179,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsPanelMinWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentPanelMinWidth)));
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
+    
     public MainWindow()
     {
         InitializeComponent();
@@ -213,6 +219,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private void FileOpen_OnClick(object? sender, EventArgs e)
+    {
+        throw new NotImplementedException();
+    }
+
+    private void FileSaveAs_OnClick(object? sender, EventArgs e)
+    {
+        throw new NotImplementedException();
+    }
+    
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void ToggleInvertConditionals(object? sender, RoutedEventArgs e)
@@ -524,15 +540,5 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             offset += count;
         }
-    }
-
-    private void FileOpen_OnClick(object? sender, EventArgs e)
-    {
-        throw new NotImplementedException();
-    }
-
-    private void FileSaveAs_OnClick(object? sender, EventArgs e)
-    {
-        throw new NotImplementedException();
     }
 }
