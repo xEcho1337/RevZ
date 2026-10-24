@@ -132,12 +132,9 @@
                          VerticalAlignment="Center"
                          MinHeight="80"
                          Margin="0"/>
-                <ComboBox Grid.Row="1"
-                          Classes="modelSelector"
+                <local:ModelSelector Grid.Row="1"
                           ItemsSource="{Binding ViewModel.Models}"
                           SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
-                          PlaceholderText="Model"
-                          Width="170"
                           HorizontalAlignment="Left"
                           Margin="8,2,4,4"/>
             </Grid>
