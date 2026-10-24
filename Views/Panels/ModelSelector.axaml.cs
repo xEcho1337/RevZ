@@ -63,10 +63,8 @@ public partial class ModelSelector : UserControl
     {
         var selectedText = SelectedItem?.ToString() ?? "Choose a model";
         var separator = selectedText.IndexOf('/');
-        var provider = separator >= 0 ? selectedText[..separator] : string.Empty;
         var modelText = separator >= 0 ? selectedText[(separator + 1)..] : selectedText;
         SelectedModelText.Text = modelText;
-        SelectorButton.Width = Math.Max(92, modelText.Length * 7 + 66);
     }
 
     private void FilterModels(object? sender, TextChangedEventArgs e) => RefreshModels();
