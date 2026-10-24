@@ -27,7 +27,6 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private bool _editorConfigured;
     private TextEditor? _editor;
-    private TabData? _selectedTab;
     private Decompiler? _decompiler;
 
     public ObservableCollection<TabData> Tabs { get; } = [];
@@ -48,19 +47,19 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     public TabData? SelectedTab
     {
-        get => _selectedTab;
+        get;
         set
         {
-            if (_selectedTab == value) return;
-            
-            _selectedTab?.IsSelected = false;
-            _selectedTab = value;
-            
-            _selectedTab?.IsSelected = true;
+            if (field == value) return;
+
+            field?.IsSelected = false;
+            field = value;
+
+            field?.IsSelected = true;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
 
-            if (_editor is not null && _selectedTab is not null)
-                _editor.Document = _selectedTab.Document;
+            if (_editor is not null && field is not null)
+                _editor.Document = field.Document;
         }
     }
 

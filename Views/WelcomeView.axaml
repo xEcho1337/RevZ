@@ -27,10 +27,11 @@
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
     </UserControl.Styles>
-
+    
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
           VerticalAlignment="Center"
           HorizontalAlignment="Center"
+          DragDrop.AllowDrop="True"
           Margin="15, 10">
 
         <TextBlock Grid.Row="0" Text="Welcome to Revbro"

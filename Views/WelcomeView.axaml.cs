@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Revbro.Core.Utils;
 
 namespace Revbro.Views;
 
@@ -15,7 +13,7 @@ public partial class WelcomeView : UserControl
     private void OpenFile(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
-            mainWindow.OpenFile(sender, e);
+            mainWindow.OpenFile();
     }
 
     private void ShowRecentFile(object? sender, RoutedEventArgs e)

@@ -183,6 +183,34 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
         };
+        
+        DragDrop.AddDropHandler(this, OnDrop);
+        DragDrop.AddDragOverHandler(this, OnDragOver);
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (e.DataTransfer.TryGetFiles() is not { } files) return;
+        
+        foreach (var file in files)
+        {
+            try
+            {
+                var path = file.Path.AbsolutePath;
+                var parser = new ElfParser(path);
+                RecentFiles.Insert(0, new RecentFile(path, parser));
+            }
+            catch (ElfParser.InvalidElfFile)
+            {
+            }
+        }
     }
 
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -212,15 +240,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (e.ClickCount == 1)
             BeginMoveDrag(e);
     }
-
-    private void ResizeWestHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.West, e);
-    private void ResizeEastHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.East, e);
-    private void ResizeSouthHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.South, e);
-    private void ResizeSouthWestHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthWest, e);
-    private void ResizeSouthEastHandler(object? sender, PointerPressedEventArgs e) => BeginResizeDrag(WindowEdge.SouthEast, e);
-
-    // ── Panel toggles ──────────────────────────────────────────
-
+    
     private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)
     {
         IsFunctionsOpen = !IsFunctionsOpen;
@@ -231,9 +251,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsAgentOpen = !IsAgentOpen;
     }
 
-    // ── File operations ─────────────────────────────────────────
-
-    public async void OpenFile(object? sender, RoutedEventArgs e)
+    public async void OpenFile()
     {
         var path = await FileUtils.OpenFileAsync();
 

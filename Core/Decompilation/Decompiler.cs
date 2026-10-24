@@ -6,6 +6,7 @@ using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using Revbro.Core.AST;
 using Revbro.Core.Decompilation.Simulator;
+using Revbro.Core.Decompilation.x86;
 using Revbro.Core.Elf;
 using Revbro.Core.IR;
 using Revbro.Core.Utils;
@@ -18,8 +19,8 @@ public class Decompiler(ElfFile file)
 
     public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
 
-    private AST.Ast? _ast;
-    public AST.Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
+    private Ast? _ast;
+    public Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 
 #if DEBUG
     private bool _alreadyRan;
@@ -38,7 +39,7 @@ public class Decompiler(ElfFile file)
             case ElfArch.x86:
             case ElfArch.x64:
                 {
-                    mod = new Module(x86.CallingConventions.Conventions);
+                    mod = new Module(CallingConventions.Conventions);
 
                     const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
@@ -61,7 +62,7 @@ public class Decompiler(ElfFile file)
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
 
-                        mod.Add(new x86.IRBuilder(pointerSize).Build(func.Name, instructions));
+                        mod.Add(new IRBuilder(pointerSize).Build(func.Name, instructions));
                     }
                     break;
                 }
@@ -87,7 +88,7 @@ public class Decompiler(ElfFile file)
             {
                 var address = operand switch
                 {
-                    LabelOperand label => (ulong?)label.Address,
+                    LabelOperand label => label.Address,
                     MemoryOperand { Base: null, Index: null, Segment: null, Displacement: >= 0 } memory
                         => (ulong?)memory.Displacement,
                     _ => null,

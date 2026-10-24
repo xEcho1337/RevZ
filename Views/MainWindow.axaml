@@ -140,7 +140,6 @@
                             <Button Classes="TitleButton" Click="MinimizeWindow">_</Button>
                             <Button Classes="TitleButton" Click="MaximizeWindow">□</Button>
                             <Button Classes="TitleButton CloseButton"
-                                    CornerRadius="0,12,0,0"
                                     Click="CloseWindow">✕</Button>
                         </StackPanel>
                         </Grid>
@@ -207,7 +206,7 @@
                     </Border>
     
                     <!-- Content Area -->
-                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="#0d1116">
+                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="#0d1116" DragDrop.AllowDrop="True">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{Binding FunctionsColWidth}" 
                                               MinWidth="{Binding FunctionsPanelMinWidth}"/>

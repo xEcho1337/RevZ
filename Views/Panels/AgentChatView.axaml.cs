@@ -50,7 +50,7 @@ public partial class AgentChatView : UserControl
         
         if (DataContext is not ChatToolViewModel vm) return;
         
-        var text = vm.ViewModel.InputText?.Trim();
+        var text = vm.ViewModel.InputText.Trim();
         
         if (string.IsNullOrWhiteSpace(text)) return;
         
