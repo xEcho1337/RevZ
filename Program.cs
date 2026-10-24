@@ -1,10 +1,13 @@
 ﻿using Avalonia;
 using System;
+using Avalonia.X11;
 using System.Linq;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Decompilation.x86;
 using Revbro.Core.Elf;
 using Revbro.Core.Elf.Parser;
+
+#pragma warning disable AVALONIA_X11_CSD
 
 namespace Revbro;
 
@@ -46,6 +49,10 @@ sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(new X11PlatformOptions
+            {
+                EnableDrawnDecorations = true
+            })
             .WithInterFont()
             .LogToTrace();
 }

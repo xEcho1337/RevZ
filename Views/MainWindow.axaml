@@ -155,10 +155,40 @@
                         <StackPanel Grid.Column="2" 
                                     Orientation="Horizontal"
                                     IsVisible="{Binding !IsMac}">
-                            <Button Classes="TitleButton" Click="MinimizeWindow">_</Button>
-                            <Button Classes="TitleButton" Click="MaximizeWindow">□</Button>
-                            <Button Classes="TitleButton CloseButton"
-                                    Click="CloseWindow">✕</Button>
+                            <Button Classes="TitleButton" Click="MinimizeWindow">
+                                <Path Data="M 0,8 L 8,8"
+                                      Width="10"
+                                      Height="1"
+                                      Stroke="{StaticResource TextPrimary}"
+                                      StrokeThickness="1.8"
+                                      Stretch="Fill"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Button>
+                            <Button Classes="TitleButton" Click="MaximizeWindow">
+
+                                <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
+                                      Width="10"
+                                      Height="10"
+                                      Stroke="{StaticResource TextPrimary}"
+                                      StrokeThickness="1.8"
+                                      Stretch="Fill"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+
+                            </Button>
+                            <Button Classes="TitleButton CloseButton" Click="CloseWindow">
+
+                                <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                                      Width="10"
+                                      Height="10"
+                                      Stroke="{StaticResource TextPrimary}"
+                                      StrokeThickness="1.8"
+                                      Stretch="Fill"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+
+                            </Button>
                         </StackPanel>
                         </Grid>
                     </Border>

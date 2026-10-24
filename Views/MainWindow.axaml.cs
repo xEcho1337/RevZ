@@ -184,6 +184,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+
+        // Keep the native resize border on X11 while avoiding a second title bar.
+        if (OperatingSystem.IsLinux())
+            WindowDecorations = WindowDecorations.BorderOnly;
         
         DataContext = this;
         _ = PrintAvailableModelsAsync();
