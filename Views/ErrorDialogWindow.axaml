@@ -1,0 +1,91 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Revbro.Views"
+        x:Class="Revbro.Views.ErrorDialogWindow"
+        x:DataType="views:ErrorDialogWindow"
+        Width="430" MinHeight="150"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="#0D1116"
+        Foreground="#E6EDF3">
+  
+  <Window.Styles>
+    <Style Selector="Button.TitleButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.TitleButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+    </Style>
+    <Style Selector="Button.TitleButton.CloseButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E81123"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="32,*">
+    <Border x:Name="TitleBar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Column="1"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Foreground="White"
+                   FontSize="12"
+                   Margin="14,0"
+                   Text="{Binding Title}"/>
+        
+        <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <Button Classes="TitleButton CloseButton" Click="CloseButton_Click">
+              <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Width="10" Height="10" Stroke="{StaticResource TextPrimary}" StrokeThickness="1.8" Stretch="Fill"/>
+            </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1"
+            BorderBrush="#30363D"
+            BorderThickness="0,1,0,0"
+            Padding="24,20">
+      <Grid ColumnDefinitions="64,*">
+        <Border Width="42"
+                Height="42"
+                CornerRadius="21"
+                Background="#DA3633"
+                VerticalAlignment="Center"
+                Margin="0,0,0,10"
+                HorizontalAlignment="Left">
+          <TextBlock Text="!"
+                     FontSize="26"
+                     FontWeight="Bold"
+                     Foreground="White"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Margin="0,0,0,0"/>
+        </Border>
+        <StackPanel Grid.Column="1"
+                    Spacing="18"
+                    VerticalAlignment="Center">
+          <TextBlock Text="{Binding Message}"
+                     FontSize="15"
+                     TextWrapping="Wrap"/>
+          <Button Content="OK"
+                  Width="82"
+                  Height="28"
+                  Padding="0"
+                  VerticalContentAlignment="Center"
+                  HorizontalContentAlignment="Center"
+                  HorizontalAlignment="Right"
+                  IsDefault="True"
+                  Background="#238636"
+                  Foreground="White"
+                  Click="OkButton_Click"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

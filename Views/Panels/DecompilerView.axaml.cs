@@ -341,9 +341,23 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void BeginInlineRename()
     {
-        if (_editor is null || SelectedTab is null) return;
+        if (_editor is null || SelectedTab is null || _decompiler is null) return;
 
-        if (!TryGetIdentifier(_editor.Document.Text, _editor.CaretOffset, out var name)) return;
+        if (!TryGetIdentifier(_editor.Document.Text, _editor.CaretOffset, out var name))
+        {
+            Utils.DialogUtils.ShowErrorAsync("Rename variable", "Place the cursor on a variable.");
+            return;
+        }
+
+        var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var stackRenames)
+                             && stackRenames.Values.Contains(name);
+        var isStackSlot = name.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack;
+        var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
+        if (!isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
+        {
+            Utils.DialogUtils.ShowErrorAsync("Rename variable", $"'{name}' is not a renameable variable.");
+            return;
+        }
 
         var position = _editor.CaretOffset;
         if (position >= _editor.Document.Text.Length || !IsIdentifierPart(_editor.Document.GetCharAt(position)))

@@ -7,36 +7,39 @@ namespace Revbro.Core.AST;
 
 public static class SymbolRenamer
 {
+    public static bool IsRenameable(Function function, string name)
+    {
+        var symbols = new HashSet<Symbol>();
+        Collect(function.Body, symbols);
+        return symbols.Any(s => s.Name == name &&
+                               s.Kind is SymbolKind.Variable or SymbolKind.FunctionParam);
+    }
+
     public static bool TryRename(Function function, string oldName, string newName, out Function renamed, out string error)
     {
         renamed = function;
         error = string.Empty;
         if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
         {
-            error = "Il nome deve essere un identificatore C valido.";
+            error = "The name must be a valid C identifier.";
             return false;
         }
 
         var symbols = new HashSet<Symbol>();
         Collect(function.Body, symbols);
 
-        foreach (var symbol in symbols)
-        {
-            Console.WriteLine(symbol);
-        }
-        
         var matches = symbols.Where(s => s.Name == oldName &&
                                          s.Kind is SymbolKind.Variable or SymbolKind.FunctionParam).ToArray();
         if (matches.Length == 0)
         {
-            error = $"La variabile '{oldName}' non è stata trovata.";
+            error = $"Variable '{oldName}' was not found.";
             return false;
         }
 
         if (symbols.Any(s => s.Name == newName && s.Name != oldName &&
                              s.Kind is SymbolKind.Variable or SymbolKind.FunctionParam))
         {
-            error = $"Esiste già una variabile chiamata '{newName}'.";
+            error = $"A variable named '{newName}' already exists.";
             return false;
         }
 

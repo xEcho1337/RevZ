@@ -1,14 +1,20 @@
-using MsBox.Avalonia;
-using MsBox.Avalonia.Enums;
+using Avalonia;
+using Avalonia.Controls;
+using Revbro.Views;
 
 namespace Revbro.Utils;
 
 public static class DialogUtils
 {
-    public static void ShowErrorAsync(string title, string message)
+    public static async void ShowErrorAsync(string title, string message)
     {
-        MessageBoxManager
-            .GetMessageBoxStandard(title, message, ButtonEnum.Ok, Icon.Error)
-            .ShowAsync();
+        var dialog = new ErrorDialogWindow(title, message);
+        var owner = (Application.Current?.ApplicationLifetime
+                     as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
+        if (owner is not null)
+            await dialog.ShowDialog(owner);
+        else
+            dialog.Show();
     }
 }
