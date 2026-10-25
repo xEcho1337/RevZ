@@ -38,6 +38,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
                 CallResultInlining.Run(func);
                 ConstantPropagation.Run(func);
                 ConstantFolding.Run(func);
+                AlgebraicSimplification.Run(func);
                 CommonSubexpressionElimination.Run(func);
                 DeadCodeElimination.Run(func);
             } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);

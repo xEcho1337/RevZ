@@ -1027,6 +1027,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
         body = InlineAddressAliases(body);
         body = RemoveDeadPhiAssignments(body);
+        body = ConditionSimplification.Run(body);
 
         _rootNodes.Add(
             new Function(

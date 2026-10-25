@@ -160,7 +160,7 @@ public class SourceCodeBuilder
                     && !EndsControlFlow(v.True))
                 {
                     Write("if (", i);
-                    Print(new LogicalNot(v.Condition), i, true);
+                    Print(ConditionSimplification.SimplifyCondition(new LogicalNot(v.Condition)), i, true);
                     Write(") ", 0);
                     PrintConditionalBody(v.False, i);
                     PrintBodyWithoutBraces(v.True, i);
@@ -178,11 +178,7 @@ public class SourceCodeBuilder
                     condition = new Condition(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);
                 }
 
-                // Converts if (!(a == b)) to if (a != b)
-                if (v.Condition is LogicalNot { Value: Condition { Op: Comparison.Operand.Equal } cond })
-                {
-                    condition = new Condition(Comparison.Operand.NotEqual, cond.Lhs, cond.Rhs);
-                }
+                condition = ConditionSimplification.SimplifyCondition(condition);
                 
                 Print(condition, i, true);
                 Write(") ", 0);
