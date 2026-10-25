@@ -35,7 +35,65 @@ public record Goto(Node Node) : Node;
 public record MemAddress(Node Value) : Node;
 // A stack slot is represented as a named storage location in the source
 // output. It is distinct from a pointer value that happens to point to it.
-public record StackSlot(Node Address) : Node;
+public record StackSlot(Node Address) : Node
+{
+    public static bool IsAddress(Node address)
+        => TryGetOffset(address, out _);
+
+    public static bool TryGetName(Node address, out string name)
+    {
+        if (!TryGetOffset(address, out var offset))
+        {
+            name = string.Empty;
+            return false;
+        }
+
+        name = $"stack_{FormatMagnitude(offset)}";
+        return true;
+    }
+
+    private static bool TryGetOffset(Node address, out long offset)
+    {
+        if (address is Identifier { Symbol.Name: var baseName }
+            && IsStackBase(baseName))
+        {
+            offset = 0;
+            return true;
+        }
+
+        if (address is not BinaryOperation
+            {
+                Op: var op,
+                Lhs: Identifier { Symbol.Name: var binaryBaseName },
+                Rhs: NumberLiteral { Number: var displacement }
+            }
+            || !IsStackBase(binaryBaseName)
+            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
+                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub))
+        {
+            offset = 0;
+            return false;
+        }
+
+        offset = op == Revbro.Core.IR.BinaryOperation.Operator.Sub
+            ? unchecked(-displacement)
+            : displacement;
+        return true;
+    }
+
+    private static bool IsStackBase(string name)
+        => name is "rsp" or "rbp"
+            || name.StartsWith("rsp_", StringComparison.Ordinal)
+            || name.StartsWith("rbp_", StringComparison.Ordinal)
+            || name.StartsWith("phi_rsp", StringComparison.Ordinal)
+            || name.StartsWith("phi_rbp", StringComparison.Ordinal);
+
+    private static string FormatMagnitude(long number)
+    {
+        var magnitude = unchecked((ulong)(-(number + 1)) + 1);
+        return $"0x{magnitude:X}";
+    }
+}
 
 public abstract record Literal : Node;
 public record StringLiteral(string String) : Literal;

@@ -114,11 +114,9 @@ public class SourceCodeBuilder
                 PrintConditionOperand(v.Rhs, i);
                 break;
             case AST.BinaryOperation v:
-                if (v.Rhs is NumberLiteral { Number: < 0 } stackPtr
-                    && v is { Op: BinaryOperation.Operator.Add, Lhs: Identifier id }
-                    && id.Symbol.Name.StartsWith("rsp"))
+                if (StackSlot.TryGetName(v, out var stackName))
                 {
-                    Write($"stack_{FormatMagnitude(stackPtr.Number)}", i);
+                    Write(stackName, i);
                     break;
                 }
 
@@ -272,6 +270,12 @@ public class SourceCodeBuilder
                 break;
 
             case MemAddress v:
+                if (StackSlot.TryGetName(v.Value, out var memStackSlotName))
+                {
+                    Write(memStackSlotName, i);
+                    break;
+                }
+
                 Write("*", i);
                 var needsParentheses = v.Value is not Identifier and not NumberLiteral;
                 if (needsParentheses)
@@ -282,7 +286,10 @@ public class SourceCodeBuilder
                 break;
 
             case StackSlot v:
-                Print(v.Address, i, inline);
+                if (StackSlot.TryGetName(v.Address, out var stackSlotName))
+                    Write(stackSlotName, i);
+                else
+                    Print(v.Address, i, inline);
                 break;
 
             case StringLiteral v:

@@ -37,7 +37,12 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         switch (val)
         {
             case InlineLoadValue v:
-                return new MemAddress(Translate(syms, v.Address));
+                {
+                    var address = Translate(syms, v.Address);
+                    return StackSlot.IsAddress(address)
+                        ? new StackSlot(address)
+                        : new MemAddress(address);
+                }
             case InlineCallValue v:
                 var call = v.Call;
                 var arguments = call.Arguments
@@ -128,8 +133,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Load v:
                 {
                     var address = Translate(syms, v.Address);
-                    Node loaded = address is BinaryOperation { Lhs: Identifier { Symbol.Name: var name } }
-                        && name.StartsWith("rsp", StringComparison.Ordinal)
+                    Node loaded = StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
                     var sym = syms.Get(v.Result.GetNameVersion());
@@ -150,8 +154,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Store v:
                 {
                     var address = Translate(syms, v.Address);
-                    Node destination = address is BinaryOperation { Lhs: Identifier { Symbol.Name: var name } }
-                        && name.StartsWith("rsp", StringComparison.Ordinal)
+                    Node destination = StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
                     return new Assign(destination, Translate(syms, v.Data));
