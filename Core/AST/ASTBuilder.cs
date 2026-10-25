@@ -1062,9 +1062,18 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 _ => null,
             };
 
-            if ((symbol is { Type: PointerType } || IsInlineSafe(value))
+            var references = value is null || symbol is null
+                ? 0
+                : source.Skip(i + 1).Sum(n => CountSymbolReferences(n, symbol));
+            var isStaticAddressAlias = symbol is not null && IsStaticAddressAlias(value);
+            var hasWrites = isStaticAddressAlias
+                && symbol is not null
+                && source.Skip(i + 1).Any(n => CountSymbolWrites(n, symbol) > 0);
+
+            if ((isStaticAddressAlias || symbol is { Type: PointerType } || IsInlineSafe(value))
                 && value is not null
-                && source.Skip(i + 1).Sum(n => CountSymbolReferences(n, symbol)) == 1)
+                && references > 0
+                && (isStaticAddressAlias ? !hasWrites : references == 1))
             {
                 for (var j = i + 1; j < source.Length; j++)
                     source[j] = ReplaceSymbol(source[j], symbol, value);
@@ -1089,6 +1098,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             StackSlot v => IsInlineSafe(v.Address),
             _ => false,
         };
+
+    private static bool IsStaticAddressAlias(Node? node)
+        => node is StackSlot || node != null && StackSlot.IsAddress(node);
 
     private static Block RemoveDeadPhiAssignments(Block block)
     {
@@ -1413,6 +1425,29 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Goto v => CountSymbolReferences(v.Node, symbol),
             MemAddress v => CountSymbolReferences(v.Value, symbol),
             StackSlot v => CountSymbolReferences(v.Address, symbol),
+            _ => 0
+        };
+
+    private static int CountSymbolWrites(Node node, Symbol symbol)
+        => node switch
+        {
+            Assign { Lhs: Identifier lhs } when ReferenceEquals(lhs.Symbol, symbol) => 1,
+            Block v => v.Nodes.Sum(n => CountSymbolWrites(n, symbol)),
+            Assign v => CountSymbolWrites(v.Lhs, symbol) + CountSymbolWrites(v.Rhs, symbol),
+            IfStmt v => CountSymbolWrites(v.Condition, symbol)
+                + CountSymbolWrites(v.True, symbol)
+                + (v.False == null ? 0 : CountSymbolWrites(v.False, symbol)),
+            WhileStmt v => CountSymbolWrites(v.Body, symbol)
+                + (v.Condition == null ? 0 : CountSymbolWrites(v.Condition, symbol)),
+            Condition v => CountSymbolWrites(v.Lhs, symbol) + CountSymbolWrites(v.Rhs, symbol),
+            BinaryOperation v => CountSymbolWrites(v.Lhs, symbol) + CountSymbolWrites(v.Rhs, symbol),
+            LogicalNot v => CountSymbolWrites(v.Value, symbol),
+            CallFunction v => v.Arguments.Sum(a => CountSymbolWrites(a, symbol))
+                + (v.Node == null ? 0 : CountSymbolWrites(v.Node, symbol)),
+            Return v => v.Value == null ? 0 : CountSymbolWrites(v.Value, symbol),
+            Goto v => CountSymbolWrites(v.Node, symbol),
+            MemAddress v => CountSymbolWrites(v.Value, symbol),
+            StackSlot v => CountSymbolWrites(v.Address, symbol),
             _ => 0
         };
 
