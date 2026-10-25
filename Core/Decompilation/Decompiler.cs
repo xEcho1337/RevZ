@@ -76,7 +76,6 @@ public class Decompiler(ElfFile file)
         ResolveDataReferences(dataResolver);
 
         mod.FinishIR();
-        PhiElimination.Run(mod);
         _ast = new AstBuilder(mod, dataResolver.ResolveString).Build();
     }
 

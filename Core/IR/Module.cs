@@ -43,6 +43,8 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
                 DeadCodeElimination.Run(func);
             } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
         }
+
+        PhiElimination.Run(_functions);
     }
 
     public void Print()
