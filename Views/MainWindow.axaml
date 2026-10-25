@@ -14,6 +14,9 @@
         Width="1280"
         Height="860"
         Title="Revbro">
+    <Window.Resources>
+        <NativeMenu x:Key="ThemeMenu" />
+    </Window.Resources>
     <Window.Styles>
         <Style Selector="Border.TopPanel">
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
@@ -111,7 +114,7 @@
     
     <NativeMenu.Menu>
         <NativeMenu>
-            <NativeMenuItem Header="File" IsVisible="true">
+            <NativeMenuItem Header="File" IsEnabled="true">
                 <NativeMenu>                    
                     <NativeMenuItem Header="Open…" Click="FileOpen_OnClick" Gesture="Meta+O" />
                     <NativeMenuItem Header="Save…" Click="FileSaveAs_OnClick" Gesture="Meta+S" />
@@ -122,6 +125,12 @@
                 <NativeMenu>
                     <NativeMenuItem Header="Undo" Gesture="Meta+Z" />
                     <NativeMenuItem Header="Redo" Gesture="Meta+Y" />
+                    <NativeMenuItem ToggleType="CheckBox" Header="Toggle Early Return" Gesture="Meta+J" Click="ToggleInvertConditionals"/>
+                </NativeMenu>
+            </NativeMenuItem>
+            <NativeMenuItem Header="View" IsEnabled="True">
+                <NativeMenu>
+                    <NativeMenuItem Header="Theme" Menu="{StaticResource ThemeMenu}" />
                 </NativeMenu>
             </NativeMenuItem>
         </NativeMenu>
@@ -200,17 +209,6 @@
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
                         <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
-                            <ToggleButton Classes="ToolButton"
-                                          IsChecked="{Binding InvertConditionals}"
-                                          Click="ToggleInvertConditionals">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/settings.svg"/>
-                                    </Viewbox>
-                                    <TextBlock Text="Invert ifs" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </ToggleButton>
-                            
                             <Button Classes="ToolButton" Click="OpenFileAndShow">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">

@@ -4,7 +4,20 @@ namespace Revbro.Theme;
 
 public static class ThemeManager
 {
-    public static DecompilerTheme Current => Themes.GitHubDark;
+    private static DecompilerTheme _current = Themes.GitHubDark;
+
+    public static DecompilerTheme Current => _current;
 
     public static event Action? ThemeChanged;
+
+    public static void SetTheme(DecompilerTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+
+        if (ReferenceEquals(_current, theme) || _current.Name == theme.Name)
+            return;
+
+        _current = theme;
+        ThemeChanged?.Invoke();
+    }
 }

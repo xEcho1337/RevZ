@@ -17,6 +17,7 @@ using Revbro.Core.Elf.Section;
 using Revbro.Core.Llm;
 using Revbro.Core.LLM;
 using Revbro.Core.Utils;
+using Revbro.Theme;
 using Revbro.Utils;
 using Revbro.ViewModels.Panels.Chat;
 
@@ -44,13 +45,15 @@ public sealed class TreeNode
             NodeKind.Function => "/Assets/Icons/google/braces.svg",
             _ => "/Assets/Icons/google/help.svg"
         };
-    
+
     public ObservableCollection<TreeNode> Children { get; } = [];
     public object? Payload { get; init; }
 }
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
+    private NativeMenu? _themeMenu;
+
     public ChatToolViewModel ChatViewModel { get; } =
         new(new LlmClient(LlmConfig.FromEnvironment()));
 
@@ -180,24 +183,68 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsPanelMinWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentPanelMinWidth)));
     }
-    
+
     public MainWindow()
     {
         InitializeComponent();
+        InitializeThemeMenu();
 
         // Keep the native resize border on X11 while avoiding a second title bar.
         if (OperatingSystem.IsLinux())
             WindowDecorations = WindowDecorations.BorderOnly;
-        
+
         DataContext = this;
         _ = PrintAvailableModelsAsync();
         RecentFiles.CollectionChanged += (_, _) =>
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
         };
-        
+
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
+    }
+
+    private void InitializeThemeMenu()
+    {
+        _themeMenu = Resources["ThemeMenu"] as NativeMenu;
+        if (_themeMenu is null)
+            return;
+
+        _themeMenu.Items.Clear();
+
+        foreach (var theme in Themes.All)
+        {
+            var item = new NativeMenuItem
+            {
+                Header = theme.Name,
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = ReferenceEquals(theme, ThemeManager.Current)
+            };
+            item.Click += ThemeMenuItem_OnClick;
+            _themeMenu.Items.Add(item);
+        }
+    }
+
+    private void ThemeMenuItem_OnClick(object? sender, EventArgs e)
+    {
+        if (sender is not NativeMenuItem { Header: string themeName })
+            return;
+
+        var theme = Themes.All.FirstOrDefault(candidate => candidate.Name == themeName);
+        if (theme is null)
+            return;
+
+        ThemeManager.SetTheme(theme);
+        UpdateThemeMenuChecks();
+    }
+
+    private void UpdateThemeMenuChecks()
+    {
+        if (_themeMenu is null)
+            return;
+
+        foreach (var item in _themeMenu.Items.OfType<NativeMenuItem>())
+            item.IsChecked = item.Header is string name && name == ThemeManager.Current.Name;
     }
 
     private async Task PrintAvailableModelsAsync()
@@ -226,7 +273,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.TryGetFiles() is not { } files) return;
-        
+
         foreach (var file in files)
         {
             try
@@ -243,20 +290,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void FileOpen_OnClick(object? sender, EventArgs e)
     {
-        throw new NotImplementedException();
+        OpenFileAndShow(sender, new RoutedEventArgs());
     }
 
     private void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
         throw new NotImplementedException();
     }
-    
+
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    private void ToggleInvertConditionals(object? sender, RoutedEventArgs e)
+    private void ToggleInvertConditionals(object? sender, EventArgs e)
     {
         InvertConditionals = !InvertConditionals;
     }
+
     private void MaximizeWindow(object? sender, RoutedEventArgs e)
     {
         if (WindowState == WindowState.Maximized)
@@ -278,7 +326,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (e.ClickCount == 1)
             BeginMoveDrag(e);
     }
-    
+
     private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)
     {
         IsFunctionsOpen = !IsFunctionsOpen;
@@ -314,7 +362,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         while (RecentFiles.Count > 5)
             RecentFiles.RemoveAt(RecentFiles.Count - 1);
     }
-    
+
     public async void OpenFileAndShow(object? sender, RoutedEventArgs e)
     {
         var path = await FileUtils.OpenFileAsync();
@@ -350,8 +398,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             LoadWorkspace(file);
     }
 
-    // ── Workspace loading ───────────────────────────────────────
-
     private void LoadWorkspace(RecentFile file)
     {
         if (!file.Parser.HasRunPipeline)
@@ -373,8 +419,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsDisassemblyOpen = true;
         IsDecompilerOpen = true;
     }
-
-    // ── Decompiler wiring (ex-WorkspaceView) ────────────────────
 
     public void SetDecompiler(Decompiler decompiler)
     {
@@ -400,7 +444,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 Name = section.Name,
                 Kind = NodeKind.Section
             };
-            
+
             var sectionFuncs = decompiler.Asm
                 .Select(k => k.Key)
                 .Where(k => k.SectionIndex == i)
@@ -414,17 +458,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     Kind = NodeKind.Function,
                     Payload = new FunctionItem(function.Name, function.Address)
                 };
-                
+
                 sectionNode.Children.Add(funcNode);
             }
-            
+
             if (sectionFuncs.Count > 0)
                 rootNode.Children.Add(sectionNode);
         }
-        
+
         nodes.Add(rootNode);
         FunctionsTree.ItemsSource = nodes;
-        
+
         PopulateDisassembly(decompiler);
         DecompilerView.SetDecompiler(decompiler);
     }
