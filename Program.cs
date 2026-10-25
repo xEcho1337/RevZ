@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Revbro.Core.AI.MCP;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Decompilation.x86;
@@ -32,6 +33,9 @@ sealed class Program
             RevbroTools.SetDecompiler(decompiler);
 
             var host = Host.CreateApplicationBuilder(args);
+            host.Logging.ClearProviders();
+            host.Logging.AddConsole(options =>
+                options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace);
             host.Services.AddMcpServer()
                 .WithStdioServerTransport()
                 .WithTools<RevbroTools>();
