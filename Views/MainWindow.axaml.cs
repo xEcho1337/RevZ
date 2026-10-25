@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Revbro.Core;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Elf.Parser;
@@ -53,11 +54,13 @@ public sealed class TreeNode
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private NativeMenu? _themeMenu;
+    private MenuItem? _fallbackThemeMenu;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new LlmClient(LlmConfig.FromEnvironment()));
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
+    public bool IsNativeMenuSupported => IsMac;
 
     public bool InvertConditionals
     {
@@ -188,6 +191,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         InitializeComponent();
         InitializeThemeMenu();
+        InitializeFallbackThemeMenu();
 
         // Keep the native resize border on X11 while avoiding a second title bar.
         if (OperatingSystem.IsLinux())
@@ -225,11 +229,45 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private void InitializeFallbackThemeMenu()
+    {
+        _fallbackThemeMenu = this.FindControl<MenuItem>("FallbackThemeMenu");
+        if (_fallbackThemeMenu is null)
+            return;
+
+        _fallbackThemeMenu.Items.Clear();
+
+        foreach (var theme in Themes.All)
+        {
+            var item = new MenuItem
+            {
+                Header = theme.Name,
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = ReferenceEquals(theme, ThemeManager.Current)
+            };
+            item.Click += FallbackThemeMenuItem_OnClick;
+            _fallbackThemeMenu.Items.Add(item);
+        }
+    }
+
     private void ThemeMenuItem_OnClick(object? sender, EventArgs e)
     {
         if (sender is not NativeMenuItem { Header: string themeName })
             return;
 
+        SetTheme(themeName);
+    }
+
+    private void FallbackThemeMenuItem_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Header: string themeName })
+            return;
+
+        SetTheme(themeName);
+    }
+
+    private void SetTheme(string themeName)
+    {
         var theme = Themes.All.FirstOrDefault(candidate => candidate.Name == themeName);
         if (theme is null)
             return;
@@ -244,6 +282,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
 
         foreach (var item in _themeMenu.Items.OfType<NativeMenuItem>())
+            item.IsChecked = item.Header is string name && name == ThemeManager.Current.Name;
+
+        if (_fallbackThemeMenu is null)
+            return;
+
+        foreach (var item in _fallbackThemeMenu.Items.OfType<MenuItem>())
             item.IsChecked = item.Header is string name && name == ThemeManager.Current.Name;
     }
 
@@ -293,9 +337,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         OpenFileAndShow(sender, new RoutedEventArgs());
     }
 
+    private void FallbackFileOpen_OnClick(object? sender, RoutedEventArgs e)
+    {
+        FileOpen_OnClick(sender, e);
+    }
+
     private void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
         throw new NotImplementedException();
+    }
+
+    private void FallbackFileSaveAs_OnClick(object? sender, RoutedEventArgs e)
+    {
+        FileSaveAs_OnClick(sender, e);
     }
 
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -303,6 +357,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ToggleInvertConditionals(object? sender, EventArgs e)
     {
         InvertConditionals = !InvertConditionals;
+    }
+
+    private void FallbackToggleInvertConditionals(object? sender, RoutedEventArgs e)
+    {
+        ToggleInvertConditionals(sender, e);
     }
 
     private void MaximizeWindow(object? sender, RoutedEventArgs e)
@@ -323,8 +382,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Header_OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (IsInteractiveHeaderElement(e.Source))
+            return;
+
         if (e.ClickCount == 1)
             BeginMoveDrag(e);
+    }
+
+    private static bool IsInteractiveHeaderElement(object? source)
+    {
+        return source is Visual visual
+            && visual.GetSelfAndVisualAncestors().Any(candidate => candidate is Menu or MenuItem or Button);
     }
 
     private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)

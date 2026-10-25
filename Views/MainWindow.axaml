@@ -16,6 +16,18 @@
         Title="Revbro">
     <Window.Resources>
         <NativeMenu x:Key="ThemeMenu" />
+        <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#161B22"/>
+        <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#30363D"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="Transparent"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#D4D4D4"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1C2128"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#23262D"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#808B98"/>
+        <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#C9D1D9"/>
+        <SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="#9A9A9A"/>
+        <SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="#FFFFFF"/>
     </Window.Resources>
     <Window.Styles>
         <Style Selector="Border.TopPanel">
@@ -46,6 +58,53 @@
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu > MenuItem">
+            <Setter Property="Margin" Value="2,2"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem:pressed /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ TextBlock#PART_InputGestureText">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Path#PART_ChevronPath">
+            <Setter Property="Fill" Value="{StaticResource TextPrimary}"/>
+        </Style>
+
+        <Style Selector="Menu.FallbackMenu MenuItem /template/ Popup#PART_Popup Border">
+            <Setter Property="Background" Value="{StaticResource Secondary}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
         </Style>
         
         <Style Selector="Button.SmallButton">
@@ -153,7 +212,35 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0">
                         <Panel Grid.Column="0"
                                Width="72"
-                               IsVisible="{Binding !IsMac}"/>
+                               IsVisible="{Binding IsMac}"/>
+                        <Menu Grid.Column="0"
+                              Classes="FallbackMenu"
+                              IsVisible="{Binding !IsNativeMenuSupported}">
+                            <MenuItem Header="File">
+                                <MenuItem Header="Open…"
+                                          InputGesture="Ctrl+O"
+                                          Click="FallbackFileOpen_OnClick"/>
+                                <MenuItem Header="Save…"
+                                          InputGesture="Ctrl+S"
+                                          Click="FallbackFileSaveAs_OnClick"/>
+                                <MenuItem Header="Export C…"
+                                          InputGesture="Ctrl+E"
+                                          Click="FallbackFileSaveAs_OnClick"/>
+                            </MenuItem>
+                            <MenuItem Header="Edit">
+                                <MenuItem Header="Undo"
+                                          InputGesture="Ctrl+Z"/>
+                                <MenuItem Header="Redo"
+                                          InputGesture="Ctrl+Y"/>
+                                <MenuItem Header="Toggle Early Return"
+                                          ToggleType="CheckBox"
+                                          InputGesture="Ctrl+J"
+                                          Click="FallbackToggleInvertConditionals"/>
+                            </MenuItem>
+                            <MenuItem Header="View">
+                                <MenuItem x:Name="FallbackThemeMenu" Header="Theme"/>
+                            </MenuItem>
+                        </Menu>
                         <TextBlock Grid.Column="1"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -209,24 +296,6 @@
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
                         <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
-                            <Button Classes="ToolButton" Click="OpenFileAndShow">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/folder.svg"/>
-                                    </Viewbox>
-                                    <TextBlock Text="Open" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                            
-                            <Button Classes="ToolButton">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/save.svg"/>
-                                    </Viewbox>
-                                    <TextBlock Text="Save" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                            
                             <TextBox Width="300"
                                      HorizontalAlignment="Center"
                                      MinHeight="0" Height="30"
