@@ -15,6 +15,7 @@ using AvaloniaEdit.Editing;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Decompilation.x86;
 using Revbro.Core.Elf;
+using Revbro.Core.AST;
 using Revbro.Theme;
 
 namespace Revbro.Views.Panels;
@@ -24,8 +25,13 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private const string EmptyText = "/* Decompile a binary to get started */";
 
     private readonly Dictionary<string, string> _sources = [];
+    private readonly Dictionary<string, Dictionary<string, string>> _stackRenames = [];
 
     private bool _editorConfigured;
+    private bool _inlineRenameActive;
+    private string _inlineRenameOriginal = string.Empty;
+    private int _inlineRenameOffset;
+    private SmartWhitespaceSectionProvider? _whitespaceProvider;
     private TextEditor? _editor;
     private Decompiler? _decompiler;
 
@@ -75,6 +81,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         _decompiler = decompiler;
         _sources.Clear();
+        _stackRenames.Clear();
         ClearTabs();
 
         var defaultFunction = decompiler.File.Functions.FirstOrDefault(
@@ -155,7 +162,14 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 }
             };
 
-            return builder.Build(function);
+            var source = builder.Build(function);
+            if (_stackRenames.TryGetValue(name, out var renames))
+            {
+                foreach (var (original, replacement) in renames)
+                    source = ReplaceIdentifier(source, original, replacement);
+            }
+
+            return source;
         }
         catch (Exception ex)
         {
@@ -215,7 +229,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
 
         editor.ShowLineNumbers = true;
-        
+
         var separator = DecompilerEditor.TextArea.LeftMargins
             .FirstOrDefault(x => x.GetType().Name.Equals("Line"));
         if (separator is Line control)
@@ -230,7 +244,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
 
         editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
-        editor.TextArea.ReadOnlySectionProvider = new SmartWhitespaceSectionProvider(editor.TextArea);
+        _whitespaceProvider = new SmartWhitespaceSectionProvider(editor.TextArea);
+        editor.TextArea.ReadOnlySectionProvider = _whitespaceProvider;
         editor.TextArea.TextEntering += TextArea_TextEntering;
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
 
@@ -258,6 +273,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void TextArea_TextEntering(object? sender, TextInputEventArgs e)
     {
         if (_editor == null || string.IsNullOrEmpty(e.Text)) return;
+
+        if (_inlineRenameActive)
+            return;
 
         if (!IsOnlyAllowedChars(e.Text))
         {
@@ -291,6 +309,27 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         if (_editor == null) return;
 
+        if (e.Key == Key.F2)
+        {
+            e.Handled = true;
+            BeginInlineRename();
+            return;
+        }
+
+        if (_inlineRenameActive && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CancelInlineRename();
+            return;
+        }
+
+        if (_inlineRenameActive && e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            CommitInlineRename();
+            return;
+        }
+
         if (e.Key is Key.Tab or Key.Enter)
         {
             if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
@@ -298,6 +337,179 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 e.Handled = true;
             }
         }
+    }
+
+    private void BeginInlineRename()
+    {
+        if (_editor is null || SelectedTab is null) return;
+
+        if (!TryGetIdentifier(_editor.Document.Text, _editor.CaretOffset, out var name)) return;
+
+        var position = _editor.CaretOffset;
+        if (position >= _editor.Document.Text.Length || !IsIdentifierPart(_editor.Document.GetCharAt(position)))
+            position--;
+
+        while (position > 0 && IsIdentifierPart(_editor.Document.GetCharAt(position - 1)))
+            position--;
+
+        var end = position;
+        while (end < _editor.Document.TextLength && IsIdentifierPart(_editor.Document.GetCharAt(end)))
+            end++;
+
+        _inlineRenameOriginal = name;
+        _inlineRenameOffset = position;
+        _inlineRenameActive = true;
+
+        _whitespaceProvider?.AllowRename = true;
+        _editor.Select(position, end - position);
+    }
+
+    private void CommitInlineRename()
+    {
+        if (_editor is null || !_inlineRenameActive) return;
+
+        var text = _editor.Document.Text;
+        var end = _inlineRenameOffset;
+
+        while (end < text.Length && IsIdentifierPart(text[end]))
+            end++;
+
+        var newName = text[_inlineRenameOffset..end];
+        var oldName = _inlineRenameOriginal;
+
+        _inlineRenameActive = false;
+        _whitespaceProvider?.AllowRename = false;
+
+        if (string.IsNullOrWhiteSpace(newName) || newName == oldName)
+        {
+            CancelInlineRename();
+            return;
+        }
+
+        ApplyRename(oldName, newName, _inlineRenameOffset);
+    }
+
+    private void CancelInlineRename()
+    {
+        _inlineRenameActive = false;
+
+        _whitespaceProvider?.AllowRename = false;
+        if (_editor is null) return;
+
+        var text = _editor.Document.Text;
+        var end = _inlineRenameOffset;
+
+        while (end < text.Length && IsIdentifierPart(text[end]))
+            end++;
+        _editor.Document.Replace(_inlineRenameOffset, end - _inlineRenameOffset, _inlineRenameOriginal);
+    }
+
+    private void ApplyRename(string oldName, string newName, int offset)
+    {
+        if (_editor is null || SelectedTab is null || _decompiler is null) return;
+        var document = _editor.Document;
+        var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var existing)
+                             && existing.Values.Contains(oldName);
+        if (oldName.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack)
+        {
+            if (ContainsIdentifierOutside(document.Text, newName, offset))
+            {
+                Utils.DialogUtils.ShowErrorAsync("Rename variable", $"A variable named '{newName}' already exists.");
+                CancelInlineRename();
+                return;
+            }
+            if (!_stackRenames.TryGetValue(SelectedTab.Name, out var renames))
+                _stackRenames[SelectedTab.Name] = renames = [];
+            var original = renames.FirstOrDefault(x => x.Value == oldName).Key;
+            if (string.IsNullOrEmpty(original)) original = oldName;
+            renames[original] = newName;
+        }
+        else
+        {
+            var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
+            if (function is null)
+            {
+                Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.");
+                CancelInlineRename();
+                return;
+            }
+            if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out var error))
+            {
+                Utils.DialogUtils.ShowErrorAsync("Rename variable", error);
+                CancelInlineRename();
+                return;
+            }
+            var index = _decompiler.Ast.RootNodes.IndexOf(function);
+            if (index >= 0) _decompiler.Ast.RootNodes[index] = renamed;
+        }
+
+        _sources.Remove(SelectedTab.Name);
+        var result = BuildFunctionSource(SelectedTab.Name);
+        SelectedTab.Document.Text = result;
+        _editor.CaretOffset = Math.Min(offset, result.Length);
+    }
+
+    private static bool TryGetIdentifier(string text, int offset, out string identifier)
+    {
+        identifier = string.Empty;
+        
+        if (text.Length == 0) return false;
+        
+        var position = Math.Clamp(offset, 0, text.Length - 1);
+        
+        if (!IsIdentifierPart(text[position]) && position > 0 && IsIdentifierPart(text[position - 1]))
+            position--;
+        
+        if (!IsIdentifierPart(text[position]))
+            return false;
+        
+        var start = position;
+        while (start > 0 && IsIdentifierPart(text[start - 1]))
+            start--;
+        
+        var end = position + 1;
+        while (end < text.Length && IsIdentifierPart(text[end]))
+            end++;
+        
+        identifier = text[start..end];
+        return identifier.Length > 0 && (char.IsLetter(identifier[0]) || identifier[0] == '_');
+    }
+
+    private static bool IsIdentifierPart(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    private static string ReplaceIdentifier(string text, string oldName, string newName)
+    {
+        var result = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < text.Length;)
+        {
+            if (IsIdentifierPart(text[i]))
+            {
+                var start = i++;
+                while (i < text.Length && IsIdentifierPart(text[i])) i++;
+                var token = text[start..i];
+                result.Append(token == oldName ? newName : token);
+            }
+            else
+            {
+                result.Append(text[i++]);
+            }
+        }
+
+        return result.ToString();
+    }
+
+    private static bool ContainsIdentifierOutside(string text, string name, int excludedOffset)
+    {
+        for (var i = 0; i < text.Length;)
+        {
+            if (!IsIdentifierPart(text[i])) { i++; continue; }
+            var start = i++;
+            while (i < text.Length && IsIdentifierPart(text[i])) i++;
+            if (start != excludedOffset && text[start..i] == name)
+                return true;
+        }
+
+        return false;
     }
 
     public static bool IsPositionValidForWhitespace(TextDocument document, int offset)
@@ -329,7 +541,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private static bool IsOnlyAllowedChars(string text)
     {
-        return text.All(c => c == ' ' || c == '\t' || c == '\n' || c == '\r');
+        return text.All(c => c is ' ' or '\t' or '\n' or '\r');
     }
 }
 
@@ -360,12 +572,20 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
 
 public class SmartWhitespaceSectionProvider(TextArea textArea) : IReadOnlySectionProvider
 {
+    public bool AllowRename { get; set; }
+
     private TextDocument Document => textArea.Document;
 
     public bool CanInsert(int offset) => true;
 
     public IEnumerable<ISegment> GetDeletableSegments(ISegment segment)
     {
+        if (AllowRename)
+        {
+            yield return new AllowedSegment(segment.Offset, segment.Length);
+            yield break;
+        }
+
         var startLineNum = Document.GetLineByOffset(segment.Offset).LineNumber;
         var endLineNum = Document.GetLineByOffset(segment.EndOffset).LineNumber;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Revbro.Core.IR;
 
 namespace Revbro.Core.AST;
@@ -43,6 +44,9 @@ public class SymbolTable(SymbolTable? previous)
 
         return null;
     }
+
+    public bool ContainsLocal(string name)
+        => symbols.Any(s => s.Name == name);
 
     public Symbol GetOrAdd(Symbol sym)
     {
