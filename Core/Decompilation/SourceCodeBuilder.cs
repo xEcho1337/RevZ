@@ -98,7 +98,7 @@ public class SourceCodeBuilder
                 break;
             case AST.Function v:
                 Write($"{Stringify(v.Symbol.Type)} {v.Symbol.Name}({string.Join(", ", v.Parameters.Select(p => $"{Stringify(p.Item1)} {p.Item2}"))}) ", i);
-                Print(v.Body, i, false);
+                PrintFunctionBody(v.Body, i);
                 break;
 
             case Identifier v:
@@ -314,6 +314,20 @@ public class SourceCodeBuilder
             default:
                 throw new NotImplementedException($"{node.GetType().Name}");
         }
+    }
+
+    private void PrintFunctionBody(Block body, int indent)
+    {
+        WriteLine('{', indent);
+
+        var lastNode = body.Nodes.Length - 1;
+        if (lastNode >= 0 && body.Nodes[lastNode] is Return { Value: null })
+            lastNode--;
+
+        for (var index = 0; index <= lastNode; index++)
+            Print(body.Nodes[index], indent + 1, false);
+
+        WriteLine('}', indent);
     }
 
     private void PrintBodyWithoutBraces(Node node, int indent)
