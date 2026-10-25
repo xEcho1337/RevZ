@@ -198,7 +198,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeFallbackThemeMenu();
 
         // Keep the native resize border on X11 while avoiding a second title bar.
-        if (OperatingSystem.IsLinux())
+        if (!IsMac)
             WindowDecorations = WindowDecorations.BorderOnly;
 
         DataContext = this;
