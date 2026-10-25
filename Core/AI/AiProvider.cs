@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 
-namespace Revbro.Core.Llm;
+namespace Revbro.Core.AI;
 
 /// <summary>Wire protocol implemented by an LLM provider.</summary>
-public enum LlmProviderProtocol
+public enum AiProviderProtocol
 {
     OpenAiCompatible,
     Anthropic,
@@ -12,12 +12,12 @@ public enum LlmProviderProtocol
 }
 
 /// <summary>Configuration for one independently addressable LLM provider.</summary>
-public sealed record LlmProviderDefinition
+public sealed record AiProviderDefinition
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required string BaseUrl { get; init; }
-    public LlmProviderProtocol Protocol { get; init; } = LlmProviderProtocol.OpenAiCompatible;
+    public AiProviderProtocol Protocol { get; init; } = AiProviderProtocol.OpenAiCompatible;
     public string? ApiKey { get; init; }
     public string? DefaultModel { get; init; }
     public bool DiscoverModels { get; init; } = true;
@@ -27,7 +27,7 @@ public sealed record LlmProviderDefinition
 }
 
 /// <summary>Model exposed by a provider and suitable for selecting in the chat UI.</summary>
-public sealed record LlmModel
+public sealed record AiModel
 {
     public required string Id { get; init; }
     public required string ProviderId { get; init; }
@@ -41,4 +41,4 @@ public sealed record LlmModel
     public override string ToString() => Value;
 }
 
-public sealed record LlmMessage(string Role, string Content);
+public sealed record AiMessage(string Role, string Content);

@@ -1,10 +1,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace Revbro.Views.Panels;
 
@@ -13,6 +15,7 @@ public sealed record ModelOption(string Value, string DisplayText, string IconPa
 public partial class ModelSelector : UserControl
 {
     private bool _isRefreshing;
+    private INotifyCollectionChanged? _itemsSubscription;
 
     private static readonly Dictionary<string, string> ProviderIcons = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -46,6 +49,28 @@ public partial class ModelSelector : UserControl
     public ModelSelector()
     {
         InitializeComponent();
+        ModelPopup.PlacementTarget = SelectorButton;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != ItemsSourceProperty)
+            return;
+
+        if (_itemsSubscription is not null)
+            _itemsSubscription.CollectionChanged -= ItemsSourceChanged;
+        _itemsSubscription = change.NewValue as INotifyCollectionChanged;
+        if (_itemsSubscription is not null)
+            _itemsSubscription.CollectionChanged += ItemsSourceChanged;
+        if (ModelPopup?.IsOpen == true)
+            RefreshModels();
+    }
+
+    private void ItemsSourceChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (ModelPopup?.IsOpen == true)
+            Dispatcher.UIThread.Post(RefreshModels);
     }
 
     private void TogglePopup(object? sender, RoutedEventArgs e)

@@ -56,11 +56,13 @@
                       VerticalAlignment="Center"/>
             </Grid>
         </Button>
-        <Popup Name="ModelPopup" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="True">
-            <Border Background="#161A21" BorderBrush="#343A46" BorderThickness="1" CornerRadius="10" Padding="6">
+        <Popup Name="ModelPopup"
+               Placement="TopEdgeAlignedLeft"
+               IsLightDismissEnabled="True">
+            <Border Background="#161A21" BorderBrush="#343A46" BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="220">
                 <StackPanel Spacing="5">
-                    <TextBox Name="SearchBox" PlaceholderText="Filter models..." TextChanged="FilterModels"/>
-                    <ListBox Name="ModelList" Classes="modelList" MaxHeight="240" SelectionChanged="SelectModel">
+                    <TextBox Name="SearchBox" PlaceholderText="Filter models..." TextChanged="FilterModels" MinHeight="30"/>
+                    <ListBox Name="ModelList" Classes="modelList" MaxHeight="240" MinHeight="32" SelectionChanged="SelectModel">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ModelOption">
                                 <StackPanel Orientation="Horizontal" Spacing="7">

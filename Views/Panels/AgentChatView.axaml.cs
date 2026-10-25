@@ -68,6 +68,12 @@ public partial class AgentChatView : UserControl
 
     private void SendMessage(object? sender, RoutedEventArgs e) => SendMessage();
 
+    private void ToggleToolActivity(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ChatMessage activity })
+            activity.IsActivityExpanded = !activity.IsActivityExpanded;
+    }
+
     private void SendMessage()
     {
         var vm = InputBox.DataContext as ChatToolViewModel ?? DataContext as ChatToolViewModel;

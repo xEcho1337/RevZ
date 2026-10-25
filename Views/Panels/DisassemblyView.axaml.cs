@@ -220,8 +220,6 @@ public partial class DisassemblyView : UserControl
             .OfType<ScrollViewer>()
             .FirstOrDefault();
 
-        Console.WriteLine(_scrollViewer);
-
         if (_scrollViewer != null)
             _scrollViewer.ScrollChanged += OnScrollChanged;
     }

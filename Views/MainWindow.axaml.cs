@@ -12,11 +12,12 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Revbro.Core;
+using Revbro.Core.Agent;
+using Revbro.Core.AI;
+using Revbro.Core.AI.MCP;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Elf.Parser;
 using Revbro.Core.Elf.Section;
-using Revbro.Core.Llm;
-using Revbro.Core.LLM;
 using Revbro.Core.Utils;
 using Revbro.Theme;
 using Revbro.Utils;
@@ -57,7 +58,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private MenuItem? _fallbackThemeMenu;
 
     public ChatToolViewModel ChatViewModel { get; } =
-        new(new LlmClient(LlmConfig.FromEnvironment()));
+        new(new AiClient(AiConfig.FromEnvironment()));
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
     public bool IsNativeMenuSupported => IsMac;
@@ -79,6 +80,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
     private Decompiler? _decompiler;
+    private readonly McpClientManager _mcp = new();
 
     public bool HasFileLoaded
     {
@@ -297,7 +299,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
             ChatViewModel.ViewModel.SetModels(models);
-            Console.WriteLine("Available free OpenCode models:");
+            Console.WriteLine("Available OpenCode Console models:");
             foreach (var model in models)
                 Console.WriteLine($"- {model}");
         }
@@ -492,6 +494,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
+        RevbroTools.SetDecompiler(decompiler);
+        _ = _mcp.ConnectRevbroAsync(decompiler.File.Path).ContinueWith(task =>
+        {
+            if (task.IsCompletedSuccessfully && task.Result)
+                Console.WriteLine("Revbro MCP server connected to OpenCode.");
+            else if (task.IsFaulted)
+                Console.WriteLine($"Unable to connect Revbro MCP server: {task.Exception?.GetBaseException().Message}");
+        }, TaskScheduler.Default);
         DecompilerView.InvertConditionals = InvertConditionals;
 
         var rootNode = new TreeNode

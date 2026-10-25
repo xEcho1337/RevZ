@@ -2,6 +2,10 @@
 using System;
 using Avalonia.X11;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Revbro.Core.AI.MCP;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Decompilation.x86;
 using Revbro.Core.Elf;
@@ -17,8 +21,24 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static async Task Main(string[] args)
     {
+        if (args.Length >= 3 && args[0] == "--mcp" && args[1] == "--binary")
+        {
+            var parser = new ElfParser(args[2]);
+            parser.TraversePipeline();
+            var decompiler = parser.GetDecompiler();
+            decompiler.Run();
+            RevbroTools.SetDecompiler(decompiler);
+
+            var host = Host.CreateApplicationBuilder(args);
+            host.Services.AddMcpServer()
+                .WithStdioServerTransport()
+                .WithTools<RevbroTools>();
+            await host.Build().RunAsync();
+            return;
+        }
+
         if (args.Length >= 2 && args[0] == "--cli")
         {
             var path = args[1];

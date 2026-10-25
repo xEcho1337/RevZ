@@ -11,6 +11,7 @@
     <UserControl.Resources>
         <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />
         <local:BoolToAlignmentConverter x:Key="BoolToAlignmentConverter" />
+        <local:InverseBoolConverter x:Key="InverseBoolConverter" />
     </UserControl.Resources>
     
     <UserControl.Styles>
@@ -76,6 +77,17 @@
             <Setter Property="Background" Value="{StaticResource Accent}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
+
+        <Style Selector="Button.toolCard">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Foreground" Value="#AAB4C3"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.toolCard:pointerover">
+            <Setter Property="Background" Value="#252B35"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -85,7 +97,7 @@
             VerticalScrollBarVisibility="Auto">
             
             <Grid RowDefinitions="*">
-                <StackPanel IsVisible="{Binding NoMessagesShown}"
+                    <StackPanel IsVisible="{Binding ViewModel.NoMessagesShown}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Spacing="10">
@@ -119,18 +131,32 @@
                 
                 <ItemsControl Name="MessagesPanel" 
                               ItemsSource="{Binding ViewModel.Messages}"
-                              IsVisible="{Binding !NoMessagesShown}">
+                              IsVisible="{Binding ViewModel.HasMessages}">
                 
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type chat:ChatMessage}">
-                            <Border Padding="10" 
-                                    CornerRadius="8" 
-                                    Margin="6" 
-                                    Background="{Binding IsUser, Converter={StaticResource BoolToBrushConverter}}" 
-                                    HorizontalAlignment="{Binding IsUser, Converter={StaticResource BoolToAlignmentConverter}}" 
-                                    MaxWidth="320">
-                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="White"/>
-                            </Border>
+                            <Grid Margin="6" HorizontalAlignment="{Binding IsUser, Converter={StaticResource BoolToAlignmentConverter}}">
+                                <Border IsVisible="{Binding IsActivity, Converter={StaticResource InverseBoolConverter}}"
+                                        Padding="10" CornerRadius="8"
+                                        Background="{Binding IsUser, Converter={StaticResource BoolToBrushConverter}}">
+                                    <local:MarkdownBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="White" IsHitTestVisible="True"/>
+                                </Border>
+                                <Border IsVisible="{Binding IsActivity}" Background="Transparent" MinWidth="150" MaxWidth="560">
+                                    <Button Classes="toolCard" Click="ToggleToolActivity" HorizontalContentAlignment="Stretch">
+                                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="Using tool:" Foreground="#718096" FontSize="12"/>
+                                                <TextBlock Text="{Binding Text}" Foreground="#AAB4C3" FontSize="12"/>
+                                            </StackPanel>
+                                            <Path Grid.Column="1" Data="M 0,0 L 4,4 L 8,0" Width="10" Height="5"
+                                                  Stroke="#9CA3AF" StrokeThickness="1.3" Stretch="Fill"
+                                                  VerticalAlignment="Center"/>
+                                            <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding ActivityDetails}" IsVisible="{Binding IsActivityExpanded}"
+                                                                  TextWrapping="Wrap" Foreground="#CBD5E1" FontFamily="{StaticResource CodeFont}" FontSize="11"/>
+                                        </Grid>
+                                    </Button>
+                                </Border>
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                     <ItemsControl.ItemsPanel>
