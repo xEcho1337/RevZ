@@ -68,6 +68,47 @@ public partial class AgentChatView : UserControl
 
     private void SendMessage(object? sender, RoutedEventArgs e) => SendMessage();
 
+    private void SelectChatSession(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatToolViewModel vm
+            || sender is not Button { Tag: ChatSessionViewModel session })
+            return;
+
+        vm.SelectSession(session);
+    }
+
+    private void CreateChat(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ChatToolViewModel vm)
+            vm.NewChat();
+    }
+
+    private void CloseChatSession(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ChatToolViewModel vm
+            && sender is Button { Tag: ChatSessionViewModel session })
+        {
+            vm.CloseSession(session);
+            e.Handled = true;
+        }
+    }
+
+    private void ShowChatList(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatToolViewModel vm || sender is not Control target)
+            return;
+
+        var menu = new ContextMenu();
+        foreach (var session in vm.Sessions)
+        {
+            var item = new MenuItem { Header = session.Title, Tag = session };
+            item.Click += (_, _) => vm.SelectSession(session);
+            menu.Items.Add(item);
+        }
+
+        menu.Open(target);
+    }
+
     private void ToggleToolActivity(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: ChatMessage activity })

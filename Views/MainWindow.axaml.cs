@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Revbro.Core;
 using Revbro.Core.Agent;
@@ -157,7 +158,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
             FirePanelStateChanged();
         }
-    }
+    } = true;
 
     public bool AnyPanelOpen => IsFunctionsOpen || IsDisassemblyOpen || IsDecompilerOpen || IsAgentOpen;
     public bool IsWorkSpaceOpen => HasFileLoaded;
@@ -192,6 +193,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        RevbroTools.FunctionChanged += OnRevbroFunctionChanged;
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
 
@@ -208,6 +210,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
+    }
+
+    private void OnRevbroFunctionChanged(string functionName)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
+                view.RefreshFunction(functionName);
+        });
     }
 
     private void InitializeThemeMenu()
@@ -495,7 +506,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
         RevbroTools.SetDecompiler(decompiler);
-        _ = _mcp.ConnectRevbroAsync(decompiler.File.Path).ContinueWith(task =>
+        _ = ConnectRevbroMcpAsync().ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully && task.Result)
                 Console.WriteLine("Revbro MCP server connected to OpenCode.");
@@ -549,6 +560,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         PopulateDisassembly(decompiler);
         DecompilerView.SetDecompiler(decompiler);
+    }
+
+    private async Task<bool> ConnectRevbroMcpAsync()
+    {
+        var endpoint = await McpHttpServer.StartAsync();
+        return await _mcp.ConnectRevbroHttpAsync(endpoint);
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)

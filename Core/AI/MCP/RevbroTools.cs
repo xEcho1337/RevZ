@@ -15,6 +15,7 @@ namespace Revbro.Core.AI.MCP;
 public class RevbroTools
 {
     private static Decompiler? _decompiler;
+    public static event Action<string>? FunctionChanged;
 
     public static void SetDecompiler(Decompiler decompiler) => _decompiler = decompiler;
 
@@ -75,13 +76,80 @@ public class RevbroTools
         var function = decompiler.Ast.GetFunctionNode(functionName);
 
         if (function is null) return $"Function '{functionName}' was not found.";
+        if (TryRenameStackVariable(decompiler, function, functionName, oldName, newName, out var stackResult))
+            return stackResult;
         if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out error))
             return error;
 
         var index = decompiler.Ast.RootNodes.IndexOf(function);
         if (index < 0) return "Function is not part of the current AST.";
         decompiler.Ast.RootNodes[index] = renamed;
+        FunctionChanged?.Invoke(functionName);
         return $"Renamed '{oldName}' to '{newName}' in function '{functionName}'.";
+    }
+
+    private static bool TryRenameStackVariable(Decompiler decompiler, Function function, string functionName,
+        string oldName, string newName, out string result)
+    {
+        result = string.Empty;
+        var renames = decompiler.StackRenames.TryGetValue(functionName, out var existing) ? existing : null;
+        var original = renames?.FirstOrDefault(pair => pair.Value == oldName).Key ?? oldName;
+        if (!original.StartsWith("stack_", StringComparison.Ordinal) || !ContainsStackName(function.Body, original))
+            return false;
+
+        if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
+        {
+            result = "The name must be a valid C identifier.";
+            return true;
+        }
+
+        var nameTaken = SymbolRenamer.IsRenameable(function, newName)
+                        || ContainsStackName(function.Body, newName)
+                        || (renames?.Any(pair => pair.Key != original && pair.Value == newName) ?? false);
+        if (nameTaken)
+        {
+            result = $"A variable named '{newName}' already exists.";
+            return true;
+        }
+
+        if (renames is null)
+            decompiler.StackRenames[functionName] = renames = [];
+        renames[original] = newName;
+        FunctionChanged?.Invoke(functionName);
+        result = $"Renamed '{oldName}' to '{newName}' in function '{functionName}'.";
+        return true;
+    }
+
+    private static bool ContainsStackName(Node node, string name)
+    {
+        if (node is StackSlot slot && StackSlot.TryGetName(slot.Address, out var direct) && direct == name)
+            return true;
+        if (node is MemAddress address && StackSlot.TryGetName(address.Value, out var memory) && memory == name)
+            return true;
+        if (node is BinaryOperation binary && StackSlot.TryGetName(binary, out var expression) && expression == name)
+            return true;
+
+        return node switch
+        {
+            Block block => block.Nodes.Any(child => ContainsStackName(child, name)),
+            VarDecl declaration => ContainsStackName(declaration.Value, name),
+            Assign assign => ContainsStackName(assign.Lhs, name) || ContainsStackName(assign.Rhs, name),
+            Condition condition => ContainsStackName(condition.Lhs, name) || ContainsStackName(condition.Rhs, name),
+            BinaryOperation binaryNode => ContainsStackName(binaryNode.Lhs, name) || ContainsStackName(binaryNode.Rhs, name),
+            IfStmt statement => ContainsStackName(statement.Condition, name)
+                                || ContainsStackName(statement.True, name)
+                                || (statement.False is not null && ContainsStackName(statement.False, name)),
+            WhileStmt loop => (loop.Condition is not null && ContainsStackName(loop.Condition, name))
+                              || ContainsStackName(loop.Body, name),
+            LogicalNot logical => ContainsStackName(logical.Value, name),
+            CallFunction call => (call.Node is not null && ContainsStackName(call.Node, name))
+                                 || call.Arguments.Any(argument => ContainsStackName(argument, name)),
+            Return ret => ret.Value is not null && ContainsStackName(ret.Value, name),
+            Goto go => ContainsStackName(go.Node, name),
+            MemAddress memoryNode => ContainsStackName(memoryNode.Value, name),
+            StackSlot slotNode => ContainsStackName(slotNode.Address, name),
+            _ => false
+        };
     }
 
     [McpServerTool]

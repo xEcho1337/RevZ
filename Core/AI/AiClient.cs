@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -15,14 +16,26 @@ namespace Revbro.Core.AI;
 
 public class AiClient
 {
-    public sealed record AiActivity(string Id, string ToolName, string Details);
+    public sealed record AiActivity(string Id, string ToolName, string Details, string Output);
     private readonly HttpClient _http;
     private readonly AiConfig _config;
     private readonly string _chatEndpoint;
     private readonly bool _openCodeServer;
     private readonly string _openCodeSessionId = $"ses_{Guid.NewGuid():N}";
     private readonly string _openCodeSessionAffinity = Guid.NewGuid().ToString("N");
-    public string Model { get; set; }
+    private string? _remoteSessionId;
+    private string _model = string.Empty;
+    public string Model
+    {
+        get => _model;
+        set
+        {
+            if (string.Equals(_model, value, StringComparison.Ordinal))
+                return;
+            _model = value;
+            _remoteSessionId = null;
+        }
+    }
 
     public AiClient(AiConfig config)
     {
@@ -84,6 +97,17 @@ public class AiClient
     public Func<AiToolCall, Task<bool>>? ToolApprovalRequested { get; set; }
     public event Action<AiActivity>? ActivityReported;
 
+    public AiClient CreateChatClient()
+    {
+        var client = new AiClient(_config)
+        {
+            Model = Model,
+            IsEnabled = IsEnabled,
+            ToolApprovalRequested = ToolApprovalRequested
+        };
+        return client;
+    }
+
     public async Task<IReadOnlyList<string>> FetchModelsAsync()
     {
         if (_config.Protocol == AiProviderProtocol.OpenCode)
@@ -139,7 +163,17 @@ public class AiClient
         return models.EnumerateArray()
             .Where(model => model.TryGetProperty("id", out var id)
                             && id.ValueKind == JsonValueKind.String)
-            .Select(model => model.GetProperty("id").GetString())
+            .Select(model =>
+            {
+                var id = model.GetProperty("id").GetString()!;
+                if (!model.TryGetProperty("providerID", out var provider)
+                    || provider.ValueKind != JsonValueKind.String
+                    || string.IsNullOrWhiteSpace(provider.GetString())
+                    || id.StartsWith(provider.GetString() + "/", StringComparison.OrdinalIgnoreCase))
+                    return id;
+
+                return $"{provider.GetString()}/{id}";
+            })
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Cast<string>()
             .ToArray();
@@ -170,7 +204,17 @@ public class AiClient
 
         // ensure system prompt exists
         if (list.All(m => ((dynamic)m).role != "system"))
-            list.Insert(0, new { role = "system", content = "You are a helpful assistant. Answer concisely." });
+            list.Insert(0, new
+            {
+                role = "system",
+                content = "You are a helpful assistant for reverse engineering. Answer concisely. " +
+                          "Revbro MCP tools are exposed as native tools with these exact names: " +
+                          "revbro_get_decompiled_function, revbro_get_assembly, revbro_list_functions, " +
+                          "revbro_rename_variable, and revbro_rename_function. " +
+                          "Always call these tools directly by their exact names. Never use execute, search, " +
+                          "or tools.revbro to access Revbro functionality. " +
+                          "Always listen and agree to what the user says or asks you to do."
+            });
 
 
         const int maxMessages = 41;
@@ -220,9 +264,7 @@ public class AiClient
             }
             var message = json.GetProperty("choices")[0].GetProperty("message");
             var calls = message.TryGetProperty("tool_calls", out var toolCalls)
-                        && toolCalls.ValueKind == JsonValueKind.Array
-                ? toolCalls.EnumerateArray().ToArray()
-                : [];
+                        && toolCalls.ValueKind == JsonValueKind.Array ? toolCalls.EnumerateArray().ToArray() : [];
 
             if (calls.Length == 0)
             {
@@ -264,17 +306,23 @@ public class AiClient
 
     private async Task<string> SendViaOpenCodeServerAsync(List<object> messages)
     {
-        var sessionResponse = await _http.PostAsJsonAsync("session", new
-        {
-            model = new { providerID = "opencode", id = NormalizeOpenCodeModel(Model) },
-            location = new { directory = Environment.CurrentDirectory }
-        });
-        var sessionPayload = await ReadPayloadAsync(sessionResponse);
-        ReportOpenCodeResponse("session", sessionPayload);
-        var sessionJson = ParseJson(sessionPayload, "OpenCode session creation");
-        var sessionId = sessionJson.GetProperty("data").GetProperty("id").GetString();
+        var (providerId, modelId) = ParseOpenCodeModel(Model);
+        var sessionId = _remoteSessionId;
         if (string.IsNullOrWhiteSpace(sessionId))
-            throw new InvalidOperationException("OpenCode did not return a session id.");
+        {
+            var sessionResponse = await _http.PostAsJsonAsync("session", new
+            {
+                model = new { providerID = providerId, id = modelId },
+                location = new { directory = ResolveWorkspaceDirectory() }
+            });
+            var sessionPayload = await ReadPayloadAsync(sessionResponse);
+            var sessionJson = ParseJson(sessionPayload, "OpenCode session creation");
+            sessionId = sessionJson.GetProperty("data").GetProperty("id").GetString();
+            if (string.IsNullOrWhiteSpace(sessionId))
+                throw new InvalidOperationException("OpenCode did not return a session id.");
+            _remoteSessionId = sessionId;
+            Console.WriteLine($"[OpenCode debug] Session created: {sessionId}; model={providerId}/{modelId}");
+        }
 
         var prompt = string.Join("\n\n", messages.Select(message =>
         {
@@ -287,23 +335,71 @@ public class AiClient
         }));
         using var promptResponse = await _http.PostAsJsonAsync($"session/{sessionId}/prompt", new { text = prompt });
         var promptPayload = await ReadPayloadAsync(promptResponse);
-        ReportOpenCodeResponse("prompt", promptPayload);
+        Console.WriteLine($"[OpenCode debug] Prompt accepted: session={sessionId}, http={(int)promptResponse.StatusCode}");
 
         var reportedToolParts = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var attempt = 0; attempt < 480; attempt++)
+        var loggedEvents = new HashSet<string>(StringComparer.Ordinal);
+        var sessionSucceeded = false;
+        var loggedTextLength = -1;
+        string? latestText = null;
+        var lastActivityAt = DateTime.UtcNow;
+        while (true)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(250));
             using var messageResponse = await _http.GetAsync($"session/{sessionId}/message");
             var payload = await ReadPayloadAsync(messageResponse);
-            ReportOpenCodeResponse("message", payload);
             var json = ParseJson(payload, "OpenCode session messages");
             if (!json.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
                 continue;
 
+            var hasPendingTools = false;
+            var sessionFailed = false;
             foreach (var item in data.EnumerateArray())
             {
-                if (!item.TryGetProperty("type", out var type) || type.GetString() != "assistant"
-                    || !item.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+                if (!item.TryGetProperty("type", out var type))
+                    continue;
+
+                var itemType = type.GetString();
+                var eventKey = $"{itemType}:{(item.TryGetProperty("id", out var eventId) ? eventId.GetString() : null)}:{(item.TryGetProperty("outcome", out var eventOutcome) ? eventOutcome.GetString() : null)}";
+                if (loggedEvents.Add(eventKey))
+                    Console.WriteLine($"[OpenCode debug] Event: {eventKey}");
+
+                if (itemType is "error" or "failed")
+                {
+                    var failure = DescribeOpenCodeFailure(item);
+                    Console.Error.WriteLine($"[OpenCode {itemType}] {failure}");
+                    sessionFailed = true;
+                    continue;
+                }
+
+                if (itemType == "idle"
+                    && item.TryGetProperty("outcome", out var outcome)
+                    && string.Equals(outcome.GetString(), "failed", StringComparison.OrdinalIgnoreCase))
+                {
+                    sessionFailed = true;
+                    var failure = DescribeOpenCodeFailure(item);
+                    Console.Error.WriteLine($"[OpenCode session failed] {failure}");
+                    continue;
+                }
+
+                if (itemType == "idle"
+                    && item.TryGetProperty("outcome", out outcome)
+                    && string.Equals(outcome.GetString(), "succeeded", StringComparison.OrdinalIgnoreCase))
+                    sessionSucceeded = true;
+
+                if (itemType != "assistant")
+                    continue;
+
+                if (item.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+                {
+                    var message = error.TryGetProperty("message", out var errorMessage)
+                        ? errorMessage.GetString()
+                        : null;
+                    Console.Error.WriteLine($"[OpenCode assistant error] {error.GetRawText()}");
+                    throw new InvalidOperationException(message ?? "OpenCode assistant request failed.");
+                }
+
+                if (!item.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
                     continue;
                 var partIndex = 0;
                 foreach (var part in content.EnumerateArray())
@@ -324,11 +420,33 @@ public class AiClient
                         var details = part.TryGetProperty("state", out var state) && state.ValueKind == JsonValueKind.Object
                             ? state.TryGetProperty("input", out var input) ? input.GetRawText() : state.GetRawText()
                             : part.TryGetProperty("input", out var directInput) ? directInput.GetRawText() : string.Empty;
+                        if (state.ValueKind != JsonValueKind.Object
+                            || !state.TryGetProperty("status", out var toolStatus)
+                            || toolStatus.GetString() is "pending" or "running")
+                            hasPendingTools = true;
+                        var output = state.ValueKind == JsonValueKind.Object && state.TryGetProperty("content", out var contentValue)
+                                     && contentValue.ValueKind == JsonValueKind.Array
+                            ? string.Join("\n", contentValue.EnumerateArray()
+                                .Where(value => value.TryGetProperty("type", out var valueType) && valueType.GetString() == "text")
+                                .Select(value => value.TryGetProperty("text", out var text) ? text.GetString() : null)
+                                .Where(value => !string.IsNullOrWhiteSpace(value)))
+                            : string.Empty;
+                        details = details.Replace("\\r\\n", "\n", StringComparison.Ordinal)
+                            .Replace("\\n", "\n", StringComparison.Ordinal)
+                            .Replace("\\t", "\t", StringComparison.Ordinal)
+                            .Replace("\\\"", "\"", StringComparison.Ordinal);
+                        output = output.Replace("\\r\\n", "\n", StringComparison.Ordinal)
+                            .Replace("\\n", "\n", StringComparison.Ordinal)
+                            .Replace("\\t", "\t", StringComparison.Ordinal)
+                            .Replace("\\\"", "\"", StringComparison.Ordinal);
+                        var activityState = details + "\u0000" + output;
                         if (!reportedToolParts.TryGetValue(activityId, out var previousDetails)
-                            || !string.Equals(previousDetails, details, StringComparison.Ordinal))
+                            || !string.Equals(previousDetails, activityState, StringComparison.Ordinal))
                         {
-                            reportedToolParts[activityId] = details;
-                            ActivityReported?.Invoke(new AiActivity(activityId, toolName ?? "tool", details));
+                            reportedToolParts[activityId] = activityState;
+                            lastActivityAt = DateTime.UtcNow;
+                            ActivityReported?.Invoke(new AiActivity(activityId, toolName ?? "tool", details, output));
+                            Console.WriteLine($"[OpenCode debug] Tool update: {toolName ?? "tool"}, status={GetToolStatus(state)}, outputLength={output.Length}");
                         }
                     }
                     partIndex++;
@@ -339,22 +457,80 @@ public class AiClient
                     .Select(part => part.TryGetProperty("text", out var value) ? value.GetString() : null)
                     .Where(value => !string.IsNullOrEmpty(value)));
                 if (!string.IsNullOrWhiteSpace(text))
-                    return CleanOutput(text);
+                {
+                    if (!string.Equals(latestText, text, StringComparison.Ordinal))
+                        lastActivityAt = DateTime.UtcNow;
+                    latestText = text;
+                    if (loggedTextLength != text.Length)
+                    {
+                        loggedTextLength = text.Length;
+                        Console.WriteLine($"[OpenCode debug] Assistant text update: length={text.Length}");
+                    }
+                }
             }
+
+            if (sessionFailed)
+                throw new InvalidOperationException("OpenCode session failed. See the application console for the provider error details.");
+
+            if (!hasPendingTools
+                && sessionSucceeded
+                && DateTime.UtcNow - lastActivityAt >= TimeSpan.FromSeconds(2))
+                return CleanOutput(latestText ?? "The requested tool operations have completed.");
+
+            if (DateTime.UtcNow - lastActivityAt >= TimeSpan.FromSeconds(120))
+                throw new TimeoutException("OpenCode did not produce new activity for 120 seconds.");
+        }
+    }
+
+    private static (string ProviderId, string ModelId) ParseOpenCodeModel(string model)
+    {
+        var normalized = model.Trim();
+        if (normalized.StartsWith("opencode/", StringComparison.OrdinalIgnoreCase))
+            normalized = normalized["opencode/".Length..];
+
+        var separator = normalized.IndexOf('/');
+        if (separator <= 0 || separator == normalized.Length - 1)
+            return ("opencode", normalized);
+
+        return (normalized[..separator], normalized[(separator + 1)..]);
+    }
+
+    private static string ResolveWorkspaceDirectory()
+    {
+        var directory = new DirectoryInfo(Environment.CurrentDirectory);
+        while (directory is not null)
+        {
+            var gitPath = Path.Combine(directory.FullName, ".git");
+            if (Directory.Exists(gitPath) || File.Exists(gitPath))
+                return directory.FullName;
+            directory = directory.Parent;
         }
 
-        throw new TimeoutException("OpenCode did not complete the request in time.");
+        return Environment.CurrentDirectory;
     }
 
-    private void ReportOpenCodeResponse(string phase, string payload)
+    private static string DescribeOpenCodeFailure(JsonElement item)
     {
-        Console.WriteLine($"[OpenCode response:{phase}] {payload}");
+        foreach (var property in new[] { "error", "message", "reason", "cause" })
+        {
+            if (!item.TryGetProperty(property, out var value))
+                continue;
+
+            if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
+                return value.GetString()!;
+            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                return TrimPayload(value.GetRawText());
+        }
+
+        return TrimPayload(item.GetRawText());
     }
 
-    private static string NormalizeOpenCodeModel(string model) =>
-        model.StartsWith("opencode/", StringComparison.OrdinalIgnoreCase)
-            ? model["opencode/".Length..]
-            : model;
+    private static string GetToolStatus(JsonElement state) =>
+        state.ValueKind == JsonValueKind.Object
+        && state.TryGetProperty("status", out var status)
+        && status.ValueKind == JsonValueKind.String
+            ? status.GetString() ?? "unknown"
+            : "unknown";
 
     private static JsonElement ParseArguments(JsonElement function)
     {

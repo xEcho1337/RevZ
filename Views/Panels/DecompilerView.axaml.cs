@@ -82,6 +82,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _decompiler = decompiler;
         _sources.Clear();
         _stackRenames.Clear();
+        _decompiler.StackRenames.Clear();
         ClearTabs();
 
         var defaultFunction = decompiler.File.Functions.FirstOrDefault(
@@ -139,6 +140,17 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         OpenTab(name, source);
     }
 
+    public void RefreshFunction(string name)
+    {
+        if (_decompiler is null)
+            return;
+
+        _sources.Remove(name);
+        var tab = Tabs.FirstOrDefault(item => item.Name == name);
+        if (tab is not null)
+            tab.Document.Text = BuildFunctionSource(name);
+    }
+
     private string BuildFunctionSource(string name)
     {
         if (_decompiler is null)
@@ -152,7 +164,13 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         {
             var builder = new SourceCodeBuilder
             {
-                Settings = new SourceCodeBuilderSettings { InvertConditionals = InvertConditionals },
+                Settings = new SourceCodeBuilderSettings
+                {
+                    InvertConditionals = InvertConditionals,
+                    StackRenames = _decompiler.StackRenames.TryGetValue(name, out var stackRenames)
+                        ? stackRenames
+                        : null
+                },
                 CIntTypes = _decompiler.File.Architecture switch
                 {
                     ElfArch.x86 => CTypes.IntTypesX86,
@@ -437,6 +455,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             var original = renames.FirstOrDefault(x => x.Value == oldName).Key;
             if (string.IsNullOrEmpty(original)) original = oldName;
             renames[original] = newName;
+            if (!_decompiler.StackRenames.TryGetValue(SelectedTab.Name, out var sharedRenames))
+                _decompiler.StackRenames[SelectedTab.Name] = sharedRenames = [];
+            sharedRenames[original] = newName;
         }
         else
         {

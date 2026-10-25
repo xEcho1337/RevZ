@@ -56,10 +56,10 @@ The server password is read from `OPENCODE_PASSWORD` or OpenCode's
 `~/.config/opencode/service.json`; the service URL can be obtained with
 `opencode service status`.
 
-When a binary is loaded, Revbro registers its local MCP server with the
-running OpenCode service. The server exposes decompilation, assembly,
-function listing, and rename tools. It is launched using the same Revbro
-executable with `--mcp --binary <path>` and communicates over stdio.
+When a binary is loaded, Revbro starts a persistent local HTTP MCP server and
+registers it with the running OpenCode service automatically. The server keeps
+the active decompiler state and exposes decompilation, assembly, function
+listing, and rename tools.
 
 For multiple providers, use `REVBRO_LLM_PROVIDERS` or point
 `REVBRO_LLM_PROVIDERS_FILE` at a JSON file:

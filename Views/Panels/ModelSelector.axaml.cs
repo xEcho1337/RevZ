@@ -79,8 +79,12 @@ public partial class ModelSelector : UserControl
         if (ModelPopup.IsOpen)
         {
             UpdateButtonText();
-            SearchBox.Focus();
             RefreshModels();
+            Dispatcher.UIThread.Post(() =>
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+            }, DispatcherPriority.Input);
         }
     }
 

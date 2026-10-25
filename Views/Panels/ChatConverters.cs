@@ -11,7 +11,7 @@ namespace Revbro.Views.Panels
         public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
             var isUser = value as bool? ?? false;
-            return isUser ? new SolidColorBrush(Color.Parse("#3B82F6")) : new SolidColorBrush(Color.Parse("#2D2D2D"));
+            return isUser ? new SolidColorBrush(Color.Parse("#3B82F6")) : new SolidColorBrush(Colors.Transparent);
         }
 
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

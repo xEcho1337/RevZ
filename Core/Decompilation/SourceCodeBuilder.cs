@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
@@ -15,6 +16,7 @@ public class SourceCodeBuilderSettings
 {
     public bool PreferStdintTypes { get; init; }
     public bool InvertConditionals { get; init; }
+    public IReadOnlyDictionary<string, string>? StackRenames { get; init; }
 }
 
 public class SourceCodeBuilder
@@ -24,6 +26,11 @@ public class SourceCodeBuilder
     public required ImmutableArray<string?> CIntTypes { get; init; }
 
     private readonly StringBuilder _buf = new();
+
+    private string RenameStackName(string name)
+        => Settings.StackRenames is not null && Settings.StackRenames.TryGetValue(name, out var replacement)
+            ? replacement
+            : name;
 
     private void Write(string text, int indent)
     {
@@ -113,7 +120,7 @@ public class SourceCodeBuilder
             case AST.BinaryOperation v:
                 if (StackSlot.TryGetName(v, out var stackName))
                 {
-                    Write(stackName, i);
+                    Write(RenameStackName(stackName), i);
                     break;
                 }
 
@@ -269,7 +276,7 @@ public class SourceCodeBuilder
             case MemAddress v:
                 if (StackSlot.TryGetIndexedName(v.Value, out var indexedStackName, out var index))
                 {
-                    Write(indexedStackName, i);
+                    Write(RenameStackName(indexedStackName), i);
                     Write("[", 0);
                     Print(index, 0, true);
                     Write("]", 0);
@@ -278,7 +285,7 @@ public class SourceCodeBuilder
 
                 if (StackSlot.TryGetName(v.Value, out var memStackSlotName))
                 {
-                    Write(memStackSlotName, i);
+                    Write(RenameStackName(memStackSlotName), i);
                     break;
                 }
 
@@ -293,7 +300,7 @@ public class SourceCodeBuilder
 
             case StackSlot v:
                 if (StackSlot.TryGetName(v.Address, out var stackSlotName))
-                    Write(stackSlotName, i);
+                    Write(RenameStackName(stackSlotName), i);
                 else
                     Print(v.Address, i, inline);
                 break;

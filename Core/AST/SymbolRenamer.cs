@@ -97,12 +97,12 @@ public static class SymbolRenamer
     private static Node Replace(Node node, Symbol oldSymbol, Symbol replacement)
         => node switch
         {
-            Identifier id when ReferenceEquals(id.Symbol, oldSymbol) => id with
+            Identifier id when SameSymbol(id.Symbol, oldSymbol) => id with
             {
                 Symbol = replacement
             },
             VarDecl decl => decl with {
-                Symbol = ReferenceEquals(decl.Symbol, oldSymbol) ? replacement : decl.Symbol,
+                Symbol = SameSymbol(decl.Symbol, oldSymbol) ? replacement : decl.Symbol,
                 Value = Replace(decl.Value, oldSymbol, replacement)
                 
             },
@@ -138,7 +138,7 @@ public static class SymbolRenamer
             },
             CallFunction call => call with
             {
-                Result = ReferenceEquals(call.Result, oldSymbol) ? replacement : call.Result,
+                Result = call.Result is not null && SameSymbol(call.Result, oldSymbol) ? replacement : call.Result,
                 Node = call.Node == null ? null : Replace(call.Node, oldSymbol, replacement),
                 Arguments = call.Arguments.Select(a => Replace(a, oldSymbol, replacement)).ToImmutableArray()
             },
@@ -161,4 +161,7 @@ public static class SymbolRenamer
             Block nested => ReplaceBlock(nested, oldSymbol, replacement),
             _ => node
         };
+
+    private static bool SameSymbol(Symbol left, Symbol right)
+        => ReferenceEquals(left, right) || left.Equals(right);
 }
