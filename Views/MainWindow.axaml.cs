@@ -211,6 +211,32 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
     }
+    
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        FitToScreen();
+    }
+
+    private void FitToScreen()
+    {
+        if (WindowState != WindowState.Normal) return;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+
+        var scale = screen.Scaling;
+        var area = screen.WorkingArea;
+
+        var maxW = area.Width / scale * 0.95;
+        var maxH = area.Height / scale * 0.95;
+
+        var w = Math.Max(MinWidth, Math.Min(Width, maxW));
+        var h = Math.Max(MinHeight, Math.Min(Height, maxH));
+
+        Width = w;
+        Height = h;
+        Position = new PixelPoint(area.X + (int)((area.Width - w * scale) / 2), area.Y + (int)((area.Height - h * scale) / 2));
+    }
 
     private void OnRevbroFunctionChanged(string functionName)
     {
