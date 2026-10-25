@@ -30,6 +30,12 @@ public class RevbroTools
 
         var builder = new SourceCodeBuilder
         {
+            Settings = new SourceCodeBuilderSettings
+            {
+                StackRenames = decompiler.StackRenames.TryGetValue(functionName, out var stackRenames)
+                    ? stackRenames
+                    : null
+            },
             CIntTypes = decompiler.File.Architecture switch
             {
                 ElfArch.x86 => CTypes.IntTypesX86,
