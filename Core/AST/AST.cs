@@ -52,6 +52,36 @@ public record StackSlot(Node Address) : Node
         return true;
     }
 
+    public static bool TryGetIndexedName(Node address, out string name, out Node index)
+    {
+        name = string.Empty;
+        index = null!;
+
+        if (address is not BinaryOperation
+            {
+                Op: var op,
+                Lhs: var prefix,
+                Rhs: NumberLiteral { Number: var displacement }
+            }
+            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
+                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub)
+            || !TryGetStackBaseAndIndex(prefix, out var baseAddress, out index)
+            || !ContainsDynamicTerm(index))
+        {
+            return false;
+        }
+
+        var stackDisplacement = op == Revbro.Core.IR.BinaryOperation.Operator.Sub
+            ? unchecked(-displacement)
+            : displacement;
+        return TryGetName(
+            new BinaryOperation(
+                Revbro.Core.IR.BinaryOperation.Operator.Add,
+                baseAddress,
+                new NumberLiteral(stackDisplacement)),
+            out name);
+    }
+
     private static bool TryGetOffset(Node address, out long offset)
     {
         if (address is Identifier { Symbol.Name: var baseName }
@@ -80,6 +110,62 @@ public record StackSlot(Node Address) : Node
             : displacement;
         return true;
     }
+
+    private static bool TryGetStackBaseAndIndex(
+        Node address,
+        out Identifier baseAddress,
+        out Node index)
+    {
+        if (address is Identifier identifier && IsStackBase(identifier.Symbol.Name))
+        {
+            baseAddress = identifier;
+            index = new NumberLiteral(0);
+            return true;
+        }
+
+        if (address is not BinaryOperation
+            {
+                Op: var op,
+                Lhs: var lhs,
+                Rhs: var rhs
+            }
+            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
+                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub))
+        {
+            baseAddress = null!;
+            index = null!;
+            return false;
+        }
+
+        if (TryGetStackBaseAndIndex(lhs, out baseAddress, out var lhsIndex))
+        {
+            index = lhsIndex is NumberLiteral { Number: 0 }
+                ? op == Revbro.Core.IR.BinaryOperation.Operator.Add
+                    ? rhs
+                    : new BinaryOperation(op, lhsIndex, rhs)
+                : new BinaryOperation(op, lhsIndex, rhs);
+            return true;
+        }
+
+        if (op == Revbro.Core.IR.BinaryOperation.Operator.Add
+            && TryGetStackBaseAndIndex(rhs, out baseAddress, out var rhsIndex))
+        {
+            index = rhsIndex is NumberLiteral { Number: 0 } ? lhs : new BinaryOperation(op, lhs, rhsIndex);
+            return true;
+        }
+
+        baseAddress = null!;
+        index = null!;
+        return false;
+    }
+
+    private static bool ContainsDynamicTerm(Node node)
+        => node switch
+        {
+            NumberLiteral => false,
+            BinaryOperation v => ContainsDynamicTerm(v.Lhs) || ContainsDynamicTerm(v.Rhs),
+            _ => true,
+        };
 
     private static bool IsStackBase(string name)
         => name is "rsp" or "rbp"

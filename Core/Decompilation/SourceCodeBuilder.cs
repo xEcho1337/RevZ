@@ -67,16 +67,13 @@ public class SourceCodeBuilder
                 {
                     if (v.Signed != null)
                         return $"{(v.Signed.Value ? "" : "u")}int{v.Size * 8}_t";
-                    else
-                        return $"number{v.Size * 8}_t";
+                    return $"number{v.Size * 8}_t";
                 }
-                else
-                {
-                    if (v.Signed != null)
-                        return $"{(v.Signed.Value ? "" : "unsigned ") + CIntTypes[v.Size]}";
-                    else
-                        return $"@{CIntTypes[v.Size]}";
-                }
+
+                if (v.Signed != null)
+                    return $"{(v.Signed.Value ? "" : "unsigned ") + CIntTypes[v.Size]}";
+                
+                return $"@{CIntTypes[v.Size]}";
             case BooleanType:
                 return "bool";
             case PointerType v:
@@ -270,6 +267,15 @@ public class SourceCodeBuilder
                 break;
 
             case MemAddress v:
+                if (StackSlot.TryGetIndexedName(v.Value, out var indexedStackName, out var index))
+                {
+                    Write(indexedStackName, i);
+                    Write("[", 0);
+                    Print(index, 0, true);
+                    Write("]", 0);
+                    break;
+                }
+
                 if (StackSlot.TryGetName(v.Value, out var memStackSlotName))
                 {
                     Write(memStackSlotName, i);
