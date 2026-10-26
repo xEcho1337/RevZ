@@ -123,7 +123,7 @@ public sealed class MarkdownBlock : SelectableTextBlock
         {
             FontWeight = bold || heading ? FontWeight.Bold : FontWeight.Normal,
             FontSize = size > 0 ? size : 13,
-            Foreground = code ? new SolidColorBrush(Color.Parse("#93C5FD")) : Foreground
+            Foreground = code ? UiBrushes.Get("CodeInline") : Foreground
         };
         Inlines?.Add(run);
     }

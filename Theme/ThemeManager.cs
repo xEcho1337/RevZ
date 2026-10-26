@@ -4,9 +4,7 @@ namespace RevZ.Theme;
 
 public static class ThemeManager
 {
-    private static DecompilerTheme _current = Themes.GitHubDark;
-
-    public static DecompilerTheme Current => _current;
+    public static DecompilerTheme Current { get; private set; } = Themes.GitHubDark;
 
     public static event Action? ThemeChanged;
 
@@ -14,10 +12,10 @@ public static class ThemeManager
     {
         ArgumentNullException.ThrowIfNull(theme);
 
-        if (ReferenceEquals(_current, theme) || _current.Name == theme.Name)
+        if (ReferenceEquals(Current, theme) || Current.Name == theme.Name)
             return;
 
-        _current = theme;
+        Current = theme;
         ThemeChanged?.Invoke();
     }
 }

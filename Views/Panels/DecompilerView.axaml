@@ -4,26 +4,7 @@
              xmlns:panels="using:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.DecompilerView"
              x:DataType="panels:DecompilerView"
-             Background="{StaticResource Third}" Foreground="White">
-
-    <UserControl.Styles>
-        <Style Selector="Button.CloseTabButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#8B949E"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Button.CloseTabButton:pointerover">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#343941"/>
-        </Style>
-        <Style Selector="Button.CloseTabButton:pointerover Path">
-            <Setter Property="Stroke" Value="White"/>
-        </Style>
-    </UserControl.Styles>
+             Background="{StaticResource Third}" Foreground="{StaticResource TextPrimary}">
 
     <Grid RowDefinitions="Auto,*">
         <!-- Tab Strip -->
@@ -69,7 +50,7 @@
                                         <Path Data="M 3,3 L 15,15 M 15,3 L 3,15"
                                               Width="8"
                                               Height="8"
-                                              Stroke="White"
+                                              Stroke="{StaticResource TextPrimary}"
                                               StrokeThickness="1.5"
                                               Stretch="Fill"/>
                                     </Button>
@@ -87,7 +68,7 @@
                        AttachedToVisualTree="OnDecompilerEditorAttached"
                        DetachedFromVisualTree="OnDecompilerEditorDetached"
                        Background="Transparent"
-                       Foreground="#d4d4d4"
+                       Foreground="{StaticResource TextPrimary}"
                        IsReadOnly="False"
                        LineNumbersMargin="20,0"
                        Padding="20,0,0,0"

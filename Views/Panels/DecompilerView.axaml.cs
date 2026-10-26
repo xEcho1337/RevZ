@@ -627,8 +627,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
 public class TabData(string name, TextDocument document) : INotifyPropertyChanged
 {
-    private static readonly SolidColorBrush TabActiveBg = new(Color.Parse("#0D1117"));
-    private static readonly SolidColorBrush TabInactiveBg = new(Color.Parse("#161B22"));
+    private static IBrush TabActiveBg => UiBrushes.Get("Third");
+    private static IBrush TabInactiveBg => UiBrushes.Get("TabInactiveBg");
 
     public string Name { get; set; } = name;
     public TextDocument Document { get; set; } = document;

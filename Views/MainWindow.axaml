@@ -16,160 +16,8 @@
         Title="RevZ">
     <Window.Resources>
         <NativeMenu x:Key="ThemeMenu" />
-        <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#161B22"/>
-        <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#30363D"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="Transparent"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#D4D4D4"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1C2128"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#23262D"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#808B98"/>
-        <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#C9D1D9"/>
-        <SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="#9A9A9A"/>
-        <SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="#FFFFFF"/>
     </Window.Resources>
-    <Window.Styles>
-        <Style Selector="Border.TopPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-        </Style>
 
-        <Style Selector="Border.BottomPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,1,0,0"/>
-        </Style>
-
-        <Style Selector="Button.TitleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="CornerRadius" Value="0"/>
-        </Style>
-        <Style Selector="Button.ToolButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="CornerRadius" Value="5"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="MinHeight" Value="28"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="CornerRadius" Value="5"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu > MenuItem">
-            <Setter Property="Margin" Value="2,2"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Border#PART_LayoutRoot">
-            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem:pressed /template/ Border#PART_LayoutRoot">
-            <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ TextBlock#PART_InputGestureText">
-            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Path#PART_ChevronPath">
-            <Setter Property="Fill" Value="{StaticResource TextPrimary}"/>
-        </Style>
-
-        <Style Selector="Menu.FallbackMenu MenuItem /template/ Popup#PART_Popup Border">
-            <Setter Property="Background" Value="{StaticResource Secondary}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
-        </Style>
-        
-        <Style Selector="Button.SmallButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="5,0"/>
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="Width" Value="24"/>
-            <Setter Property="CornerRadius" Value="5"/>
-        </Style>
-
-        <Style Selector="Button.SmallButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
-        </Style>
-
-        <Style Selector="Button.CloseButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#E81123"/>
-        </Style>
-
-        <Style Selector="Button.Compact">
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="Width" Value="370"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="CornerRadius" Value="5"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
-
-        <Style Selector="Button.Compact:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#181B21"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-        </Style>
-
-        <Style Selector="TreeView">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
-        </Style>
-
-        <Style Selector="TreeViewItem">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="MinHeight" Value="24"/>
-            <Setter Property="Padding" Value="0"/>
-        </Style>
-
-        <Style Selector="TreeViewItem:pointerover">
-            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
-        </Style>
-
-        <Style Selector="TreeViewItem:selected">
-            <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
-        </Style>
-
-        <Style Selector="Border.RightPanel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
-        </Style>
-    </Window.Styles>
     
     <NativeMenu.Menu>
         <NativeMenu>
@@ -198,7 +46,7 @@
     <Border x:Name="WindowChrome" 
             ClipToBounds="True"
             BorderThickness="0" 
-            Background="#0E1116">
+            Background="{StaticResource AppBackground}">
         <Panel>
             <DockPanel LastChildFill="True">
                 <Grid RowDefinitions="32,Auto,*,32">
@@ -244,7 +92,7 @@
                         <TextBlock Grid.Column="1"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="White"
+                                   Foreground="{StaticResource TextPrimary}"
                                    FontSize="12"
                                    Text="{Binding TitleBarText}"/>
     
@@ -321,7 +169,7 @@
                     </Border>
     
                     <!-- Content Area -->
-                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="#0d1116" DragDrop.AllowDrop="True">
+                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="{StaticResource AppBackground}" DragDrop.AllowDrop="True">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{Binding FunctionsColWidth}" 
                                               MinWidth="{Binding FunctionsPanelMinWidth}"/>

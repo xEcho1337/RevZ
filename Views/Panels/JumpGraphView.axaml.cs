@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using RevZ.Core;
+using RevZ.Theme;
 
 namespace RevZ.Views.Panels;
 
@@ -25,9 +26,9 @@ public partial class JumpGraphView : UserControl
     private const double SourceDotRadius = 2.5;
     private const double DefaultDesiredWidth = 38.0;
 
-    private static readonly IBrush UnconditionalBrush = new SolidColorBrush(Color.Parse("#569CD6"));
-    private static readonly IBrush ForwardBrush = new SolidColorBrush(Color.Parse("#4EC9B0"));
-    private static readonly IBrush BackwardBrush = new SolidColorBrush(Color.Parse("#CE625F"));
+    private static IBrush UnconditionalBrush => UiBrushes.Get("CodeType");
+    private static IBrush ForwardBrush => UiBrushes.Get("CodeRegister");
+    private static IBrush BackwardBrush => UiBrushes.Get("CodeBranch");
 
     private static readonly Pen UnconditionalPen = new(UnconditionalBrush, 1.5);
     private static readonly Pen ForwardPen = new(ForwardBrush, 1.5);

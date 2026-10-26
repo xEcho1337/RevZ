@@ -8,43 +8,25 @@
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
              <Application.Resources>
+                 <ResourceDictionary>
+                     <ResourceDictionary.MergedDictionaries>
+                         <ResourceInclude Source="avares://RevZ/Styles/Colors.axaml"/>
+                     </ResourceDictionary.MergedDictionaries>
+
                  <FontFamily x:Key="CodeFont">avares://RevZ/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
-                 
-                 <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
-                 <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
-                 <SolidColorBrush x:Key="TextAccent" Color="#58a6ff"/>
-                 <SolidColorBrush x:Key="WindowBorder" Color="#333740"/>
-                 <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
-                 <SolidColorBrush x:Key="SurfaceHover" Color="#1c1f26"/>
-                 <SolidColorBrush x:Key="SurfaceSelected" Color="#1c2128"/>
-                 <SolidColorBrush x:Key="Secondary" Color="#010409"/>
-                 <SolidColorBrush x:Key="Third" Color="#0d1117"/>
-                 
-                 <SolidColorBrush x:Key="TextSecondary" Color="#9a9a9a"/>
-                 <SolidColorBrush x:Key="Surface" Color="#121212"/>
-                 <SolidColorBrush x:Key="Accent" Color="#007acc"/>
-                 <SolidColorBrush x:Key="Comment" Color="#6A9955"></SolidColorBrush>
-                 <SolidColorBrush x:Key="OpenFileHover" Color="#2893df"/>
-                 <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
-                 <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>
-                 <SolidColorBrush x:Key="TabHoverBg" Color="#1C2128"/>
-    
+
                  <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
-                     <TextBlock Text="{Binding Name}" 
-                                Foreground="#4EC9B0" 
+                     <TextBlock Text="{Binding Name}"
+                                Foreground="{StaticResource CodeRegister}"
                                 VerticalAlignment="Center"/>
                  </DataTemplate>
 
                  <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
-                     <TextBlock Text="{Binding Value}" 
-                                Foreground="#B5CEA8" 
+                     <TextBlock Text="{Binding Value}"
+                                Foreground="{StaticResource CodeImmediate}"
                                 VerticalAlignment="Center"/>
                  </DataTemplate>
-    
-                 <SolidColorBrush x:Key="CodeType" Color="#569CD6"/>
-                 <SolidColorBrush x:Key="CodeFunc" Color="#DCDCAA"/>
-                 <SolidColorBrush x:Key="CodeBraces" Color="#FFD700"/>
-                 <SolidColorBrush x:Key="CodeCall" Color="#C586C0"/>
+                 </ResourceDictionary>
              </Application.Resources>
              <Application.DataTemplates>
         <local:ViewLocator/>
@@ -56,23 +38,10 @@
              <NativeMenuItem Header="Settings…" Click="AppSettings_OnClick" />
          </NativeMenu>
      </NativeMenu.Menu>
-         
+
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
-
-        <Style Selector="TextBox.chatInput /template/ TextPresenter,
-                       TextBox.chatInput:pointerover /template/ TextPresenter,
-                       TextBox.chatInput:focus /template/ TextPresenter,
-                       TextBox.chatInput:pressed /template/ TextPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-        </Style>
-        <Style Selector="TextBox.chatInput /template/ Border#border,
-                       TextBox.chatInput:pointerover /template/ Border#border,
-                       TextBox.chatInput:focus /template/ Border#border,
-                       TextBox.chatInput:pressed /template/ Border#border">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-        </Style>
+        <StyleInclude Source="avares://RevZ/Styles/Controls.axaml" />
     </Application.Styles>
 </Application>

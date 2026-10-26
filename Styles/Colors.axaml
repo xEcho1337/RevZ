@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Shared application palette. Keep component styles free from raw color values. -->
+    <SolidColorBrush x:Key="AppBackground" Color="#0D1116"/>
+    <SolidColorBrush x:Key="Secondary" Color="#010409"/>
+    <SolidColorBrush x:Key="Third" Color="#0D1117"/>
+    <SolidColorBrush x:Key="Surface" Color="#121212"/>
+    <SolidColorBrush x:Key="SurfaceElevated" Color="#161B22"/>
+    <SolidColorBrush x:Key="SurfaceControl" Color="#181B21"/>
+    <SolidColorBrush x:Key="SurfaceModel" Color="#161A21"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#1C1F26"/>
+    <SolidColorBrush x:Key="SurfaceSelected" Color="#1C2128"/>
+    <SolidColorBrush x:Key="SurfaceHoverStrong" Color="#252B35"/>
+    <SolidColorBrush x:Key="SurfacePressed" Color="#2D3440"/>
+    <SolidColorBrush x:Key="SurfaceCloseHover" Color="#343941"/>
+
+    <SolidColorBrush x:Key="TextPrimary" Color="#D4D4D4"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#9A9A9A"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
+    <SolidColorBrush x:Key="TextTertiary" Color="#9CA3AF"/>
+    <SolidColorBrush x:Key="TextModel" Color="#D1D5DB"/>
+    <SolidColorBrush x:Key="TextTool" Color="#AAB4C3"/>
+    <SolidColorBrush x:Key="TextLight" Color="#E6EDF3"/>
+    <SolidColorBrush x:Key="TextAccent" Color="#58A6FF"/>
+    <SolidColorBrush x:Key="TextPlaceholder" Color="#6B7280"/>
+    <SolidColorBrush x:Key="TextKeyboard" Color="#808B98"/>
+
+    <SolidColorBrush x:Key="BorderWindow" Color="#333740"/>
+    <SolidColorBrush x:Key="BorderSubtle" Color="#23262D"/>
+    <SolidColorBrush x:Key="BorderTab" Color="#30363D"/>
+    <SolidColorBrush x:Key="BorderModel" Color="#343A46"/>
+    <SolidColorBrush x:Key="BorderTool" Color="#3A3A3A"/>
+    <SolidColorBrush x:Key="BorderGuide" Color="#404040"/>
+
+    <SolidColorBrush x:Key="Accent" Color="#007ACC"/>
+    <SolidColorBrush x:Key="AccentOpenFile" Color="#2893DF"/>
+    <SolidColorBrush x:Key="Success" Color="#238636"/>
+    <SolidColorBrush x:Key="SuccessBorder" Color="#2EA043"/>
+    <SolidColorBrush x:Key="Danger" Color="#E81123"/>
+    <SolidColorBrush x:Key="DangerHover" Color="#DA3633"/>
+
+    <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
+    <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>
+    <SolidColorBrush x:Key="TabHoverBg" Color="#1C2128"/>
+
+    <SolidColorBrush x:Key="CodeComment" Color="#6A9955"/>
+    <SolidColorBrush x:Key="CodeType" Color="#569CD6"/>
+    <SolidColorBrush x:Key="CodeFunc" Color="#DCDCAA"/>
+    <SolidColorBrush x:Key="CodeBraces" Color="#FFD700"/>
+    <SolidColorBrush x:Key="CodeCall" Color="#C586C0"/>
+    <SolidColorBrush x:Key="CodeRegister" Color="#4EC9B0"/>
+    <SolidColorBrush x:Key="CodeImmediate" Color="#B5CEA8"/>
+    <SolidColorBrush x:Key="CodeAddress" Color="#AAD2DC"/>
+    <SolidColorBrush x:Key="CodeLabel" Color="#B5CEFF"/>
+    <SolidColorBrush x:Key="CodeBranch" Color="#CE625F"/>
+    <SolidColorBrush x:Key="CodeDim" Color="#444444"/>
+    <SolidColorBrush x:Key="CodeInline" Color="#93C5FD"/>
+
+    <SolidColorBrush x:Key="SelectionUser" Color="#55FFFFFF"/>
+    <SolidColorBrush x:Key="SelectionAssistant" Color="#553B82F6"/>
+    <SolidColorBrush x:Key="HighlightSubtle" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="Highlight" Color="#24FFFFFF"/>
+
+    <!-- Fluent menu resource overrides -->
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#161B22"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#30363D"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="Transparent"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#D4D4D4"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1C2128"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#23262D"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#808B98"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#C9D1D9"/>
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="#9A9A9A"/>
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="#FFFFFF"/>
+</ResourceDictionary>

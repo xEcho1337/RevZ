@@ -2,44 +2,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.ModelSelector">
-    <UserControl.Styles>
-        <Style Selector="Button.selectorButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="6,0"/>
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="MinWidth" Value="92"/>
-            <Setter Property="MaxWidth" Value="280"/>
-            <Setter Property="Foreground" Value="#9CA3AF"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        </Style>
-        <Style Selector="Button.selectorButton:pointerover">
-            <Setter Property="Background" Value="#252B35"/>
-            <Setter Property="Foreground" Value="#D1D5DB"/>
-        </Style>
-
-        <Style Selector="ListBox.modelList">
-            <Setter Property="Background" Value="#161A21"/>
-            <Setter Property="Foreground" Value="#D1D5DB"/>
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
-
-        <Style Selector="ListBox.modelList ListBoxItem">
-            <Setter Property="Background" Value="#161A21"/>
-            <Setter Property="Padding" Value="6,4"/>
-        </Style>
-
-        <Style Selector="ListBox.modelList ListBoxItem:pointerover">
-            <Setter Property="Background" Value="#252B35"/>
-        </Style>
-    </UserControl.Styles>
     <Grid>
         <Button Name="SelectorButton" Classes="selectorButton" Click="TogglePopup">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                <Border Grid.Column="0" Background="#D1D5DB" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
+                <Border Grid.Column="0" Background="{StaticResource TextModel}" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
                     <Svg Path="/Assets/Icons/opencode.svg" Width="12" Height="12"/>
                 </Border>
-                <TextBlock Grid.Column="1" Text="/" Foreground="#6B7280" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
                 <TextBlock Name="SelectedModelText"
                            Grid.Column="2"
                            Text="Choose a model"
@@ -50,7 +19,7 @@
                       Grid.Column="3"
                       Width="10"
                       Height="5"
-                      Stroke="#9CA3AF"
+                      Stroke="{StaticResource TextTertiary}"
                       StrokeThickness="1.3"
                       Stretch="Fill"
                       VerticalAlignment="Center"/>
@@ -61,8 +30,8 @@
                IsLightDismissEnabled="True"
                HorizontalOffset="0"
                VerticalOffset="-6">
-            <Border Background="#161A21"
-                    BorderBrush="#343A46"
+            <Border Background="{StaticResource SurfaceModel}"
+                    BorderBrush="{StaticResource BorderModel}"
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="6"
@@ -80,10 +49,10 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ModelOption">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <Border Background="#D1D5DB" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
+                                    <Border Background="{StaticResource TextModel}" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
                                         <Svg Path="{Binding IconPath}" Width="10" Height="10"/>
                                     </Border>
-                                    <TextBlock Text="/" Foreground="#6B7280" VerticalAlignment="Center"/>
+                                    <TextBlock Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </DataTemplate>

@@ -3,6 +3,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using System.Globalization;
 using Avalonia.Layout;
+using RevZ.Theme;
 
 namespace RevZ.Views.Panels
 {
@@ -11,9 +12,7 @@ namespace RevZ.Views.Panels
         public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
             var isUser = value as bool? ?? false;
-            return isUser
-                ? new SolidColorBrush(Color.Parse("#0D1117"))
-                : new SolidColorBrush(Color.Parse("#161B22"));
+            return isUser ? UiBrushes.Get("Third") : UiBrushes.Get("TabInactiveBg");
         }
 
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
