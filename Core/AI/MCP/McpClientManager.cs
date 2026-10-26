@@ -15,15 +15,23 @@ public sealed class McpClientManager
     private static bool ConfigureOpenCode(string endpoint)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var path = Environment.GetEnvironmentVariable("OPENCODE_CONFIG")
-                   ?? Path.Combine(home, ".config", "opencode", "opencode.jsonc");
+        var envConfig = Environment.GetEnvironmentVariable("OPENCODE_CONFIG");
+        var path = Path.Combine(home, ".config", "opencode", "opencode.jsonc");
+        var altPath = Path.Combine(home, ".config", "opencode", "opencode.json");
+
+        var actualPath = path;
+
+        if (envConfig != null) actualPath = envConfig;
+        else if (File.Exists(altPath)) actualPath = altPath;
+        
         try
         {
-            var config = File.Exists(path) ? File.ReadAllText(path) : "{}";
+            var config = File.Exists(actualPath) ? File.ReadAllText(actualPath) : "{}";
             var root = JsonNode.Parse(config) as JsonObject ?? new JsonObject();
             var mcp = root["mcp"] as JsonObject ?? new JsonObject();
             var servers = mcp["servers"] as JsonObject ?? new JsonObject();
 
+            // TODO: make this optional & configurable
             servers["revbro"] = new JsonObject
             {
                 ["type"] = "remote",
@@ -35,7 +43,7 @@ public sealed class McpClientManager
             mcp.Remove("revbro");
             root["mcp"] = mcp;
 
-            File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+            File.WriteAllText(actualPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
             ReloadOpenCode();
             return true;
         }
