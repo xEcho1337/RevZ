@@ -37,7 +37,7 @@ public enum NodeKind
 
 public sealed class TreeNode
 {
-    public required string Name { get; init; }
+    public required string Name { get; set; }
     public required NodeKind Kind { get; init; }
 
     public string IconPath =>
@@ -50,7 +50,7 @@ public sealed class TreeNode
         };
 
     public ObservableCollection<TreeNode> Children { get; } = [];
-    public object? Payload { get; init; }
+    public object? Payload { get; set; }
 }
 
 public partial class MainWindow : Window, INotifyPropertyChanged
@@ -194,6 +194,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         InitializeComponent();
         RevbroTools.FunctionChanged += OnRevbroFunctionChanged;
+        RevbroTools.FunctionRenamed += OnRevbroFunctionRenamed;
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
 
@@ -245,6 +246,41 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
                 view.RefreshFunction(functionName);
         });
+    }
+
+    private void OnRevbroFunctionRenamed(string oldName, string newName)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_decompiler is null)
+                return;
+
+            DecompilerView.RenameFunction(oldName, newName);
+            RenameFunctionTreeNode(oldName, newName);
+            PopulateDisassembly(_decompiler);
+        });
+    }
+
+    private void RenameFunctionTreeNode(string oldName, string newName)
+    {
+        if (FunctionsTree.ItemsSource is not IEnumerable<TreeNode> roots)
+            return;
+
+        foreach (var root in roots)
+            RenameFunctionTreeNode(root, oldName, newName);
+    }
+
+    private static void RenameFunctionTreeNode(TreeNode node, string oldName, string newName)
+    {
+        if (node.Kind == NodeKind.Function && node.Name == oldName)
+        {
+            node.Name = newName;
+            if (node.Payload is FunctionItem item)
+                node.Payload = item with { Name = newName };
+        }
+
+        foreach (var child in node.Children)
+            RenameFunctionTreeNode(child, oldName, newName);
     }
 
     private void InitializeThemeMenu()

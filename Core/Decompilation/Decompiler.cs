@@ -21,6 +21,32 @@ public class Decompiler(ElfFile file)
     public Dictionary<string, Dictionary<string, string>> StackRenames { get; } = [];
     public string? CurrentFunctionName { get; set; }
 
+    public bool RenameFunction(string oldName, string newName, out string error)
+    {
+        error = string.Empty;
+        if (!SymbolRenamer.TryRenameFunction(Ast, oldName, newName, out error))
+            return false;
+
+        for (var index = 0; index < File.Functions.Length; index++)
+        {
+            if (File.Functions[index].Name == oldName)
+                File.Functions[index] = File.Functions[index] with { Name = newName };
+        }
+
+        foreach (var entry in Asm.Where(entry => entry.Key.Name == oldName).ToArray())
+        {
+            Asm.Remove(entry.Key);
+            Asm[entry.Key with { Name = newName }] = entry.Value;
+        }
+
+        if (StackRenames.Remove(oldName, out var renames))
+            StackRenames[newName] = renames;
+        if (CurrentFunctionName == oldName)
+            CurrentFunctionName = newName;
+
+        return true;
+    }
+
     private Ast? _ast;
     public Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
 

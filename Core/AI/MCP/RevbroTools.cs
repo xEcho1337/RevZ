@@ -16,6 +16,10 @@ public class RevbroTools
 {
     private static Decompiler? _decompiler;
     public static event Action<string>? FunctionChanged;
+    public static event Action<string, string>? FunctionRenamed;
+
+    public static void NotifyFunctionRenamed(string oldName, string newName)
+        => FunctionRenamed?.Invoke(oldName, newName);
 
     public static void SetDecompiler(Decompiler decompiler) => _decompiler = decompiler;
 
@@ -164,18 +168,10 @@ public class RevbroTools
         var decompiler = RequireDecompiler(out var error);
 
         if (decompiler is null) return error;
-        if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
-            return "The new name must be a valid C identifier.";
+        if (!decompiler.RenameFunction(oldName, newName, out error))
+            return error;
 
-        if (decompiler.Ast.GetFunctionNode(newName) is not null)
-            return $"A function named '{newName}' already exists.";
-
-        var function = decompiler.Ast.GetFunctionNode(oldName);
-        if (function is null) return $"Function '{oldName}' was not found.";
-
-        var renamed = function with { Symbol = function.Symbol with { Name = newName } };
-        var index = decompiler.Ast.RootNodes.IndexOf(function);
-        decompiler.Ast.RootNodes[index] = renamed;
+        NotifyFunctionRenamed(oldName, newName);
         return $"Renamed function '{oldName}' to '{newName}'.";
     }
 

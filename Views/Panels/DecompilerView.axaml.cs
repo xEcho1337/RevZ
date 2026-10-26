@@ -14,6 +14,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using Revbro.Core.Decompilation;
 using Revbro.Core.Decompilation.x86;
+using Revbro.Core.AI.MCP;
 using Revbro.Core.Elf;
 using Revbro.Core.AST;
 using Revbro.Theme;
@@ -29,6 +30,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private bool _editorConfigured;
     private bool _inlineRenameActive;
+    private bool _inlineFunctionRename;
     private string _inlineRenameOriginal = string.Empty;
     private int _inlineRenameOffset;
     private SmartWhitespaceSectionProvider? _whitespaceProvider;
@@ -151,6 +153,18 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         var tab = Tabs.FirstOrDefault(item => item.Name == name);
         if (tab is not null)
             tab.Document.Text = BuildFunctionSource(name);
+    }
+
+    public void RenameFunction(string oldName, string newName)
+    {
+        var tab = Tabs.FirstOrDefault(item => item.Name == oldName);
+        if (tab is null)
+            return;
+
+        _sources.Remove(oldName);
+        tab.Name = newName;
+        tab.OnPropertyChanged(nameof(TabData.Name));
+        tab.Document.Text = BuildFunctionSource(newName);
     }
 
     private string BuildFunctionSource(string name)
@@ -369,11 +383,17 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
         }
 
+        if (SelectedTab is not null && name == SelectedTab.Name
+            && _decompiler.Ast.GetFunctionNode(name) is not null)
+        {
+            _inlineFunctionRename = true;
+        }
+
         var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var stackRenames)
                              && stackRenames.Values.Contains(name);
         var isStackSlot = name.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack;
         var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
-        if (!isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
+        if (!_inlineFunctionRename && !isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
         {
             Utils.DialogUtils.ShowErrorAsync("Rename variable", $"'{name}' is not a renameable variable.");
             return;
@@ -420,12 +440,21 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
         }
 
-        ApplyRename(oldName, newName, _inlineRenameOffset);
+        if (_inlineFunctionRename)
+        {
+            _inlineFunctionRename = false;
+            ApplyFunctionRename(oldName, newName);
+        }
+        else
+        {
+            ApplyRename(oldName, newName, _inlineRenameOffset);
+        }
     }
 
     private void CancelInlineRename()
     {
         _inlineRenameActive = false;
+        _inlineFunctionRename = false;
 
         _whitespaceProvider?.AllowRename = false;
         if (_editor is null) return;
@@ -436,6 +465,20 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         while (end < text.Length && IsIdentifierPart(text[end]))
             end++;
         _editor.Document.Replace(_inlineRenameOffset, end - _inlineRenameOffset, _inlineRenameOriginal);
+    }
+
+    private void ApplyFunctionRename(string oldName, string newName)
+    {
+        if (_decompiler is null)
+            return;
+
+        if (!_decompiler.RenameFunction(oldName, newName, out var error))
+        {
+            Utils.DialogUtils.ShowErrorAsync("Rename function", error);
+            return;
+        }
+
+        RevbroTools.NotifyFunctionRenamed(oldName, newName);
     }
 
     private void ApplyRename(string oldName, string newName, int offset)
@@ -605,6 +648,9 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
     public IBrush Background => IsSelected ? TabActiveBg : TabInactiveBg;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void OnPropertyChanged(string propertyName)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
 public class SmartWhitespaceSectionProvider(TextArea textArea) : IReadOnlySectionProvider

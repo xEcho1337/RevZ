@@ -52,6 +52,35 @@ public static class SymbolRenamer
         return true;
     }
 
+    public static bool TryRenameFunction(Ast ast, string oldName, string newName, out string error)
+    {
+        error = string.Empty;
+        var function = ast.GetFunctionNode(oldName);
+        if (function is null)
+        {
+            error = $"Function '{oldName}' was not found.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
+        {
+            error = "The name must be a valid C identifier.";
+            return false;
+        }
+
+        if (ast.GetFunctionNode(newName) is not null)
+        {
+            error = $"A function named '{newName}' already exists.";
+            return false;
+        }
+
+        var replacement = function.Symbol with { Name = newName };
+        ast.RootNodes = ast.RootNodes
+            .Select(node => Replace(node, function.Symbol, replacement))
+            .ToList();
+        return true;
+    }
+
     private static bool IsIdentifier(string value)
         => (char.IsLetter(value[0]) || value[0] == '_')
            && value.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_');
@@ -97,6 +126,11 @@ public static class SymbolRenamer
     private static Node Replace(Node node, Symbol oldSymbol, Symbol replacement)
         => node switch
         {
+            Function function => function with
+            {
+                Symbol = SameSymbol(function.Symbol, oldSymbol) ? replacement : function.Symbol,
+                Body = ReplaceBlock(function.Body, oldSymbol, replacement)
+            },
             Identifier id when SameSymbol(id.Symbol, oldSymbol) => id with
             {
                 Symbol = replacement
