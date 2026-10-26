@@ -1,4 +1,4 @@
-﻿namespace Revbro.Core.Elf.Section;
+﻿namespace RevZ.Core.Elf.Section;
 
 public class ElfSectionHeader
 {

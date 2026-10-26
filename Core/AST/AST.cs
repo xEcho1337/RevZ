@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using Revbro.Core.IR;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR;
+using RevZ.Core.IR.IRBuilder;
 
-namespace Revbro.Core.AST;
+namespace RevZ.Core.AST;
 
 // TODO: when C# 15 will be released use a union
 public abstract record Node;
@@ -63,20 +63,20 @@ public record StackSlot(Node Address) : Node
                 Lhs: var prefix,
                 Rhs: NumberLiteral { Number: var displacement }
             }
-            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
-                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub)
+            || (op != RevZ.Core.IR.BinaryOperation.Operator.Add
+                && op != RevZ.Core.IR.BinaryOperation.Operator.Sub)
             || !TryGetStackBaseAndIndex(prefix, out var baseAddress, out index)
             || !ContainsDynamicTerm(index))
         {
             return false;
         }
 
-        var stackDisplacement = op == Revbro.Core.IR.BinaryOperation.Operator.Sub
+        var stackDisplacement = op == RevZ.Core.IR.BinaryOperation.Operator.Sub
             ? unchecked(-displacement)
             : displacement;
         return TryGetName(
             new BinaryOperation(
-                Revbro.Core.IR.BinaryOperation.Operator.Add,
+                RevZ.Core.IR.BinaryOperation.Operator.Add,
                 baseAddress,
                 new NumberLiteral(stackDisplacement)),
             out name);
@@ -98,14 +98,14 @@ public record StackSlot(Node Address) : Node
                 Rhs: NumberLiteral { Number: var displacement }
             }
             || !IsStackBase(binaryBaseName)
-            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
-                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub))
+            || (op != RevZ.Core.IR.BinaryOperation.Operator.Add
+                && op != RevZ.Core.IR.BinaryOperation.Operator.Sub))
         {
             offset = 0;
             return false;
         }
 
-        offset = op == Revbro.Core.IR.BinaryOperation.Operator.Sub
+        offset = op == RevZ.Core.IR.BinaryOperation.Operator.Sub
             ? unchecked(-displacement)
             : displacement;
         return true;
@@ -129,8 +129,8 @@ public record StackSlot(Node Address) : Node
                 Lhs: var lhs,
                 Rhs: var rhs
             }
-            || (op != Revbro.Core.IR.BinaryOperation.Operator.Add
-                && op != Revbro.Core.IR.BinaryOperation.Operator.Sub))
+            || (op != RevZ.Core.IR.BinaryOperation.Operator.Add
+                && op != RevZ.Core.IR.BinaryOperation.Operator.Sub))
         {
             baseAddress = null!;
             index = null!;
@@ -140,14 +140,14 @@ public record StackSlot(Node Address) : Node
         if (TryGetStackBaseAndIndex(lhs, out baseAddress, out var lhsIndex))
         {
             index = lhsIndex is NumberLiteral { Number: 0 }
-                ? op == Revbro.Core.IR.BinaryOperation.Operator.Add
+                ? op == RevZ.Core.IR.BinaryOperation.Operator.Add
                     ? rhs
                     : new BinaryOperation(op, lhsIndex, rhs)
                 : new BinaryOperation(op, lhsIndex, rhs);
             return true;
         }
 
-        if (op == Revbro.Core.IR.BinaryOperation.Operator.Add
+        if (op == RevZ.Core.IR.BinaryOperation.Operator.Add
             && TryGetStackBaseAndIndex(rhs, out baseAddress, out var rhsIndex))
         {
             index = rhsIndex is NumberLiteral { Number: 0 } ? lhs : new BinaryOperation(op, lhs, rhsIndex);

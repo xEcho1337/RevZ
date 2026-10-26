@@ -5,7 +5,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Revbro.Core.AI;
+namespace RevZ.Core.AI;
 
 internal static class OpenCodeCredentials
 {

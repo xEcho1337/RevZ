@@ -1,11 +1,11 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Revbro.Core.Elf.Section;
-using Revbro.Core.Elf.Symbol;
-using Revbro.Core.Utils;
+using RevZ.Core.Elf.Section;
+using RevZ.Core.Elf.Symbol;
+using RevZ.Core.Utils;
 
-namespace Revbro.Core.Elf.Parser.Impl;
+namespace RevZ.Core.Elf.Parser.Impl;
 
 public class SymTableProcessor : IProcessor
 {

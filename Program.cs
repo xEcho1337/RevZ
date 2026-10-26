@@ -6,15 +6,15 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Revbro.Core.AI.MCP;
-using Revbro.Core.Decompilation;
-using Revbro.Core.Decompilation.x86;
-using Revbro.Core.Elf;
-using Revbro.Core.Elf.Parser;
+using RevZ.Core.AI.MCP;
+using RevZ.Core.Decompilation;
+using RevZ.Core.Decompilation.x86;
+using RevZ.Core.Elf;
+using RevZ.Core.Elf.Parser;
 
 #pragma warning disable AVALONIA_X11_CSD
 
-namespace Revbro;
+namespace RevZ;
 
 sealed class Program
 {
@@ -41,7 +41,7 @@ sealed class Program
             var types = decompiler.File.Architecture == ElfArch.x64
                 ? CTypes.IntTypesX64
                 : CTypes.IntTypesX86;
-            foreach (var function in decompiler.Ast.RootNodes.OfType<Revbro.Core.AST.Function>())
+            foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.Function>())
             {
                 var builder = new SourceCodeBuilder
                 {

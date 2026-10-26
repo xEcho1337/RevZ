@@ -7,9 +7,9 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Revbro.Core.AI.MCP;
+using RevZ.Core.AI.MCP;
 
-namespace Revbro.Core.AI.Providers;
+namespace RevZ.Core.AI.Providers;
 
 /// <summary>Communicates with OpenCode cloud inference or its local service API.</summary>
 public sealed class OpenCodeAdapter : ProviderHttpAdapter

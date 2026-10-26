@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
-namespace Revbro.Views;
+namespace RevZ.Views;
 
 public partial class ToolConfirmationWindow : Window
 {

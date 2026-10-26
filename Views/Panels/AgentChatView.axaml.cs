@@ -7,9 +7,9 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Revbro.ViewModels.Panels.Chat;
+using RevZ.ViewModels.Panels.Chat;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 public partial class AgentChatView : UserControl
 {

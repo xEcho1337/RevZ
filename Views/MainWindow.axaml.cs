@@ -12,19 +12,19 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Revbro.Core;
-using Revbro.Core.Agent;
-using Revbro.Core.AI;
-using Revbro.Core.AI.MCP;
-using Revbro.Core.Decompilation;
-using Revbro.Core.Elf.Parser;
-using Revbro.Core.Elf.Section;
-using Revbro.Core.Utils;
-using Revbro.Theme;
-using Revbro.Utils;
-using Revbro.ViewModels.Panels.Chat;
+using RevZ.Core;
+using RevZ.Core.Agent;
+using RevZ.Core.AI;
+using RevZ.Core.AI.MCP;
+using RevZ.Core.Decompilation;
+using RevZ.Core.Elf.Parser;
+using RevZ.Core.Elf.Section;
+using RevZ.Core.Utils;
+using RevZ.Theme;
+using RevZ.Utils;
+using RevZ.ViewModels.Panels.Chat;
 
-namespace Revbro.Views;
+namespace RevZ.Views;
 
 public record FunctionItem(string Name, ulong Address);
 
@@ -104,7 +104,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TitleBarText)));
         }
-    } = "Revbro";
+    } = "RevZ";
 
     public bool IsFunctionsOpen
     {
@@ -551,7 +551,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             SetDecompiler(decompiler);
         }
 
-        TitleBarText = $"Revbro — {file.Path}";
+        TitleBarText = $"RevZ — {file.Path}";
         ShowAllPanels();
         HasFileLoaded = true;
     }

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Linq;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR.IRBuilder;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 // TODO: when C# 15 will be released use a union
 public abstract class Instruction(Value[] operands)

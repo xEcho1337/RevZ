@@ -4,7 +4,7 @@ using Avalonia.Media;
 using System.Globalization;
 using Avalonia.Layout;
 
-namespace Revbro.Views.Panels
+namespace RevZ.Views.Panels
 {
     public class BoolToBrushConverter : IValueConverter
     {

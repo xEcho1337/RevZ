@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Revbro.Core.AI.MCP;
-using Revbro.Core.AI.Providers;
+using RevZ.Core.AI.MCP;
+using RevZ.Core.AI.Providers;
 
-namespace Revbro.Core.AI;
+namespace RevZ.Core.AI;
 
 /// <summary>Coordinates model selection, conversation history and tool execution.</summary>
 public sealed class AiClient
@@ -38,7 +38,7 @@ public sealed class AiClient
     /// <summary>Gets or sets whether requests are enabled.</summary>
     public bool IsEnabled { get; set; } = true;
 
-    /// <summary>Gets the registry of Revbro tools exposed to the model.</summary>
+    /// <summary>Gets the registry of RevZ tools exposed to the model.</summary>
     public RevbroToolRegistry Tools { get; } = new();
 
     /// <summary>Raised when a provider reports progress for a tool operation.</summary>

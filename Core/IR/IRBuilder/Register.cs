@@ -1,4 +1,4 @@
-namespace Revbro.Core.IR.IRBuilder;
+namespace RevZ.Core.IR.IRBuilder;
 
 public readonly record struct Register(string Name, byte Size, bool StackPointer)
 {

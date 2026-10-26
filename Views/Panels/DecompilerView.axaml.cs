@@ -12,14 +12,14 @@ using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
-using Revbro.Core.Decompilation;
-using Revbro.Core.Decompilation.x86;
-using Revbro.Core.AI.MCP;
-using Revbro.Core.Elf;
-using Revbro.Core.AST;
-using Revbro.Theme;
+using RevZ.Core.Decompilation;
+using RevZ.Core.Decompilation.x86;
+using RevZ.Core.AI.MCP;
+using RevZ.Core.Elf;
+using RevZ.Core.AST;
+using RevZ.Theme;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 public partial class DecompilerView : UserControl, INotifyPropertyChanged
 {

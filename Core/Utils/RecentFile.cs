@@ -1,6 +1,6 @@
-using Revbro.Core.Elf.Parser;
+using RevZ.Core.Elf.Parser;
 
-namespace Revbro.Core.Utils;
+namespace RevZ.Core.Utils;
 
 public class RecentFile(string path, ElfParser parser)
 {

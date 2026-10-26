@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using static System.Text.Rune;
 
-namespace Revbro.Core.Utils;
+namespace RevZ.Core.Utils;
 
 public static class BinaryUtils
 {

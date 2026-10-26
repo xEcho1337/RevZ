@@ -4,9 +4,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
-using Revbro.Theme;
+using RevZ.Theme;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 public sealed class MarkdownBlock : SelectableTextBlock
 {
@@ -93,7 +93,7 @@ public sealed class MarkdownBlock : SelectableTextBlock
         if (text.Length == 0) return;
         Inlines?.Add(new Run(text)
         {
-            FontFamily = new FontFamily("avares://Revbro/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono"),
+            FontFamily = new FontFamily("avares://RevZ/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono"),
             FontSize = 12,
             Foreground = Brush.Parse(color)
         });

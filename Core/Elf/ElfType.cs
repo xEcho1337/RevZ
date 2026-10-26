@@ -1,4 +1,4 @@
-namespace Revbro.Core.Elf;
+namespace RevZ.Core.Elf;
 
 public enum ElfType : ushort
 {

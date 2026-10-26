@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Revbro.Core.AI.Providers;
+namespace RevZ.Core.AI.Providers;
 
 internal sealed class ModelListResponse
 {

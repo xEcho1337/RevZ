@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Gee.External.Capstone.X86;
 
-namespace Revbro.Core.Decompilation.x86;
+namespace RevZ.Core.Decompilation.x86;
 
 public static class AsmInstruction
 {

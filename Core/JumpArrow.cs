@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Revbro.Core;
+namespace RevZ.Core;
 
 public record JumpArrow(int SourceIndex, int TargetIndex, int Lane, bool Unconditional, bool Backward);
 

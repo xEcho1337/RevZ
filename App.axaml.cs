@@ -3,16 +3,16 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
 using System.Linq;
 using Avalonia.Markup.Xaml;
-using Revbro.ViewModels;
-using Revbro.Views;
+using RevZ.ViewModels;
+using RevZ.Views;
 
-namespace Revbro;
+namespace RevZ;
 
 public class App : Application
 {
     public App()
     {
-        Name = "Revbro";
+        Name = "RevZ";
     }
     
     private void AppAbout_OnClick(object? sender, System.EventArgs args) {

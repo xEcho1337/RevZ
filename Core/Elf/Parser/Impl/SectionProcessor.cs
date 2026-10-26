@@ -1,8 +1,8 @@
 ﻿using System.IO;
-using Revbro.Core.Elf.Section;
-using Revbro.Core.Utils;
+using RevZ.Core.Elf.Section;
+using RevZ.Core.Utils;
 
-namespace Revbro.Core.Elf.Parser.Impl;
+namespace RevZ.Core.Elf.Parser.Impl;
 
 public class SectionProcessor : IProcessor
 {

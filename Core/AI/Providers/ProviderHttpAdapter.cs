@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Revbro.Core.AI.Providers;
+namespace RevZ.Core.AI.Providers;
 
 /// <summary>Provides common HTTP and JSON behavior for network providers.</summary>
 public abstract class ProviderHttpAdapter : IAiProviderAdapter

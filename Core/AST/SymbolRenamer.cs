@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Revbro.Core.AST;
+namespace RevZ.Core.AST;
 
 public static class SymbolRenamer
 {

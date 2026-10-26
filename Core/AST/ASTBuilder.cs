@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using Revbro.Core.IR;
+using RevZ.Core.IR;
 
-namespace Revbro.Core.AST;
+namespace RevZ.Core.AST;
 
 public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 {

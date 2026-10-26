@@ -1,4 +1,4 @@
-namespace Revbro.Core;
+namespace RevZ.Core;
 
 public record AsmInstruction(ulong Address, string Mnemonic, IAsmOperand[] Operands)
 {

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR.IRBuilder;
 
-namespace Revbro.Core.Decompilation.x86;
+namespace RevZ.Core.Decompilation.x86;
 
 public static class CallingConventions
 {

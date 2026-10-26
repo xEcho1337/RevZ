@@ -1,6 +1,6 @@
 using System;
 
-namespace Revbro.Core.IR.IRBuilder.Steps;
+namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class ConstantFolding
 {

@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
-using Revbro.Views;
+using RevZ.Views;
 using System.Threading.Tasks;
 
-namespace Revbro.Utils;
+namespace RevZ.Utils;
 
 public static class DialogUtils
 {

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="using:Revbro.Views.Panels"
-             x:Class="Revbro.Views.Panels.ModelSelector">
+             xmlns:local="using:RevZ.Views.Panels"
+             x:Class="RevZ.Views.Panels.ModelSelector">
     <UserControl.Styles>
         <Style Selector="Button.selectorButton">
             <Setter Property="Background" Value="Transparent"/>

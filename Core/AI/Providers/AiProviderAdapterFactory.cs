@@ -1,6 +1,6 @@
 using System;
 
-namespace Revbro.Core.AI.Providers;
+namespace RevZ.Core.AI.Providers;
 
 public static class AiProviderAdapterFactory
 {

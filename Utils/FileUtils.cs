@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 
-namespace Revbro.Utils;
+namespace RevZ.Utils;
 
 public static class FileUtils
 {

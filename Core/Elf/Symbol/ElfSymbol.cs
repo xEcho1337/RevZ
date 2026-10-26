@@ -1,4 +1,4 @@
-namespace Revbro.Core.Elf.Symbol;
+namespace RevZ.Core.Elf.Symbol;
 
 public class ElfSymbol(string name, ElfSymbolEntry entry)
 {

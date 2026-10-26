@@ -122,7 +122,7 @@ public class SyscallTableGenerator : ITool
         // This file is at kernel version: {kernelVersion}
         """ + """
 
-        namespace Revbro.Data;
+        namespace RevZ.Data;
 
         public class SyscallInfo(string name, byte numberOfParams) {
             public readonly string Name = name;

@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace Revbro.Views;
+namespace RevZ.Views;
 
 public partial class WorkspaceView : UserControl
 {

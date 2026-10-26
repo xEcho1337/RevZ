@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Revbro.Core.Elf.Parser.Impl;
-using Revbro.Core.Elf.Section;
-using Revbro.Core.Elf.Symbol;
+using RevZ.Core.Elf.Parser.Impl;
+using RevZ.Core.Elf.Section;
+using RevZ.Core.Elf.Symbol;
 
-namespace Revbro.Core.Elf;
+namespace RevZ.Core.Elf;
 
 public class ElfFile
 {

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using Revbro.Core.AI;
+using RevZ.Core.AI;
 
-namespace Revbro.Core.Agent;
+namespace RevZ.Core.Agent;
 
 /// <summary>
 /// Builds the provider catalog from built-in environment conventions and optional

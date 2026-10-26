@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Revbro.Core.AI.MCP;
+namespace RevZ.Core.AI.MCP;
 
 public static class McpHttpServer
 {

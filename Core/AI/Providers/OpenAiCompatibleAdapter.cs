@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Revbro.Core.AI.MCP;
+using RevZ.Core.AI.MCP;
 
-namespace Revbro.Core.AI.Providers;
+namespace RevZ.Core.AI.Providers;
 
 /// <summary>Communicates with providers implementing the OpenAI chat protocol.</summary>
 public sealed class OpenAiCompatibleAdapter : ProviderHttpAdapter

@@ -1,6 +1,6 @@
 using System;
 
-namespace Revbro.Theme;
+namespace RevZ.Theme;
 
 public static class ThemeManager
 {

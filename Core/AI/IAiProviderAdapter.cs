@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Revbro.Core.AI.MCP;
+using RevZ.Core.AI.MCP;
 
-namespace Revbro.Core.AI;
+namespace RevZ.Core.AI;
 
 /// <summary>
 /// Transport boundary for a provider. The chat orchestration layer can depend on

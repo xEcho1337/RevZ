@@ -1,6 +1,6 @@
 using System;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 // TODO: when C# 15 will be released use a union
 public abstract record TypeInfo(byte Size)

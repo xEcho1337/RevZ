@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Revbro.Core.AST;
+using RevZ.Core.AST;
 
-namespace Revbro.Core.IR.IRBuilder.Steps;
+namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class CommonSubexpressionElimination
 {

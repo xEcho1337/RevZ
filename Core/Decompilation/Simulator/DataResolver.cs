@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using Revbro.Core.Decompilation.Model;
-using Revbro.Core.Utils;
-using Revbro.Core.Elf;
+using RevZ.Core.Decompilation.Model;
+using RevZ.Core.Utils;
+using RevZ.Core.Elf;
 
-namespace Revbro.Core.Decompilation.Simulator;
+namespace RevZ.Core.Decompilation.Simulator;
 
 public class DataResolver(ElfFile elf)
 {

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using Revbro.Core.Agent;
+using RevZ.Core.Agent;
 
-namespace Revbro.Core.AI;
+namespace RevZ.Core.AI;
 
 public class AiConfig
 {

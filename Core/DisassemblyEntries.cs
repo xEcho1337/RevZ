@@ -1,4 +1,4 @@
-namespace Revbro.Core;
+namespace RevZ.Core;
 
 public abstract class DisassemblyEntry
 {

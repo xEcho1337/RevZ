@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Revbro.Core.AI.MCP;
+using RevZ.Core.AI.MCP;
 
-namespace Revbro.Core.AI;
+namespace RevZ.Core.AI;
 
 /// <summary>Wire protocol implemented by an LLM provider.</summary>
 public enum AiProviderProtocol

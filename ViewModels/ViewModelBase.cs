@@ -2,7 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace Revbro.ViewModels;
+namespace RevZ.ViewModels;
 
 public abstract class ViewModelBase : INotifyPropertyChanged
 {

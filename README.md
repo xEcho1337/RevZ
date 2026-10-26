@@ -9,4 +9,4 @@ When started, RevZ adds it's own MCP server inside OpenCode's configuration.
 
 ## License
 
-Revbro is licensed under the Apache 2.0 license.
+RevZ is licensed under the Apache 2.0 license.

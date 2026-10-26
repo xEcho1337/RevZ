@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Revbro.Core.IR.IRBuilder;
+namespace RevZ.Core.IR.IRBuilder;
 
 public abstract class IrBuilder
 {

@@ -4,11 +4,11 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Gee.External.Capstone.X86;
-using Revbro.Core.IR;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR;
+using RevZ.Core.IR.IRBuilder;
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
-namespace Revbro.Core.Decompilation.x86;
+namespace RevZ.Core.Decompilation.x86;
 
 sealed class InvalidEncodingException : Exception
 {

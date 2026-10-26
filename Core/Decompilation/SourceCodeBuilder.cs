@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
-using Revbro.Core.AST;
-using Revbro.Core.IR;
-using Revbro.Core.Utils;
-using BinaryOperation = Revbro.Core.IR.BinaryOperation;
-using Return = Revbro.Core.AST.Return;
-using Unreachable = Revbro.Core.AST.Unreachable;
+using RevZ.Core.AST;
+using RevZ.Core.IR;
+using RevZ.Core.Utils;
+using BinaryOperation = RevZ.Core.IR.BinaryOperation;
+using Return = RevZ.Core.AST.Return;
+using Unreachable = RevZ.Core.AST.Unreachable;
 
-namespace Revbro.Core.Decompilation;
+namespace RevZ.Core.Decompilation;
 
 public class SourceCodeBuilderSettings
 {
@@ -174,7 +174,7 @@ public class SourceCodeBuilder
 
                 // Converts if (a & a == b) to if (a == b)
                 if (v.Condition is Condition sameCond 
-                    && sameCond.Lhs is Revbro.Core.AST.BinaryOperation { Op: BinaryOperation.Operator.And } binaryOp
+                    && sameCond.Lhs is RevZ.Core.AST.BinaryOperation { Op: BinaryOperation.Operator.And } binaryOp
                     && binaryOp.Rhs == binaryOp.Lhs)
                 {
                     condition = new Condition(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);

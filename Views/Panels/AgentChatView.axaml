@@ -3,10 +3,10 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="600"
-             x:Class="Revbro.Views.Panels.AgentChatView"
+             x:Class="RevZ.Views.Panels.AgentChatView"
              x:DataType="chat:ChatToolViewModel"
-             xmlns:local="using:Revbro.Views.Panels"
-             xmlns:chat="clr-namespace:Revbro.ViewModels.Panels.Chat"
+             xmlns:local="using:RevZ.Views.Panels"
+             xmlns:chat="clr-namespace:RevZ.ViewModels.Panels.Chat"
              Background="#0d1117">
     <UserControl.Resources>
         <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />

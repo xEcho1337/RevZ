@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Revbro.Core.Decompilation.x86;
+namespace RevZ.Core.Decompilation.x86;
 
 public static class CTypes
 {

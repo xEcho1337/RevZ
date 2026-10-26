@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using Revbro.Core.IR.IRBuilder;
-using Revbro.Core.IR.IRBuilder.Steps;
+using RevZ.Core.IR.IRBuilder;
+using RevZ.Core.IR.IRBuilder.Steps;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 public class Module(ImmutableArray<CallingConvention> callConvs)
 {

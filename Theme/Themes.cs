@@ -1,4 +1,4 @@
-namespace Revbro.Theme;
+namespace RevZ.Theme;
 
 public readonly struct Themes
 {

@@ -1,14 +1,14 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dockThemes="clr-namespace:Dock.Avalonia.Themes.Fluent;assembly=Dock.Avalonia.Themes.Fluent"
-             x:Class="Revbro.App"
-             xmlns:local="using:Revbro"
-             xmlns:core="clr-namespace:Revbro.Core"
+             x:Class="RevZ.App"
+             xmlns:local="using:RevZ"
+             xmlns:core="clr-namespace:RevZ.Core"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
              <Application.Resources>
-                 <FontFamily x:Key="CodeFont">avares://Revbro/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                 <FontFamily x:Key="CodeFont">avares://RevZ/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
                  
                  <SolidColorBrush x:Key="TextPrimary" Color="#d4d4d4"/>
                  <SolidColorBrush x:Key="TextMuted" Color="#808080"/>
@@ -52,7 +52,7 @@
 
      <NativeMenu.Menu>
          <NativeMenu>
-             <NativeMenuItem Header="About Revbro…" Click="AppAbout_OnClick" />
+             <NativeMenuItem Header="About RevZ…" Click="AppAbout_OnClick" />
              <NativeMenuItem Header="Settings…" Click="AppSettings_OnClick" />
          </NativeMenu>
      </NativeMenu.Menu>

@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Revbro.Core.Decompilation.Model;
+using RevZ.Core.Decompilation.Model;
 
-namespace Revbro.Core.Decompilation.Function;
+namespace RevZ.Core.Decompilation.Function;
 
 public enum Primitives { Void, Long, Integer, Short, Char, Double, Float, Boolean }
 

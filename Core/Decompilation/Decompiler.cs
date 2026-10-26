@@ -4,14 +4,14 @@ using System.Diagnostics;
 using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
-using Revbro.Core.AST;
-using Revbro.Core.Decompilation.Simulator;
-using Revbro.Core.Decompilation.x86;
-using Revbro.Core.Elf;
-using Revbro.Core.IR;
-using Revbro.Core.Utils;
+using RevZ.Core.AST;
+using RevZ.Core.Decompilation.Simulator;
+using RevZ.Core.Decompilation.x86;
+using RevZ.Core.Elf;
+using RevZ.Core.IR;
+using RevZ.Core.Utils;
 
-namespace Revbro.Core.Decompilation;
+namespace RevZ.Core.Decompilation;
 
 public class Decompiler(ElfFile file)
 {

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR.IRBuilder;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 // Body includes Header and is ordered by block address; BackEdge is one representative latch.
 public record Loop(BasicBlock Header, ImmutableArray<BasicBlock> Body, BasicBlock BackEdge, BasicBlock? ExitEdge);

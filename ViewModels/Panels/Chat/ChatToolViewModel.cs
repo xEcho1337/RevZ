@@ -6,12 +6,12 @@ using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using System.Threading.Tasks;
 using System.Text.Json;
-using Revbro.Core.Agent;
-using Revbro.Core.AI;
-using Revbro.Core.AI.MCP;
-using Revbro.Utils;
+using RevZ.Core.Agent;
+using RevZ.Core.AI;
+using RevZ.Core.AI.MCP;
+using RevZ.Utils;
 
-namespace Revbro.ViewModels.Panels.Chat;
+namespace RevZ.ViewModels.Panels.Chat;
 
 public class ChatToolViewModel : Tool
 {

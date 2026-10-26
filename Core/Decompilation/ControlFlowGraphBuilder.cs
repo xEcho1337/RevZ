@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Revbro.Core.IR;
+using RevZ.Core.IR;
 
-namespace Revbro.Core.Decompilation;
+namespace RevZ.Core.Decompilation;
 
 public static class ControlFlowGraphBuilder
 {

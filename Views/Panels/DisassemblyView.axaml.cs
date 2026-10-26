@@ -10,10 +10,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Svg.Skia;
-using Revbro.Core.Utils;
-using Revbro.Core;
+using RevZ.Core.Utils;
+using RevZ.Core;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 public partial class DisassemblyView : UserControl
 {

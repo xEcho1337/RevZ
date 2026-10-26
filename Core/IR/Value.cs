@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Revbro.Core.IR.IRBuilder;
+using RevZ.Core.IR.IRBuilder;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 public abstract record Value(TypeInfo Type)
 {

@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
-namespace Revbro.Core.AI.MCP;
+namespace RevZ.Core.AI.MCP;
 
 public sealed class McpClientManager
 {

@@ -6,10 +6,10 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Revbro.Core.Agent;
-using Revbro.Core.AI;
+using RevZ.Core.Agent;
+using RevZ.Core.AI;
 
-namespace Revbro.ViewModels.Panels.Chat;
+namespace RevZ.ViewModels.Panels.Chat;
 
 public partial class ChatSessionViewModel : ObservableObject
 {

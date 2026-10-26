@@ -1,4 +1,4 @@
-﻿namespace Revbro.Theme;
+﻿namespace RevZ.Theme;
 
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.Document;

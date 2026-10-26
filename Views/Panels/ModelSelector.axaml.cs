@@ -8,7 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 public sealed record ModelOption(string Value, string DisplayText, string IconPath);
 

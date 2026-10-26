@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace Revbro.Core.IR;
+namespace RevZ.Core.IR;
 
 public class BasicBlock
 {

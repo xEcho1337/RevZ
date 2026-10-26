@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
-using Revbro.Core.IR;
+using RevZ.Core.IR;
 
-namespace Revbro.Core.AST;
+namespace RevZ.Core.AST;
 
 public static class ConditionSimplification
 {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-namespace Revbro.Core.AI.MCP;
+namespace RevZ.Core.AI.MCP;
 
 public sealed record AiToolCall(string Id, string Name, JsonElement Arguments);
 

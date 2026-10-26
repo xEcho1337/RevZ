@@ -1,7 +1,7 @@
 using System;
-using Revbro.Core.Utils;
+using RevZ.Core.Utils;
 
-namespace Revbro.Core;
+namespace RevZ.Core;
 
 public interface IAsmOperand
 {

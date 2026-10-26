@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
-using Revbro.Core.AST;
-using Revbro.Core.Decompilation;
-using Revbro.Core.Decompilation.x86;
-using Revbro.Core.Elf;
-using Revbro.Core.Utils;
+using RevZ.Core.AST;
+using RevZ.Core.Decompilation;
+using RevZ.Core.Decompilation.x86;
+using RevZ.Core.Elf;
+using RevZ.Core.Utils;
 
-namespace Revbro.Core.AI.MCP;
+namespace RevZ.Core.AI.MCP;
 
 [McpServerToolType]
 public class RevbroTools

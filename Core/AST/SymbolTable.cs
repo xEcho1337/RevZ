@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Revbro.Core.IR;
+using RevZ.Core.IR;
 
-namespace Revbro.Core.AST;
+namespace RevZ.Core.AST;
 
 public class SymbolAlreadyExistException(Symbol sym) : Exception($"Symbol {sym.Name} already exist")
 { }

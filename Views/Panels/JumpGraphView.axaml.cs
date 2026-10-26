@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Revbro.Core;
+using RevZ.Core;
 
-namespace Revbro.Views.Panels;
+namespace RevZ.Views.Panels;
 
 /// <summary>
 /// Gutter that draws the jump arrows of the disassembly next to the list.

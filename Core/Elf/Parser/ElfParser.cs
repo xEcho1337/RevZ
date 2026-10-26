@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Immutable;
 using System.IO;
-using Revbro.Core.Decompilation;
-using Revbro.Core.Elf.Parser.Impl;
+using RevZ.Core.Decompilation;
+using RevZ.Core.Elf.Parser.Impl;
 
-namespace Revbro.Core.Elf.Parser;
+namespace RevZ.Core.Elf.Parser;
 
 public class ElfParser
 {

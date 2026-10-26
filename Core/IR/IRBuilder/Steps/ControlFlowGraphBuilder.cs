@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
-namespace Revbro.Core.IR.IRBuilder.Steps;
+namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public class ControlFlowGraphBuilder(List<Function> _functions)
 {

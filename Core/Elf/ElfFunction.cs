@@ -1,3 +1,3 @@
-namespace Revbro.Core.Elf;
+namespace RevZ.Core.Elf;
 
 public record ElfFunction(string Name, ulong Address, int SectionIndex, ulong Size);

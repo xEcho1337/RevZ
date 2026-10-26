@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Text;
 
-namespace Revbro.Core.Decompilation;
+namespace RevZ.Core.Decompilation;
 
 public class CodeWriter
 {

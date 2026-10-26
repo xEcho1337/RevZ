@@ -1,6 +1,6 @@
-using Revbro.Core.Decompilation.Function;
+using RevZ.Core.Decompilation.Function;
 
-namespace Revbro.Core.Decompilation.Model;
+namespace RevZ.Core.Decompilation.Model;
 
 public sealed class StackSlot(long offset, int sizeInBits)
 {

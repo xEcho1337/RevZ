@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Revbro.Core.Utils;
+namespace RevZ.Core.Utils;
 
 public static class TextEscaper
 {
