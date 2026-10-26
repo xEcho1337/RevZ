@@ -22,24 +22,11 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static async Task Main(string[] args)
+    public static void Main(string[] args)
     {
         if (args.Length >= 3 && args[0] == "--mcp" && args[1] == "--binary")
         {
-            var parser = new ElfParser(args[2]);
-            parser.TraversePipeline();
-            var decompiler = parser.GetDecompiler();
-            decompiler.Run();
-            RevbroTools.SetDecompiler(decompiler);
-
-            var host = Host.CreateApplicationBuilder(args);
-            host.Logging.ClearProviders();
-            host.Logging.AddConsole(options =>
-                options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace);
-            host.Services.AddMcpServer()
-                .WithStdioServerTransport()
-                .WithTools<RevbroTools>();
-            await host.Build().RunAsync();
+            RunMcpAsync(args).GetAwaiter().GetResult();
             return;
         }
 
@@ -67,6 +54,24 @@ sealed class Program
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+    
+    private static async Task RunMcpAsync(string[] args)
+    {
+        var parser = new ElfParser(args[2]);
+        parser.TraversePipeline();
+        var decompiler = parser.GetDecompiler();
+        decompiler.Run();
+        RevbroTools.SetDecompiler(decompiler);
+
+        var host = Host.CreateApplicationBuilder(args);
+        host.Logging.ClearProviders();
+        host.Logging.AddConsole(options =>
+            options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace);
+        host.Services.AddMcpServer()
+            .WithStdioServerTransport()
+            .WithTools<RevbroTools>();
+        await host.Build().RunAsync();
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
