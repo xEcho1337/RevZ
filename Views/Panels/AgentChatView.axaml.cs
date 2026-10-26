@@ -76,7 +76,7 @@ public partial class AgentChatView : UserControl
     private void SelectChatSession(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ChatToolViewModel vm
-            || sender is not Button { Tag: ChatSessionViewModel session })
+            || sender is not Control { Tag: ChatSessionViewModel session })
             return;
 
         vm.SelectSession(session);

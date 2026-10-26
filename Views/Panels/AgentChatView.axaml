@@ -89,30 +89,32 @@
             <Setter Property="Background" Value="Transparent"/>
         </Style>
 
-        <Style Selector="Button.chatTab">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Foreground" Value="#8B95A5"/>
-            <Setter Property="FontSize" Value="11"/>
-        </Style>
-
-        <Style Selector="Button.chatTab:pointerover">
-            <Setter Property="Background" Value="#252B35"/>
-            <Setter Property="Foreground" Value="#E5E7EB"/>
+        <Style Selector="Border.chatTab">
+            <Setter Property="BorderBrush" Value="{StaticResource TabBorder}"/>
+            <Setter Property="BorderThickness" Value="1,1,1,0"/>
+            <Setter Property="Margin" Value="-1"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <Style Selector="Button.tabClose">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="3,0"/>
-            <Setter Property="Foreground" Value="#6B7280"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="#8B949E"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <Style Selector="Button.tabClose:pointerover">
-            <Setter Property="Background" Value="#374151"/>
-            <Setter Property="Foreground" Value="#F3F4F6"/>
+            <Setter Property="Background" Value="#343941"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style Selector="Button.tabClose:pointerover Path">
+            <Setter Property="Stroke" Value="White"/>
         </Style>
 
         <Style Selector="Button.chatAction">
@@ -173,7 +175,10 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto, *, Auto">
-        <Border Grid.Row="0" BorderBrush="#23262D" BorderThickness="0,0,0,1" Padding="4,3,4,3">
+        <Border Grid.Row="0"
+                BorderBrush="{StaticResource TabBorder}"
+                BorderThickness="0,0,0,1"
+                Background="{StaticResource Third}">
             <Grid ColumnDefinitions="*,Auto,Auto">
                 <ScrollViewer x:Name="TabsScroll" Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="TabsList" ItemsSource="{Binding Sessions}">
@@ -184,18 +189,33 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type chat:ChatSessionViewModel}">
-                                <Button Classes="chatTab"
+                                <Border Classes="chatTab"
                                         Background="{Binding IsCurrent, Converter={StaticResource BoolToBrushConverter}}"
                                         Tag="{Binding}"
-                                        Click="SelectChatSession">
-                                    <StackPanel Orientation="Horizontal" Spacing="5">
-                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                        PointerPressed="SelectChatSession">
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="12,0,8,0"
+                                                Height="30"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}"
+                                                   Foreground="{StaticResource TextPrimary}"
+                                                   FontSize="14"
+                                                   VerticalAlignment="Center"
+                                                   MaxWidth="160"
+                                                   TextTrimming="CharacterEllipsis"/>
                                         <Button Classes="tabClose"
-                                                Content="×"
+                                                Margin="8,0,0,0"
                                                 Tag="{Binding}"
-                                                Click="CloseChatSession"/>
+                                                Click="CloseChatSession">
+                                            <Path Data="M 3,3 L 15,15 M 15,3 L 3,15"
+                                                  Width="8"
+                                                  Height="8"
+                                                  Stroke="White"
+                                                  StrokeThickness="1.5"
+                                                  Stretch="Fill"/>
+                                        </Button>
                                     </StackPanel>
-                                </Button>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

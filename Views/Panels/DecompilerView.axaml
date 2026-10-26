@@ -20,6 +20,9 @@
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="#343941"/>
         </Style>
+        <Style Selector="Button.CloseTabButton:pointerover Path">
+            <Setter Property="Stroke" Value="White"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
@@ -59,11 +62,17 @@
                                                MaxWidth="160"
                                                TextTrimming="CharacterEllipsis"/>
                                     
-                                    <Button Content="×"
-                                            Classes="CloseTabButton"
+                                    <Button Classes="CloseTabButton"
                                             Margin="8,0,0,0"
                                             Width="18" Height="18"
-                                            Click="CloseTab_Click"/>
+                                            Click="CloseTab_Click">
+                                        <Path Data="M 3,3 L 15,15 M 15,3 L 3,15"
+                                              Width="12"
+                                              Height="12"
+                                              Stroke="#8B949E"
+                                              StrokeThickness="1.5"
+                                              Stretch="Fill"/>
+                                    </Button>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
