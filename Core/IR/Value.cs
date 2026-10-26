@@ -30,7 +30,7 @@ public record Const(bool? Signed, byte Size, long Immediate) : Value(new IntType
 public record InitialRegisterValue(Register Register, uint Version, TypeInfo Type)
     : NamedValue(Register.Name, Version, Type)
 {
-    public override string ToString() => $"INITIAL({base.ToString()})";
+    public override string ToString() => base.ToString();
 }
 
 public sealed record InlineLoadValue(Value Address, TypeInfo Type) : Value(Type)
