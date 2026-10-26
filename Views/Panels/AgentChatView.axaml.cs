@@ -111,7 +111,7 @@ public partial class AgentChatView : UserControl
 
     private void ToggleToolActivity(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ChatMessage activity })
+        if (sender is Button { DataContext: ToolCallChatMessage activity })
             activity.IsActivityExpanded = !activity.IsActivityExpanded;
     }
 

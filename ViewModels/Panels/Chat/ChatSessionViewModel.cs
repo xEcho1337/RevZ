@@ -14,12 +14,11 @@ namespace Revbro.ViewModels.Panels.Chat;
 public partial class ChatSessionViewModel : ObservableObject
 {
     public string Id { get; } = Guid.NewGuid().ToString("N");
-    public string Title => Messages.FirstOrDefault(message => message.IsUser)?.Text is { } text
+    public string Title => Messages.OfType<UserChatMessage>().FirstOrDefault()?.Text is { } text
         ? text.Length > 28 ? text[..28] + "…" : text
         : "New chat";
 
-    private string ThinkingProgress = "Thinking";
-    private ChatMessage? ThinkingMessage;
+    private AssistantChatMessage? _thinkingMessage;
     
     public bool IsCurrent
     {
@@ -69,7 +68,8 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             if (_waitingForResponse)
             {
-                var existing = Messages.LastOrDefault(message => message.IsActivity && message.ActivityId == activity.Id);
+                var existing = Messages.LastOrDefault(message => message is ToolCallChatMessage tool
+                    && tool.ActivityId == activity.Id) as ToolCallChatMessage;
                 if (existing is not null)
                 {
                     existing.ActivityDetails = activity.Details;
@@ -78,14 +78,12 @@ public partial class ChatSessionViewModel : ObservableObject
                 }
                 else
                 {
-                    Messages.Add(new ChatMessage
+                    Messages.Add(new ToolCallChatMessage
                     {
-                        Text = activity.ToolName,
+                        ToolName = activity.ToolName,
                         ActivityId = activity.Id,
                         ActivityDetails = activity.Details,
                         ActivityOutput = activity.Output,
-                        IsUser = false,
-                        IsActivity = true,
                         Timestamp = DateTime.Now
                     });
                 }
@@ -99,24 +97,23 @@ public partial class ChatSessionViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(text) || _waitingForResponse) return;
 
         // add user message to UI
-        Messages.Add(new ChatMessage { Text = text, IsUser = true, Timestamp = DateTime.Now });
+        Messages.Add(new UserChatMessage { Text = text, Timestamp = DateTime.Now });
         InputText = string.Empty;
 
         if (!_ai.IsConfigured || !_ai.IsEnabled)
         {
-            Messages.Add(new ChatMessage { Text = "[LLM not configured or disabled]", IsUser = false, Timestamp = DateTime.Now });
+            Messages.Add(new AssistantChatMessage { Text = "[LLM not configured or disabled]", Timestamp = DateTime.Now });
             return;
         }
 
         // show placeholder
-        ThinkingMessage = new ChatMessage
+        _thinkingMessage = new AssistantChatMessage
         {
-            Text = ThinkingProgress,
-            IsUser = false,
+            Text = "Thinking",
             IsThinking = true,
             Timestamp = DateTime.Now
         };
-        Messages.Add(ThinkingMessage);
+        Messages.Add(_thinkingMessage);
         
         try
         {
@@ -125,26 +122,26 @@ public partial class ChatSessionViewModel : ObservableObject
 
             // Build conversation from existing messages (exclude placeholder)
             var convo = Messages
-                .Where(m => !m.IsThinking)
-                .Select(m => (role: m.IsUser ? "user" : "assistant", content: m.Text))
+                .Where(m => m is not ToolCallChatMessage && m is not AssistantChatMessage { IsThinking: true })
+                .Select(m => (role: m is UserChatMessage ? "user" : "assistant", content: m.Text))
                 .ToList();
 
             var response = await _ai.Chat(convo);
 
             // remove Thinking... placeholder
             StopThinkingAnimation();
-            if (ThinkingMessage != null) Messages.Remove(ThinkingMessage);
-            ThinkingMessage = null;
+            if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
+            _thinkingMessage = null;
 
-            Messages.Add(new ChatMessage { Text = response, IsUser = false, Timestamp = DateTime.Now });
+            Messages.Add(new AssistantChatMessage { Text = response, Timestamp = DateTime.Now });
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[LLM Error] {ex}");
             StopThinkingAnimation();
-            if (ThinkingMessage != null) Messages.Remove(ThinkingMessage);
-            ThinkingMessage = null;
-            Messages.Add(new ChatMessage { Text = "[LLM Error] " + ex.Message, IsUser = false, Timestamp = DateTime.Now });
+            if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
+            _thinkingMessage = null;
+            Messages.Add(new AssistantChatMessage { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
         }
         finally
         {
@@ -158,9 +155,9 @@ public partial class ChatSessionViewModel : ObservableObject
         _thinkingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _thinkingTimer.Tick += (_, _) =>
         {
-            if (ThinkingMessage is null) return;
-            ThinkingMessage.Text = "Thinking" + new string('.', progress);
-            ThinkingMessage.OnTextUpdated();
+            if (_thinkingMessage is null) return;
+            _thinkingMessage.Text = "Thinking" + new string('.', progress);
+            _thinkingMessage.OnTextUpdated();
             progress = (progress + 1) % 4;
         };
         _thinkingTimer.Start();
@@ -193,23 +190,45 @@ public partial class ChatSessionViewModel : ObservableObject
     }
 }
 
-public class ChatMessage : ObservableObject
+public abstract class ChatMessage : ObservableObject
 {
     public string Text { get; set; } = string.Empty;
-    public bool IsUser { get; set; }
-    public bool IsThinking { get; set; }
     public DateTime Timestamp { get; set; }
-    public string Role => IsUser ? "You" : "AI";
-    public bool IsActivity { get; set; }
+
+    public void OnTextUpdated() => OnPropertyChanged(nameof(Text));
+}
+
+public sealed class UserChatMessage : ChatMessage
+{
+}
+
+public sealed class AssistantChatMessage : ChatMessage
+{
+    public bool IsThinking { get; set; }
+}
+
+public sealed class ToolCallChatMessage : ChatMessage
+{
+    public string ToolName
+    {
+        get => Text;
+        set
+        {
+            Text = value;
+            OnPropertyChanged(nameof(Text));
+            OnPropertyChanged(nameof(ToolName));
+        }
+    }
+
     public string ActivityDetails { get; set; } = string.Empty;
     public string ActivityOutput { get; set; } = string.Empty;
     public bool HasActivityOutput => !string.IsNullOrWhiteSpace(ActivityOutput);
-    public string ActivityId { get; set; } = string.Empty;
-    private bool _isActivityExpanded;
+    public string ActivityId { get; init; } = string.Empty;
+
     public bool IsActivityExpanded
     {
-        get => _isActivityExpanded;
-        set => SetProperty(ref _isActivityExpanded, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
     public void OnActivityUpdated()
@@ -219,5 +238,4 @@ public class ChatMessage : ObservableObject
         OnPropertyChanged(nameof(HasActivityOutput));
     }
 
-    public void OnTextUpdated() => OnPropertyChanged(nameof(Text));
 }
