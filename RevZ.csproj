@@ -30,6 +30,7 @@
 
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
+        <AvaloniaResource Include="Themes\*.json" />
         <None Update="Assets\musl-signatures.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

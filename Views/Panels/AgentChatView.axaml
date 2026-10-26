@@ -218,11 +218,14 @@
                 BorderThickness="0,1,0,0">
             <Grid RowDefinitions="*, Auto">
                 <TextBox Grid.Row="0" x:Name="InputBox"
+                         Classes="chatInput"
                          Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AcceptsReturn="False"
                          HorizontalAlignment="Stretch"
                          BorderThickness="0"
+                         BorderBrush="Transparent"
                          Background="Transparent"
+                         FocusAdorner="{x:Null}"
                          PlaceholderForeground="{StaticResource TextMuted}"
                          TextWrapping="Wrap"
                          FontSize="12"

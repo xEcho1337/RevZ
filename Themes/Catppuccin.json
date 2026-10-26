@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "catppuccin",
+  "name": "Catppuccin",
+  "colors": {
+    "background": "#1E1E2E",
+    "surface": "#181825",
+    "surfaceElevated": "#313244",
+    "surfaceHover": "#45475A",
+    "surfaceSelected": "#585B70",
+    "border": "#45475A",
+    "textPrimary": "#CDD6F4",
+    "textSecondary": "#BAC2DE",
+    "textMuted": "#7F849C",
+    "accent": "#89B4FA",
+    "success": "#A6E3A1",
+    "warning": "#F9E2AF",
+    "danger": "#F38BA8",
+    "selectionUser": "#5589B4FA",
+    "selectionAssistant": "#556F5D9A",
+    "highlightSubtle": "#14585B70",
+    "highlight": "#24585B70"
+  },
+  "syntax": {
+    "default": "#CDD6F4",
+    "functionCalls": "#CBA6F7",
+    "signatures": "#CBA6F7",
+    "keywords": "#F38BA8",
+    "types": "#89B4FA",
+    "numbers": "#FAB387",
+    "strings": "#A6E3A1",
+    "comments": "#6C7086",
+    "labels": "#F9E2AF",
+    "variables": "#CDD6F4",
+    "segments": "#F5C2E7"
+  }
+}

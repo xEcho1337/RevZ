@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "hello-kitty",
+  "name": "Hello Kitty",
+  "colors": {
+    "background": "#1A1018",
+    "surface": "#261622",
+    "surfaceElevated": "#382038",
+    "surfaceHover": "#4A2947",
+    "surfaceSelected": "#613A5D",
+    "border": "#7D4F77",
+    "textPrimary": "#F8EAF2",
+    "textSecondary": "#E2BFD2",
+    "textMuted": "#B88FA8",
+    "accent": "#FF69B4",
+    "success": "#8ED081",
+    "warning": "#F2C14E",
+    "danger": "#F07178",
+    "selectionUser": "#55FF69B4",
+    "selectionAssistant": "#555D3B58",
+    "highlightSubtle": "#14FF69B4",
+    "highlight": "#245D3B58"
+  },
+  "syntax": {
+    "default": "#FFFFFF",
+    "functionCalls": "#FF69B4",
+    "signatures": "#FF69B4",
+    "keywords": "#FFE8AB",
+    "types": "#FFA8F1",
+    "numbers": "#FFA8F1",
+    "strings": "#FFA5CB",
+    "comments": "#7D8590",
+    "labels": "#D569FF",
+    "variables": "#FFFFFF",
+    "segments": "#FF7B72"
+  }
+}

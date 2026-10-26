@@ -1,74 +1,67 @@
+using System.Collections.Generic;
+
 namespace RevZ.Theme;
 
-public readonly struct Themes
+public static class Themes
 {
-    public static readonly DecompilerTheme GitHubDark = new("GitHub Dark")
-    {
-        Default = "#e6edf3",
-        FunctionCalls = "#d2a8ff",
-        Signatures = "#d2a8ff",
-        Keywords = "#ff7b72",
-        Types = "#79c0ff",
-        Numbers = "#79c0ff",
-        Strings = "#a5d6ff",
-        Comments = "#7d8590",
-        Labels = "#ffe8ab",
-        Variables = "#e6edf3",
-        Segments = "#ffb8f8"
-    };
+    public static IReadOnlyList<ThemeDefinition> All { get; private set; } = [];
 
-    public static readonly DecompilerTheme HelloKitty = new("Hello Kitty")
-    {
-        Default = "#ffffff",
-        FunctionCalls = "#ff69b4",
-        Signatures = "#ff69b4",
-
-        Keywords = "#ffe8ab",
-        Types = "#ffa8f1",
-        Numbers = "#ffa8f1",
-        Strings = "#ffa5cb",
-        Comments = "#7d8590",
-        Labels = "#d569ff",
-        Variables = "#ffffff",
-        Segments = "#ff7b72"
-    };
-
-    public static readonly DecompilerTheme Ocean = new("Ocean")
-    {
-        Default = "#b8deff",
-        FunctionCalls = "#5acca6",
-        Signatures = "#5acca6",
-
-        Keywords = "#ff7b72",
-        Types = "#79c0ff",
-        Numbers = "#79c0ff",
-        Strings = "#a5d6ff",
-        Comments = "#7d8590",
-        Labels = "#ffe8ab",
-        Variables = "#b8deff",
-        Segments = "#ffb8f8"
-    };
-
-    public static readonly DecompilerTheme[] All = [
-        GitHubDark,
-        HelloKitty,
-        Ocean
-    ];
+    internal static void ReplaceAll(IEnumerable<ThemeDefinition> themes)
+        => All = [.. themes];
 }
 
-public sealed class DecompilerTheme(string name)
+public sealed class ThemeDefinition(string id, string name)
 {
-    public string Name { get; } = name;
+    public string Id { get; init; } = id;
+    public string Name { get; init; } = name;
+    public ThemePalette Colors { get; init; } = new();
+    public SyntaxPalette Syntax { get; init; } = new();
 
-    public required string Default { get; init; }
-    public required string FunctionCalls { get; init; }
-    public required string Signatures { get; init; }
-    public required string Keywords { get; init; }
-    public required string Types { get; init; }
-    public required string Numbers { get; init; }
-    public required string Strings { get; init; }
-    public required string Comments { get; init; }
-    public required string Labels { get; init; }
-    public required string Variables { get; init; }
-    public required string Segments { get; init; }
+    public string Default => Syntax.Default;
+    public string FunctionCalls => Syntax.FunctionCalls;
+    public string Signatures => Syntax.Signatures;
+    public string Keywords => Syntax.Keywords;
+    public string Types => Syntax.Types;
+    public string Numbers => Syntax.Numbers;
+    public string Strings => Syntax.Strings;
+    public string Comments => Syntax.Comments;
+    public string Labels => Syntax.Labels;
+    public string Variables => Syntax.Variables;
+    public string Segments => Syntax.Segments;
+}
+
+public sealed class ThemePalette
+{
+    public string Background { get; set; } = "#0D1117";
+    public string Surface { get; set; } = "#161B22";
+    public string SurfaceElevated { get; set; } = "#1C2128";
+    public string SurfaceHover { get; set; } = "#252B35";
+    public string SurfaceSelected { get; set; } = "#30363D";
+    public string Border { get; set; } = "#30363D";
+    public string TextPrimary { get; set; } = "#D4D4D4";
+    public string TextSecondary { get; set; } = "#9A9A9A";
+    public string TextMuted { get; set; } = "#6B7280";
+    public string Accent { get; set; } = "#58A6FF";
+    public string Success { get; set; } = "#3FB950";
+    public string Warning { get; set; } = "#D29922";
+    public string Danger { get; set; } = "#F85149";
+    public string SelectionUser { get; set; } = "#55FFFFFF";
+    public string SelectionAssistant { get; set; } = "#553B82F6";
+    public string HighlightSubtle { get; set; } = "#14FFFFFF";
+    public string Highlight { get; set; } = "#24FFFFFF";
+}
+
+public sealed class SyntaxPalette
+{
+    public string Default { get; set; } = "#E6EDF3";
+    public string FunctionCalls { get; set; } = "#D2A8FF";
+    public string Signatures { get; set; } = "#D2A8FF";
+    public string Keywords { get; set; } = "#FF7B72";
+    public string Types { get; set; } = "#79C0FF";
+    public string Numbers { get; set; } = "#79C0FF";
+    public string Strings { get; set; } = "#A5D6FF";
+    public string Comments { get; set; } = "#7D8590";
+    public string Labels { get; set; } = "#FFE8AB";
+    public string Variables { get; set; } = "#E6EDF3";
+    public string Segments { get; set; } = "#FFB8F8";
 }

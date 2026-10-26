@@ -38,6 +38,7 @@
     <SolidColorBrush x:Key="SuccessBorder" Color="#2EA043"/>
     <SolidColorBrush x:Key="Danger" Color="#E81123"/>
     <SolidColorBrush x:Key="DangerHover" Color="#DA3633"/>
+    <SolidColorBrush x:Key="Warning" Color="#D29922"/>
 
     <SolidColorBrush x:Key="TabInactiveBg" Color="#161B22"/>
     <SolidColorBrush x:Key="TabBorder" Color="#30363D"/>

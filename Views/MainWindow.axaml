@@ -15,7 +15,8 @@
         Height="860"
         Title="RevZ">
     <Window.Resources>
-        <NativeMenu x:Key="ThemeMenu" />
+        <NativeMenu x:Key="UiThemeMenu" />
+        <NativeMenu x:Key="SyntaxThemeMenu" />
     </Window.Resources>
 
     
@@ -37,7 +38,12 @@
             </NativeMenuItem>
             <NativeMenuItem Header="View" IsEnabled="True">
                 <NativeMenu>
-                    <NativeMenuItem Header="Theme" Menu="{StaticResource ThemeMenu}" />
+                    <NativeMenuItem Header="Theme">
+                        <NativeMenu>
+                            <NativeMenuItem Header="UI theme" Menu="{StaticResource UiThemeMenu}" />
+                            <NativeMenuItem Header="Decompiler theme" Menu="{StaticResource SyntaxThemeMenu}" />
+                        </NativeMenu>
+                    </NativeMenuItem>
                 </NativeMenu>
             </NativeMenuItem>
         </NativeMenu>
@@ -86,7 +92,10 @@
                                           Click="FallbackToggleInvertConditionals"/>
                             </MenuItem>
                             <MenuItem Header="View">
-                                <MenuItem x:Name="FallbackThemeMenu" Header="Theme"/>
+                                <MenuItem Header="Theme">
+                                    <MenuItem x:Name="FallbackUiThemeMenu" Header="UI theme"/>
+                                    <MenuItem x:Name="FallbackSyntaxThemeMenu" Header="Decompiler theme"/>
+                                </MenuItem>
                             </MenuItem>
                         </Menu>
                         <TextBlock Grid.Column="1"

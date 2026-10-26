@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "ocean",
+  "name": "Ocean",
+  "colors": {
+    "background": "#0B1721",
+    "surface": "#102532",
+    "surfaceElevated": "#173448",
+    "surfaceHover": "#204761",
+    "surfaceSelected": "#2C5D7B",
+    "border": "#386A86",
+    "textPrimary": "#B8DEFF",
+    "textSecondary": "#8DB5CC",
+    "textMuted": "#668A9F",
+    "accent": "#5ACCA6",
+    "success": "#7BD88F",
+    "warning": "#E6C15A",
+    "danger": "#FF7B72",
+    "selectionUser": "#555ACCA6",
+    "selectionAssistant": "#55416B7A",
+    "highlightSubtle": "#145ACCA6",
+    "highlight": "#24416B7A"
+  },
+  "syntax": {
+    "default": "#B8DEFF",
+    "functionCalls": "#5ACCA6",
+    "signatures": "#5ACCA6",
+    "keywords": "#FF7B72",
+    "types": "#79C0FF",
+    "numbers": "#79C0FF",
+    "strings": "#A5D6FF",
+    "comments": "#7D8590",
+    "labels": "#FFE8AB",
+    "variables": "#B8DEFF",
+    "segments": "#FFB8F8"
+  }
+}

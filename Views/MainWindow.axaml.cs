@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RevZ.Core;
@@ -35,6 +36,12 @@ public enum NodeKind
     Function
 }
 
+public enum ThemeMenuKind
+{
+    Ui,
+    Syntax
+}
+
 public sealed class TreeNode
 {
     public required string Name { get; set; }
@@ -55,8 +62,10 @@ public sealed class TreeNode
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
-    private NativeMenu? _themeMenu;
-    private MenuItem? _fallbackThemeMenu;
+    private NativeMenu? _uiThemeMenu;
+    private NativeMenu? _syntaxThemeMenu;
+    private MenuItem? _fallbackUiThemeMenu;
+    private MenuItem? _fallbackSyntaxThemeMenu;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -195,6 +204,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         RevbroTools.FunctionChanged += OnRevbroFunctionChanged;
         RevbroTools.FunctionRenamed += OnRevbroFunctionRenamed;
+        LoadThemes();
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
 
@@ -212,7 +222,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
     }
-    
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
@@ -285,52 +295,114 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void InitializeThemeMenu()
     {
-        _themeMenu = Resources["ThemeMenu"] as NativeMenu;
-        if (_themeMenu is null)
+        _uiThemeMenu = Resources["UiThemeMenu"] as NativeMenu;
+        _syntaxThemeMenu = Resources["SyntaxThemeMenu"] as NativeMenu;
+        PopulateNativeThemeMenu(_uiThemeMenu, ThemeManager.UiTheme, ThemeMenuKind.Ui);
+        PopulateNativeThemeMenu(_syntaxThemeMenu, ThemeManager.SyntaxTheme, ThemeMenuKind.Syntax);
+    }
+
+    private void PopulateNativeThemeMenu(NativeMenu? menu, ThemeDefinition selected, ThemeMenuKind kind)
+    {
+        if (menu is null)
             return;
 
-        _themeMenu.Items.Clear();
-
+        menu.Items.Clear();
         foreach (var theme in Themes.All)
         {
             var item = new NativeMenuItem
             {
                 Header = theme.Name,
                 ToggleType = MenuItemToggleType.Radio,
-                IsChecked = ReferenceEquals(theme, ThemeManager.Current)
+                IsChecked = ReferenceEquals(theme, selected)
             };
-            item.Click += ThemeMenuItem_OnClick;
-            _themeMenu.Items.Add(item);
+            item.Click += (_, _) => SetTheme(theme.Name, kind);
+            menu.Items.Add(item);
         }
+
+        var importItem = new NativeMenuItem { Header = "Import theme…" };
+        importItem.Click += async (_, _) => await ImportThemeAsync(kind);
+        menu.Items.Add(importItem);
     }
 
     private void InitializeFallbackThemeMenu()
     {
-        _fallbackThemeMenu = this.FindControl<MenuItem>("FallbackThemeMenu");
-        if (_fallbackThemeMenu is null)
+        _fallbackUiThemeMenu = this.FindControl<MenuItem>("FallbackUiThemeMenu");
+        _fallbackSyntaxThemeMenu = this.FindControl<MenuItem>("FallbackSyntaxThemeMenu");
+        PopulateFallbackThemeMenu(_fallbackUiThemeMenu, ThemeManager.UiTheme, ThemeMenuKind.Ui);
+        PopulateFallbackThemeMenu(_fallbackSyntaxThemeMenu, ThemeManager.SyntaxTheme, ThemeMenuKind.Syntax);
+    }
+
+    private void PopulateFallbackThemeMenu(MenuItem? menu, ThemeDefinition selected, ThemeMenuKind kind)
+    {
+        if (menu is null)
             return;
 
-        _fallbackThemeMenu.Items.Clear();
-
+        menu.Items.Clear();
         foreach (var theme in Themes.All)
         {
             var item = new MenuItem
             {
                 Header = theme.Name,
                 ToggleType = MenuItemToggleType.Radio,
-                IsChecked = ReferenceEquals(theme, ThemeManager.Current)
+                IsChecked = ReferenceEquals(theme, selected),
+                Tag = kind
             };
             item.Click += FallbackThemeMenuItem_OnClick;
-            _fallbackThemeMenu.Items.Add(item);
+            menu.Items.Add(item);
         }
+
+        var importItem = new MenuItem { Header = "Import theme…" };
+        importItem.Click += async (_, _) => await ImportThemeAsync(kind);
+        menu.Items.Add(importItem);
     }
 
-    private void ThemeMenuItem_OnClick(object? sender, EventArgs e)
+    private void LoadThemes()
     {
-        if (sender is not NativeMenuItem { Header: string themeName })
+        var themes = ThemeLoader.LoadAll();
+        if (themes.Count == 0)
+            themes = [new ThemeDefinition("github-dark", "GitHub Dark")];
+
+        Themes.ReplaceAll(themes);
+
+        var uiTheme = themes.FirstOrDefault(theme => theme.Id == ThemeManager.UiTheme.Id) ?? themes.First();
+        var syntaxTheme = themes.FirstOrDefault(theme => theme.Id == ThemeManager.SyntaxTheme.Id) ?? themes.First();
+        ThemeManager.Initialize(uiTheme, syntaxTheme);
+    }
+
+    private async Task ImportThemeAsync(ThemeMenuKind kind)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import theme",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("RevZ theme") { Patterns = ["*.json"] }
+            ]
+        });
+
+        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path))
             return;
 
-        SetTheme(themeName);
+        if (!ThemeLoader.Import(path, out var imported, out var error))
+        {
+            await new ErrorDialogWindow("Theme import failed", error ?? "The theme file is invalid.").ShowDialog(this);
+            return;
+        }
+
+        Themes.ReplaceAll(ThemeLoader.LoadAll());
+        var theme = Themes.All.FirstOrDefault(candidate => candidate.Id == imported!.Id);
+        if (theme is not null)
+        {
+            if (kind == ThemeMenuKind.Ui)
+                ThemeManager.SetUiTheme(theme);
+            else
+                ThemeManager.SetSyntaxTheme(theme);
+        }
+
+        InitializeThemeMenu();
+        InitializeFallbackThemeMenu();
     }
 
     private void FallbackThemeMenuItem_OnClick(object? sender, RoutedEventArgs e)
@@ -338,32 +410,32 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (sender is not MenuItem { Header: string themeName })
             return;
 
-        SetTheme(themeName);
+        SetTheme(themeName, (sender as MenuItem)?.Tag is ThemeMenuKind kind ? kind : ThemeMenuKind.Ui);
     }
 
-    private void SetTheme(string themeName)
+    private void SetTheme(string themeName, ThemeMenuKind kind)
     {
         var theme = Themes.All.FirstOrDefault(candidate => candidate.Name == themeName);
         if (theme is null)
             return;
 
-        ThemeManager.SetTheme(theme);
+        if (kind == ThemeMenuKind.Ui)
+            ThemeManager.SetUiTheme(theme);
+        else
+            ThemeManager.SetSyntaxTheme(theme);
         UpdateThemeMenuChecks();
     }
 
     private void UpdateThemeMenuChecks()
     {
-        if (_themeMenu is null)
-            return;
-
-        foreach (var item in _themeMenu.Items.OfType<NativeMenuItem>())
-            item.IsChecked = item.Header is string name && name == ThemeManager.Current.Name;
-
-        if (_fallbackThemeMenu is null)
-            return;
-
-        foreach (var item in _fallbackThemeMenu.Items.OfType<MenuItem>())
-            item.IsChecked = item.Header is string name && name == ThemeManager.Current.Name;
+        foreach (var item in _uiThemeMenu?.Items.OfType<NativeMenuItem>() ?? [])
+            item.IsChecked = item.Header is string name && name == ThemeManager.UiTheme.Name;
+        foreach (var item in _syntaxThemeMenu?.Items.OfType<NativeMenuItem>() ?? [])
+            item.IsChecked = item.Header is string name && name == ThemeManager.SyntaxTheme.Name;
+        foreach (var item in _fallbackUiThemeMenu?.Items.OfType<MenuItem>() ?? [])
+            item.IsChecked = item.Header is string name && name == ThemeManager.UiTheme.Name;
+        foreach (var item in _fallbackSyntaxThemeMenu?.Items.OfType<MenuItem>() ?? [])
+            item.IsChecked = item.Header is string name && name == ThemeManager.SyntaxTheme.Name;
     }
 
     private async Task PrintAvailableModelsAsync()

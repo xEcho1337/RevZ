@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "white",
+  "name": "White",
+  "colors": {
+    "background": "#F7F8FA",
+    "surface": "#FFFFFF",
+    "surfaceElevated": "#FFFFFF",
+    "surfaceHover": "#EEF1F5",
+    "surfaceSelected": "#E2E8F0",
+    "border": "#D0D7DE",
+    "textPrimary": "#1F2328",
+    "textSecondary": "#57606A",
+    "textMuted": "#6E7781",
+    "accent": "#0969DA",
+    "success": "#1A7F37",
+    "warning": "#9A6700",
+    "danger": "#CF222E",
+    "selectionUser": "#550969DA",
+    "selectionAssistant": "#553B82F6",
+    "highlightSubtle": "#14000000",
+    "highlight": "#24000000"
+  },
+  "syntax": {
+    "default": "#24292F",
+    "functionCalls": "#8250DF",
+    "signatures": "#8250DF",
+    "keywords": "#CF222E",
+    "types": "#0550AE",
+    "numbers": "#0550AE",
+    "strings": "#0A3069",
+    "comments": "#6E7781",
+    "labels": "#953800",
+    "variables": "#24292F",
+    "segments": "#953800"
+  }
+}

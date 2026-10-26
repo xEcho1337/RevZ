@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "github-dark",
+  "name": "GitHub Dark",
+  "colors": {
+    "background": "#0D1117",
+    "surface": "#161B22",
+    "surfaceElevated": "#1C2128",
+    "surfaceHover": "#252B35",
+    "surfaceSelected": "#30363D",
+    "border": "#30363D",
+    "textPrimary": "#D4D4D4",
+    "textSecondary": "#9A9A9A",
+    "textMuted": "#6B7280",
+    "accent": "#58A6FF",
+    "success": "#3FB950",
+    "warning": "#D29922",
+    "danger": "#F85149",
+    "selectionUser": "#55FFFFFF",
+    "selectionAssistant": "#553B82F6",
+    "highlightSubtle": "#14FFFFFF",
+    "highlight": "#24FFFFFF"
+  },
+  "syntax": {
+    "default": "#E6EDF3",
+    "functionCalls": "#D2A8FF",
+    "signatures": "#D2A8FF",
+    "keywords": "#FF7B72",
+    "types": "#79C0FF",
+    "numbers": "#79C0FF",
+    "strings": "#A5D6FF",
+    "comments": "#7D8590",
+    "labels": "#FFE8AB",
+    "variables": "#E6EDF3",
+    "segments": "#FFB8F8"
+  }
+}

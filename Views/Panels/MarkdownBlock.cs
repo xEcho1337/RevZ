@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using RevZ.Theme;
 
 namespace RevZ.Views.Panels;
@@ -11,12 +12,30 @@ namespace RevZ.Views.Panels;
 public sealed class MarkdownBlock : SelectableTextBlock
 {
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
     
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty)
             Render(change.NewValue as string ?? string.Empty);
+    }
+
+    private void OnThemeChanged()
+    {
+        Render(Text ?? string.Empty);
     }
 
     private void Render(string markdown)
@@ -63,29 +82,30 @@ public sealed class MarkdownBlock : SelectableTextBlock
 
     private void AddCodeRuns(string text)
     {
+        var theme = ThemeManager.UiTheme;
         const string tokenPattern =
             @"//.*|/\*.*?\*/|""(?:\\.|[^""])*""|'(?:\\.|[^'])*'|\b(?:return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof|class|namespace|using|public|private|protected|static|const|new|var|void|int|char|short|long|float|double|bool|true|false|null)\b|\b(?:0x[0-9a-fA-F]+|\d+)\b|\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()";
         var cursor = 0;
         foreach (Match match in Regex.Matches(text, tokenPattern))
         {
-            AddCodeRun(text[cursor..match.Index], ThemeManager.Current.Default);
+            AddCodeRun(text[cursor..match.Index], theme.Default);
             var token = match.Value;
             var color = token.StartsWith("//", StringComparison.Ordinal) || token.StartsWith("/*", StringComparison.Ordinal)
-                ? ThemeManager.Current.Comments
+                ? theme.Comments
                 : token.StartsWith('"') || token.StartsWith('\'')
-                    ? ThemeManager.Current.Strings
+                    ? theme.Strings
                     : Regex.IsMatch(token, @"^(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof|class|namespace|using|public|private|protected|static|const|new)$")
-                        ? ThemeManager.Current.Keywords
+                        ? theme.Keywords
                         : Regex.IsMatch(token, @"^(void|int|char|short|long|float|double|bool|true|false|null)$")
-                            ? ThemeManager.Current.Types
+                            ? theme.Types
                             : Regex.IsMatch(token, @"^(0x[0-9a-fA-F]+|\d+)$")
-                                ? ThemeManager.Current.Numbers
-                                : ThemeManager.Current.FunctionCalls;
+                                ? theme.Numbers
+                                : theme.FunctionCalls;
             AddCodeRun(token, color);
             cursor = match.Index + match.Length;
         }
 
-        AddCodeRun(text[cursor..], ThemeManager.Current.Default);
+        AddCodeRun(text[cursor..], theme.Default);
     }
 
     private void AddCodeRun(string text, string color)
