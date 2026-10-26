@@ -19,6 +19,7 @@ public class Decompiler(ElfFile file)
 
     public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
     public Dictionary<string, Dictionary<string, string>> StackRenames { get; } = [];
+    public string? CurrentFunctionName { get; set; }
 
     private Ast? _ast;
     public Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");

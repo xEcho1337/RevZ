@@ -1,5 +1,6 @@
 using Dock.Model.Mvvm.Controls;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.Input;
@@ -16,6 +17,7 @@ public class ChatToolViewModel : Tool
 {
     public ObservableCollection<ChatSessionViewModel> Sessions { get; } = [];
     private ChatSessionViewModel _currentSession;
+    private IReadOnlyList<string> _availableModels = [];
     public ChatSessionViewModel ViewModel => _currentSession;
     public IRelayCommand NewChatCommand { get; }
 
@@ -31,6 +33,7 @@ public class ChatToolViewModel : Tool
 
         _currentSession = new ChatSessionViewModel(aiClient) { IsCurrent = true };
         Sessions.Add(_currentSession);
+        _availableModels = _currentSession.Models.ToArray();
         NewChatCommand = new RelayCommand(() => NewChat());
         aiClient.ToolApprovalRequested = ConfirmToolAsync;
     }
@@ -48,9 +51,17 @@ public class ChatToolViewModel : Tool
     public ChatSessionViewModel NewChat()
     {
         var session = new ChatSessionViewModel(ViewModel.Client.CreateChatClient());
+        session.SetModels(_availableModels);
         Sessions.Add(session);
         SelectSession(session);
         return session;
+    }
+
+    public void SetModels(IEnumerable<string> models)
+    {
+        _availableModels = models.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (var session in Sessions)
+            session.SetModels(_availableModels);
     }
 
     public void CloseSession(ChatSessionViewModel session)

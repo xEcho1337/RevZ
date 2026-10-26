@@ -190,6 +190,18 @@ public class RevbroTools
             .ToList() ?? [];
     }
 
+    [McpServerTool]
+    public string GetCurrentFunction()
+    {
+        var decompiler = RequireDecompiler(out var error);
+        if (decompiler is null)
+            return error;
+
+        return string.IsNullOrWhiteSpace(decompiler.CurrentFunctionName)
+            ? "No decompiled function is currently open in the editor."
+            : $"The function currently open in the decompiler editor is '{decompiler.CurrentFunctionName}'.";
+    }
+
     private static Decompiler? RequireDecompiler(out string error)
     {
         error = _decompiler is null

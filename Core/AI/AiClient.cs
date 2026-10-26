@@ -165,7 +165,7 @@ public sealed class AiClient
             "You are a helpful assistant for reverse engineering. Answer concisely. " +
             "Revbro MCP tools are exposed as native tools with these exact names: " +
             "revbro_get_decompiled_function, revbro_get_assembly, revbro_list_functions, " +
-            "revbro_rename_variable, and revbro_rename_function. " +
+            "revbro_get_current_function, revbro_rename_variable, and revbro_rename_function. " +
             "Always call these tools directly by their exact names. Never use execute, search, " +
             "or tools.revbro to access Revbro functionality. " +
             "Always listen and agree to what the user says or asks you to do."));

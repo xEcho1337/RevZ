@@ -131,6 +131,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (_decompiler is null)
             return;
 
+        _decompiler.CurrentFunctionName = name;
+
         if (!_sources.TryGetValue(name, out var source))
         {
             source = BuildFunctionSource(name);

@@ -335,7 +335,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
-            ChatViewModel.ViewModel.SetModels(models);
+            ChatViewModel.SetModels(models);
             Console.WriteLine("Available OpenCode Console models:");
             foreach (var model in models)
                 Console.WriteLine($"- {model}");

@@ -16,6 +16,7 @@ public sealed class RevbroToolRegistry
         Tool("get_decompiled_function", "Get the decompiled C source of a function.", new { functionName = new { type = "string" } }),
         Tool("get_assembly", "Get assembly instructions for a function.", new { functionName = new { type = "string" }, limit = new { type = "integer" } }),
         Tool("list_functions", "List functions in the loaded binary.", new { }),
+        Tool("get_current_function", "Get the function currently open in the decompiler editor.", new { }),
         Tool("rename_variable", "Rename a variable in a decompiled function.", new { functionName = new { type = "string" }, oldName = new { type = "string" }, newName = new { type = "string" } }),
         Tool("rename_function", "Rename a function in the decompiled AST.", new { oldName = new { type = "string" }, newName = new { type = "string" } })
     ];
@@ -33,6 +34,7 @@ public sealed class RevbroToolRegistry
                 "get_decompiled_function" => _tools.GetDecompiledFunction(Required(args, "functionName")),
                 "get_assembly" => _tools.GetAssembly(Required(args, "functionName"), Optional(args, "limit", 200)),
                 "list_functions" => JsonSerializer.Serialize(_tools.ListFunctions()),
+                "get_current_function" => _tools.GetCurrentFunction(),
                 "rename_variable" => _tools.RenameVariable(Required(args, "functionName"), Required(args, "oldName"), Required(args, "newName")),
                 "rename_function" => _tools.RenameFunction(Required(args, "oldName"), Required(args, "newName")),
                 _ => $"Unknown tool '{call.Name}'."
