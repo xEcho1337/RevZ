@@ -299,6 +299,15 @@ public class SourceCodeBuilder
                 break;
 
             case StackSlot v:
+                if (StackSlot.TryGetIndexedName(v.Address, out var indexedStackSlotName, out var stackIndex))
+                {
+                    Write(RenameStackName(indexedStackSlotName), i);
+                    Write("[", 0);
+                    Print(stackIndex, 0, true);
+                    Write("]", 0);
+                    break;
+                }
+
                 if (StackSlot.TryGetName(v.Address, out var stackSlotName))
                     Write(RenameStackName(stackSlotName), i);
                 else

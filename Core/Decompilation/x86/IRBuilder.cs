@@ -452,6 +452,12 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
                 // TODO: JCXZ, JECXZ and JRCXZ
 
+                case X86InstructionId.X86_INS_MOVZX:
+                case X86InstructionId.X86_INS_MOVSX:
+                case X86InstructionId.X86_INS_MOVSXD:
+                    ParseMoveExtend(instr, instr.Id != X86InstructionId.X86_INS_MOVZX);
+                    break;
+
                 case X86InstructionId.X86_INS_MOV:
                     {
                         var dest = details.Operands[0];
@@ -582,6 +588,41 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             Blocks = Blocks,
             Values = Values,
         };
+    }
+
+    private void ParseMoveExtend(X86Instruction instr, bool signed)
+    {
+        var details = instr.Details;
+        var source = details.Operands[1];
+        var destination = details.Operands[0];
+        if (destination.Type != X86OperandType.Register)
+            throw new InvalidEncodingException(instr);
+
+        Value sourceValue;
+        if (source.Type == X86OperandType.Register)
+        {
+            sourceValue = GetRegister(source.Register, instr);
+        }
+        else if (source.Type == X86OperandType.Memory)
+        {
+            var address = ComputeMemAddr(source.Memory, instr);
+            sourceValue = CreateNamedValue(null, new UnknownType(source.Size));
+            Add(new Load((NamedValue)sourceValue, address), address, (SourceInfo)instr.Address);
+        }
+        else
+        {
+            throw new InvalidEncodingException(instr);
+        }
+
+        var destinationRegister = Registers.GetRegister(destination.Register);
+        var result = CreateNamedValue(
+            destinationRegister.ToString(),
+            new IntType(signed, destination.Size));
+        Instruction extension = signed
+            ? new SignExtend(result, sourceValue, destination.Size)
+            : new ZeroExtend(result, sourceValue, destination.Size);
+        Add(extension, sourceValue, (SourceInfo)instr.Address);
+        Regs[destinationRegister] = result;
     }
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)

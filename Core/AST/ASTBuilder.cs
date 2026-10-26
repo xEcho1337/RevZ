@@ -216,6 +216,10 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     syms.Add(sym);
                     return new VarDecl(sym, /*TODO:*/ false, node);
                 }
+            case ZeroExtend v:
+                return TranslateValueAssignment(syms, v.Result, v.Int);
+            case SignExtend v:
+                return TranslateValueAssignment(syms, v.Result, v.Int);
             case Branch v:
                 {
                     Node node;
@@ -256,6 +260,18 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             default:
                 throw new NotImplementedException($"{instr.GetType().Name}: {instr}");
         }
+    }
+
+    private Node TranslateValueAssignment(SymbolTable syms, NamedValue result, Value source)
+    {
+        var value = Translate(syms, source);
+        var symbol = syms.Get(result.ToString());
+        if (symbol is not null)
+            return new Assign(new Identifier(symbol), value);
+
+        symbol = new Symbol(SymbolKind.Variable, result.ToString(), result.Type);
+        syms.Add(symbol);
+        return new VarDecl(symbol, false, value);
     }
 
     private static Label CreateLabel(SymbolTable syms, BasicBlock block)
