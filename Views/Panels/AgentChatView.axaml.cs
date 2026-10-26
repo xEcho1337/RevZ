@@ -19,6 +19,7 @@ public partial class AgentChatView : UserControl
 
         InputBox.AddHandler(InputElement.KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
         TabsScroll.AddHandler(PointerWheelChangedEvent, TabsScroll_OnPointerWheelChanged, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
         
         DataContextChanged += ChatToolView_DataContextChanged;
     }
@@ -81,14 +82,17 @@ public partial class AgentChatView : UserControl
         vm.SelectSession(session);
     }
 
-    private void CreateChat(object? sender, RoutedEventArgs e)
+    private void OpenNewChat()
     {
         if (DataContext is not ChatToolViewModel vm)
             return;
 
         vm.NewChat();
         ScrollToCurrentTab();
+        InputBox.Focus();
     }
+
+    private void CreateChat(object? sender, RoutedEventArgs e) => OpenNewChat();
     
     private void ScrollToCurrentTab()
     {
@@ -180,5 +184,65 @@ public partial class AgentChatView : UserControl
 
         TabsScroll.Offset = TabsScroll.Offset.WithX(TabsScroll.Offset.X - delta * 40);
         e.Handled = true;
+    }
+    
+    private void OnChatKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Tab)
+        {
+            if (e.KeyModifiers == KeyModifiers.Control)
+            {
+                SwitchChat(+1);
+                e.Handled = true;
+            }
+            else if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+            {
+                SwitchChat(-1);
+                e.Handled = true;
+            }
+            return;
+        }
+        
+        var commandModifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (e.KeyModifiers != commandModifier)
+            return;
+
+        switch (e.Key)
+        {
+            case Key.W:
+                CloseCurrentChat();
+                break;
+            case Key.T:
+                OpenNewChat();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+    
+    private void SwitchChat(int direction)
+    {
+        if (DataContext is not ChatToolViewModel vm || vm.Sessions.Count < 2)
+            return;
+
+        var sessions = vm.Sessions.ToList();
+        var index = sessions.FindIndex(s => s.IsCurrent);
+        var next = (index + direction + sessions.Count) % sessions.Count;
+
+        vm.SelectSession(sessions[next]);
+        ScrollToCurrentTab();
+    }
+
+    private void CloseCurrentChat()
+    {
+        if (DataContext is not ChatToolViewModel vm) return;
+        
+        var current = vm.Sessions.FirstOrDefault(s => s.IsCurrent);
+        if (current is null) return;
+
+        vm.CloseSession(current);
+        ScrollToCurrentTab();
     }
 }
