@@ -4,14 +4,8 @@ using System.Linq;
 
 namespace Revbro.Core;
 
-/// <summary>
-/// A branch inside a single function, expressed as row indices of the disassembly list.
-/// </summary>
 public record JumpArrow(int SourceIndex, int TargetIndex, int Lane, bool Unconditional, bool Backward);
 
-/// <summary>
-/// Rows belonging to one function (or data section) together with the arrows connecting them.
-/// </summary>
 public sealed class JumpRegion
 {
     public required int StartIndex { get; init; }
@@ -19,13 +13,9 @@ public sealed class JumpRegion
     public required List<JumpArrow> Arrows { get; init; }
 }
 
-/// <summary>
-/// Extracts intra-function jumps from the flat disassembly list and assigns each of them a
-/// gutter lane, so nested arrows do not overlap.
-/// </summary>
 public static class JumpArrowBuilder
 {
-    public const int MaxLanes = 12;
+    private const int MaxLanes = 12;
 
     public static List<JumpRegion> Build(IReadOnlyList<DisassemblyEntry> entries)
     {

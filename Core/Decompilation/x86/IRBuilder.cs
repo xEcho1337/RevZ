@@ -21,7 +21,7 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? CallConvs = null) : IR.IRBuilder.IRBuilder
+public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? CallConvs = null) : IR.IRBuilder.IrBuilder
 {
     // TODO: when C# 15 will be released use a union
     public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
@@ -227,8 +227,8 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
         foreach (var register in CallConvs.SelectMany(callConv => callConv.Arguments).Distinct())
         {
-            var hasValue = regs.ContainsKey(register)
-                || predecessors.Any(pred => pred.Item2.ContainsKey(register));
+            var hasValue = Regs.ContainsKey(register)
+                || Predecessors.Any(pred => pred.Item2.ContainsKey(register));
 
             if (!hasValue)
                 continue;
@@ -251,7 +251,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         foreach (var register in CallConvs.SelectMany(callConv => callConv.CallerSaved).Distinct())
         {
             if (!outputs.Contains(register))
-                regs.Remove(register);
+                Regs.Remove(register);
         }
     }
 
@@ -503,7 +503,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                                 var res = CreateNamedValue(destReg.ToString(), new UnknownType(src.Size));
 
                                 Add(new Copy(res, srcValue), srcValue, addr);
-                                regs[destReg] = srcValue;
+                                Regs[destReg] = srcValue;
                                 break;
 
                             default:
@@ -522,7 +522,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
 
                         // The call result is saved in RAX
-                        regs[CallConvs[0].Output] = result;
+                        Regs[CallConvs[0].Output] = result;
                         ClobberCallerSaved();
                         break;
                     }
@@ -557,7 +557,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                         if (dest.Type != X86OperandType.Register)
                             throw new InvalidEncodingException(instr);
 
-                        regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, instr);
+                        Regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, instr);
                         break;
                     }
 
@@ -579,8 +579,8 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
         return new(functionName, (SourceInfo)asm[0].Address)
         {
-            Blocks = blocks,
-            Values = values,
+            Blocks = Blocks,
+            Values = Values,
         };
     }
 
@@ -652,7 +652,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
                     var res = CreateNamedValue("arith", type);
 
                     Add(new BinaryOperation(op, res, destValue, srcValue), [destValue, srcValue], addr);
-                    regs[Registers.GetRegister(dest.Register)] = res;
+                    Regs[Registers.GetRegister(dest.Register)] = res;
                     break;
                 }
             case X86OperandType.Memory:

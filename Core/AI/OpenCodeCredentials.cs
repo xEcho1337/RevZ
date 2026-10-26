@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Revbro.Core.AI;
 
@@ -18,11 +20,8 @@ internal static class OpenCodeCredentials
                    ?? Path.Combine(home, ".config", "opencode", "service.json");
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(path));
-            return json.RootElement.TryGetProperty("password", out var value)
-                   && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : null;
+            var credentials = JsonSerializer.Deserialize<ServiceCredentials>(File.ReadAllText(path));
+            return credentials?.Password;
         }
         catch
         {
@@ -60,12 +59,8 @@ internal static class OpenCodeCredentials
 
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(path));
-            if (!json.RootElement.TryGetProperty("opencode", out var provider)
-                || !provider.TryGetProperty("key", out var key)
-                || key.ValueKind != JsonValueKind.String)
-                return null;
-            return key.GetString();
+            var credentials = JsonSerializer.Deserialize<Dictionary<string, AuthCredential>>(File.ReadAllText(path));
+            return credentials?.TryGetValue("opencode", out var provider) == true ? provider.Key : null;
         }
         catch
         {
@@ -103,14 +98,11 @@ internal static class OpenCodeCredentials
 
             foreach (var line in value.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
-                using var json = JsonDocument.Parse(line);
-                var root = json.RootElement;
-                if (root.TryGetProperty("type", out var type) && type.GetString() == "key"
-                    && root.TryGetProperty("key", out var key))
-                    return key.GetString();
-                if (root.TryGetProperty("type", out type) && type.GetString() == "oauth"
-                    && root.TryGetProperty("access", out var access))
-                    return access.GetString();
+                var credential = JsonSerializer.Deserialize<DatabaseCredential>(line);
+                if (credential?.Type == "key" && !string.IsNullOrWhiteSpace(credential.Key))
+                    return credential.Key;
+                if (credential?.Type == "oauth" && !string.IsNullOrWhiteSpace(credential.Access))
+                    return credential.Access;
             }
         }
         catch
@@ -122,4 +114,26 @@ internal static class OpenCodeCredentials
     }
 
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+
+    private sealed class ServiceCredentials
+    {
+        [JsonPropertyName("password")]
+        public string? Password { get; init; }
+    }
+
+    private sealed class AuthCredential
+    {
+        [JsonPropertyName("key")]
+        public string? Key { get; init; }
+    }
+
+    private sealed class DatabaseCredential
+    {
+        [JsonPropertyName("type")]
+        public string? Type { get; init; }
+        [JsonPropertyName("key")]
+        public string? Key { get; init; }
+        [JsonPropertyName("access")]
+        public string? Access { get; init; }
+    }
 }

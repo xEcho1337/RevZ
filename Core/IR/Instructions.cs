@@ -10,6 +10,7 @@ namespace Revbro.Core.IR;
 public abstract class Instruction(Value[] operands)
 {
     public Value[] Operands { get; private set; } = operands;
+    public bool HasSideEffects { get; }
 
     protected void ReplaceOperands(Value[] operands) => Operands = operands;
 
@@ -29,9 +30,7 @@ public abstract class Instruction(Value[] operands)
     {
         _ = UpdateOperandGetIndex(oldValue, newValue);
     }
-
-    public bool HasSideEffects { get; }
-
+    
     public sealed override string ToString()
         => this switch
         {
@@ -45,7 +44,7 @@ public abstract class Instruction(Value[] operands)
             Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments.Length > 0 ? $"({string.Join(", ", v.Arguments)})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Operands[0]}({string.Join(", ", v.Operands.Skip(1).Select(a => a))})",
 
-            BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.LHS} {BinaryOperation.GetOpChars(v.Op)} {v.RHS}",
+            BinaryOperation v => $"{v.Result.Type} {v.Result} = {v.Lhs} {BinaryOperation.GetOpChars(v.Op)} {v.Rhs}",
 
             Unreachable => "UNREACHABLE",
             Branch v => $"GOTO {(v.BlockTarget != null ? v.BlockTarget.GetLabel() : v.Target)}",
@@ -149,13 +148,10 @@ public class Call(
     FrozenDictionary<Register, Value> regs,
     FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value])
 {
-    public Value? Result { get; init; } = result;
+    public Value? Result { get; } = result;
     public OperatorTarget Target { get; set; } = target;
-
-    public FrozenDictionary<Register, Value> Regs { get; init; } = regs;
-
-    public FrozenSet<Register> DefinedRegisters { get; init; } = definedRegisters ?? [];
-
+    public FrozenDictionary<Register, Value> Regs { get; } = regs;
+    public FrozenSet<Register> DefinedRegisters { get; } = definedRegisters ?? [];
     public Function? FunctionTarget { get; set; }
 
     // Arguments follow the target in Operands.
@@ -193,16 +189,16 @@ public class Syscall(NamedValue result, Value[] arguments) : InstructionValue(re
 {
     // Operand 0 is the syscall number.
     public Value[] Arguments => Operands;
-
-    public new bool HasSideEffects { get; } = true;
+    public new bool HasSideEffects => true;
 }
 
-public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Value lhs, Value rhs) : InstructionValue(result, [lhs, rhs])
+public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Value lhs, Value rhs) 
+    : InstructionValue(result, [lhs, rhs])
 {
-    public Operator Op { get; init; } = op;
-    public NamedValue Result { get; init; } = result;
-    public Value LHS => Operands[0];
-    public Value RHS => Operands[1];
+    public new NamedValue Result { get; } = result;
+    public Operator Op { get; } = op;
+    public Value Lhs => Operands[0];
+    public Value Rhs => Operands[1];
 
     public enum Operator
     {
@@ -214,7 +210,7 @@ public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Val
 
         And,
         Or,
-        Xor,
+        Xor
     }
 
     public static string GetOpChars(Operator op)
@@ -229,6 +225,7 @@ public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Val
             Operator.And => "&",
             Operator.Or => "|",
             Operator.Xor => "^",
+            _ => throw new ArgumentOutOfRangeException(nameof(op), op, null)
         };
 }
 
@@ -247,11 +244,10 @@ public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
         // Operand 0 is the target.
-        if (idx == 0) {
-            if (newValue is Const c)
-                Target = new TargetAbsolute(c);
-            Target.Value = newValue;
-        }
+        if (idx != 0) return;
+        if (newValue is Const c)
+            Target = new TargetAbsolute(c);
+        Target.Value = newValue;
     }
 }
 
@@ -269,11 +265,10 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
         // Operand 0 is the target.
-        if (idx == 0) {
-            if (newValue is Const c)
-                Target = new TargetAbsolute(c);
-            Target.Value = newValue;
-        }
+        if (idx != 0) return;
+        if (newValue is Const c)
+            Target = new TargetAbsolute(c);
+        Target.Value = newValue;
     }
 }
 

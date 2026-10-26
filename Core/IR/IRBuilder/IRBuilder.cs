@@ -7,62 +7,59 @@ using System.Linq;
 
 namespace Revbro.Core.IR.IRBuilder;
 
-public abstract class IRBuilder
+public abstract class IrBuilder
 {
-    protected List<BasicBlock> blocks = [];
-    protected List<(BasicBlock, FrozenDictionary<Register, Value>)> predecessors = [];
+    protected readonly List<BasicBlock> Blocks = [];
+    protected readonly List<(BasicBlock, FrozenDictionary<Register, Value>)> Predecessors = [];
+    protected readonly List<Value> Values = [];
+    protected Dictionary<Register, Value> Regs = [];
 
-    protected readonly List<Value> values = [];
-
-    private List<(Instruction, SourceInfo)> block = [];
-
+    private List<(Instruction, SourceInfo)> _block = [];
     // Kept separate from the instructions: optimizations can remove the first one.
-    private SourceInfo? blockEntryAddress;
+    private SourceInfo? _blockEntryAddress;
+    private readonly Dictionary<string, uint> _vars = [];
 
-    protected Dictionary<Register, Value> regs = [];
-
-    const string GenericValueName = "x";
-
-    protected readonly Dictionary<string, uint> vars = [];
+    private const string GenericValueName = "x";
 
     protected NamedValue CreateNamedValue(string? _name, TypeInfo typeInfo)
     {
         var name = _name ?? GenericValueName;
 
-        var version = vars.GetValueOrDefault(name);
-        vars[name] = ++version;
+        var version = _vars.GetValueOrDefault(name);
+        _vars[name] = ++version;
 
-        values.Add(new NamedValue(name, version, typeInfo));
-        return (NamedValue)values[^1];
+        Values.Add(new NamedValue(name, version, typeInfo));
+        return (NamedValue)Values[^1];
     }
 
     protected Const CreateConstValue(bool? signed, byte size, long immediate)
     {
-        values.Add(new Const(signed, size, immediate));
-        return (Const)values[^1];
+        Values.Add(new Const(signed, size, immediate));
+        return (Const)Values[^1];
     }
 
-    protected InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo typeInfo)
+    private InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo typeInfo)
     {
         var regName = reg.ToString();
-        var version = vars.GetValueOrDefault(regName);
-        vars[regName] = ++version;
+        var version = _vars.GetValueOrDefault(regName);
+        _vars[regName] = ++version;
 
-        values.Add(new InitialRegisterValue(reg, version, typeInfo));
-        return (InitialRegisterValue)values[^1];
+        Values.Add(new InitialRegisterValue(reg, version, typeInfo));
+        return (InitialRegisterValue)Values[^1];
     }
-    private Value CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
+    
+    private NamedValue CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
     {
         var name = $"phi_{regName}";
         var v = CreateNamedValue(name, typeInfo);
 
-        block.Add((new Phi(v, blocks, inputs), address));
+        _block.Add((new Phi(v, blocks, inputs), address));
         return v;
     }
 
     protected Value GetRegister(Register reg, SourceInfo address)
     {
-        if (regs.TryGetValue(reg, out var regV))
+        if (Regs.TryGetValue(reg, out var regV))
             return regV;
 
         HashSet<(BasicBlock, Value)> regList = [];
@@ -71,7 +68,7 @@ public abstract class IRBuilder
 
         {
             TypeInfo? lastType = null;
-            foreach (var (predBlock, predRegs) in predecessors)
+            foreach (var (predBlock, predRegs) in Predecessors)
             {
                 if (predRegs.TryGetValue(reg, out var pregV))
                 {
@@ -89,51 +86,36 @@ public abstract class IRBuilder
             }
         }
 
-        Value v;
-        switch (regList.Count)
+        Value v = regList.Count switch
         {
-            case 0:
-                v = CreateInitialRegisterValue(reg, new UnknownType(reg.Size));
-                break;
-            case 1:
-                v = regList.First().Item2;
-                break;
-
-            default:
-                TypeInfo type = allTypesEqual ? regList.First().Item2.Type : new UnknownType(maxTypeSize);
-                v = CreatePhiInstruction(
-                    reg.ToString(),
-                    type,
-                    regList
-                        .Select(i => i.Item1).ToArray(),
-                    regList
-                        .Select(i => i.Item2).ToArray(),
-                    address
-                );
-                break;
-        }
-
-        regs[reg] = v;
+            0 => CreateInitialRegisterValue(reg, new UnknownType(reg.Size)),
+            1 => regList.First().Item2,
+            _ => CreatePhiInstruction(reg.ToString(),
+                allTypesEqual ? regList.First().Item2.Type : new UnknownType(maxTypeSize),
+                regList.Select(i => i.Item1).ToArray(),
+                regList.Select(i => i.Item2).ToArray(),
+                address)
+        };
+            
+        Regs[reg] = v;
         return v;
     }
 
-    protected bool IsBlockEmpty()
-        => block.Count == 0;
+    protected bool IsBlockEmpty() => _block.Count == 0;
 
-    protected bool ShouldSplitAt(SourceInfo address)
-        => block.Count > 0 && blockEntryAddress != address;
+    protected bool ShouldSplitAt(SourceInfo address) => _block.Count > 0 && _blockEntryAddress != address;
 
     // The edge is linear: the following block keeps the current register values.
     protected void SplitBlock(OperatorTarget target, Value targetValue, SourceInfo address)
     {
-        var savedRegs = regs;
+        var savedRegs = Regs;
         AddBlock(new Branch(target, null), [targetValue], address);
-        regs = savedRegs;
+        Regs = savedRegs;
     }
 
     protected void BeginBlock(SourceInfo address)
     {
-        blockEntryAddress ??= address;
+        _blockEntryAddress ??= address;
     }
 
     protected void AddBlock(Instruction terminator, Value[]? valueUsed, SourceInfo address)
@@ -145,33 +127,33 @@ public abstract class IRBuilder
         }
 
         BasicBlock b = new(
-            blockEntryAddress ?? address,
-            predecessors
+            _blockEntryAddress ?? address,
+            Predecessors
                 .Select(p => p.Item1)
                 .ToList(),
-            block,
+            _block,
             (terminator, address)
         );
 
-        blocks.Add(b);
-        predecessors.Add((b, regs.ToFrozenDictionary()));
+        Blocks.Add(b);
+        Predecessors.Add((b, Regs.ToFrozenDictionary()));
 
-        block = [];
-        regs = [];
-        blockEntryAddress = null;
+        _block = [];
+        Regs = [];
+        _blockEntryAddress = null;
     }
 
     protected void Add(Instruction instruction, Value valueUsed, SourceInfo address)
     {
         valueUsed.UsedBy.Add(instruction);
-        block.Add((instruction, address));
+        _block.Add((instruction, address));
     }
 
     protected void Add(Instruction instruction, Value[] valuesUsed, SourceInfo address)
     {
         foreach (var v in valuesUsed)
             v.UsedBy.Add(instruction);
-        block.Add((instruction, address));
+        _block.Add((instruction, address));
     }
 
     protected void AddRange((Instruction, Value[])[] array, SourceInfo address)

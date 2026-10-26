@@ -9,7 +9,7 @@ namespace Revbro.Core.IR;
 
 public class Module(ImmutableArray<CallingConvention> callConvs)
 {
-    public readonly ImmutableArray<CallingConvention> CallConvs = callConvs;
+    private readonly ImmutableArray<CallingConvention> CallConvs = callConvs;
 
     private readonly List<Function> _functions = [];
     public IReadOnlyList<Function> Functions => _functions.AsReadOnly();
@@ -19,7 +19,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         _functions.Add(func);
     }
 
-    public void FinishIR()
+    public void FinishIr()
     {
         new ControlFlowGraphBuilder(_functions).Run();
 

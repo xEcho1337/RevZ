@@ -14,13 +14,13 @@ public static class AlgebraicSimplification
                     {
                         Op: BinaryOperation.Operator.And
                     } operation
-                    || !ReferenceEquals(operation.LHS, operation.RHS))
+                    || !ReferenceEquals(operation.Lhs, operation.Rhs))
                     continue;
 
                 // x & x is exactly x. Replace every consumer before removing
                 // the temporary result from the function and its use lists.
                 foreach (var used in operation.Result.UsedBy.ToArray())
-                    used.UpdateOperand(operation.Result, operation.LHS);
+                    used.UpdateOperand(operation.Result, operation.Lhs);
 
                 foreach (var operand in operation.Operands)
                     operand.UsedBy.Remove(operation);

@@ -63,7 +63,7 @@ public partial class ChatSessionViewModel : ObservableObject
         SendCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnAiActivity(AiClient.AiActivity activity)
+    private void OnAiActivity(AiActivity activity)
     {
         Dispatcher.UIThread.Post(() =>
         {

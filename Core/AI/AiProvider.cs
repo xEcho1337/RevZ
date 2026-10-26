@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Revbro.Core.AI.MCP;
 
 namespace Revbro.Core.AI;
 
@@ -41,4 +42,8 @@ public sealed record AiModel
     public override string ToString() => Value;
 }
 
-public sealed record AiMessage(string Role, string Content);
+public sealed record AiMessage(
+    string Role,
+    string Content,
+    IReadOnlyList<AiToolCall>? ToolCalls = null,
+    string? ToolCallId = null);

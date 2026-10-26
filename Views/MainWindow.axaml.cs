@@ -700,8 +700,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 yield return new DataEntry
                 {
                     Address = baseAddress + (ulong)offset,
-                    Text = $".string \"{escaped}\"",
-                    IsString = true
+                    Text = $".string \"{escaped}\""
                 };
 
                 offset += consumed;
@@ -720,8 +719,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             yield return new DataEntry
             {
                 Address = baseAddress + (ulong)offset,
-                Text = $".byte {bytes}",
-                IsString = false
+                Text = $".byte {bytes}"
             };
 
             offset += count;

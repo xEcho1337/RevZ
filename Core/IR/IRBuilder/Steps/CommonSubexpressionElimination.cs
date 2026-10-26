@@ -16,7 +16,7 @@ public static class CommonSubexpressionElimination
                 if (inst is not BinaryOperation op)
                     continue;
 
-                var key = op.LHS + BinaryOperation.GetOpChars(op.Op) + op.RHS;
+                var key = op.Lhs + BinaryOperation.GetOpChars(op.Op) + op.Rhs;
                 
                 if (expressions.TryGetValue(key, out var existing))
                 {

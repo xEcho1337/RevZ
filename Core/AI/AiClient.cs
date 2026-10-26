@@ -1,102 +1,53 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Json;
-using System.Net.Http.Headers;
-using System.Text.Json;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Revbro.Core.Agent;
 using Revbro.Core.AI.MCP;
+using Revbro.Core.AI.Providers;
 
 namespace Revbro.Core.AI;
 
-public class AiClient
+/// <summary>Coordinates model selection, conversation history and tool execution.</summary>
+public sealed class AiClient
 {
-    public sealed record AiActivity(string Id, string ToolName, string Details, string Output);
-    private readonly HttpClient _http;
+    private const int MaxMessages = 41;
+    private const int MaxToolTurns = 8;
     private readonly AiConfig _config;
-    private readonly string _chatEndpoint;
-    private readonly bool _openCodeServer;
-    private readonly string _openCodeSessionId = $"ses_{Guid.NewGuid():N}";
-    private readonly string _openCodeSessionAffinity = Guid.NewGuid().ToString("N");
-    private string? _remoteSessionId;
-    private string _model = string.Empty;
+    private readonly IReadOnlyList<IAiProviderAdapter> _providers;
+    private string _model;
+
+    /// <summary>Creates a client from the configured provider catalog.</summary>
+    public AiClient(AiConfig config, IEnumerable<IAiProviderAdapter>? providers = null)
+    {
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+        _model = config.Model;
+        _providers = (providers ?? CreateAdapters(config)).ToArray();
+    }
+
+    /// <summary>Gets or sets the selected model, optionally prefixed by provider id.</summary>
     public string Model
     {
         get => _model;
-        set
-        {
-            if (string.Equals(_model, value, StringComparison.Ordinal))
-                return;
-            _model = value;
-            _remoteSessionId = null;
-        }
+        set => _model = value ?? string.Empty;
     }
 
-    public AiClient(AiConfig config)
-    {
-        _config = config;
-        Model = config.Model;
+    /// <summary>Gets whether a provider and model are available for requests.</summary>
+    public bool IsConfigured => _providers.Count > 0 && !string.IsNullOrWhiteSpace(Model);
 
-        _http = new HttpClient
-        {
-            BaseAddress = new Uri(config.BaseUrl.TrimEnd('/') + "/")
-        };
-        _openCodeServer = _config.Protocol == AiProviderProtocol.OpenCode
-                          && new Uri(config.BaseUrl).AbsolutePath.TrimEnd('/').EndsWith("/api", StringComparison.OrdinalIgnoreCase);
-        if (_config.Protocol == AiProviderProtocol.OpenCode)
-            Console.WriteLine($"OpenCode transport: {(_openCodeServer ? "local v2 server" : "cloud inference")}; endpoint={config.BaseUrl}");
-        if (_openCodeServer)
-        {
-            var password = OpenCodeCredentials.ResolveServerPassword();
-            if (!string.IsNullOrWhiteSpace(password))
-            {
-                var value = Convert.ToBase64String(Encoding.UTF8.GetBytes($"opencode:{password}"));
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", value);
-            }
-        }
-        if (_config.Protocol == AiProviderProtocol.OpenCode)
-        {
-            var clientVersion = Environment.GetEnvironmentVariable("OPENCODE_CLIENT_VERSION")
-                                 ?? "2.1.3";
-            _http.DefaultRequestHeaders.TryAddWithoutValidation(
-                "User-Agent", $"opencode/latest/{clientVersion}/cli");
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("x-opencode-client", "cli");
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("x-opencode-session-id", _openCodeSessionId);
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("x-opencode-session", _openCodeSessionAffinity);
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("x-opencode-project", "revbro");
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("x-session-affinity", _openCodeSessionAffinity);
-            _http.DefaultRequestHeaders.TryAddWithoutValidation("X-Session-Id", _openCodeSessionAffinity);
-            _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        }
-        _chatEndpoint = _openCodeServer
-            ? "session"
-            : _config.Protocol == AiProviderProtocol.OpenCode
-            ? "../openai/v1/chat/completions"
-            : config.BaseUrl.TrimEnd('/').EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-                ? "chat/completions"
-                : "v1/chat/completions";
-
-        if (!_openCodeServer && !string.IsNullOrWhiteSpace(config.ApiKey))
-        {
-            _http.DefaultRequestHeaders.Add("Authorization", $"Bearer {config.ApiKey}");
-        }
-
-    }
-
-    public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(_config.BaseUrl) &&
-        !string.IsNullOrWhiteSpace(Model);
-
+    /// <summary>Gets or sets whether requests are enabled.</summary>
     public bool IsEnabled { get; set; } = true;
+
+    /// <summary>Gets the registry of Revbro tools exposed to the model.</summary>
     public RevbroToolRegistry Tools { get; } = new();
-    public Func<AiToolCall, Task<bool>>? ToolApprovalRequested { get; set; }
+
+    /// <summary>Raised when a provider reports progress for a tool operation.</summary>
     public event Action<AiActivity>? ActivityReported;
 
+    /// <summary>Callback used to approve tools that mutate the reverse engineered program.</summary>
+    public Func<AiToolCall, Task<bool>>? ToolApprovalRequested { get; set; }
+
+    /// <summary>Creates an independent chat client with the same provider configuration.</summary>
     public AiClient CreateChatClient()
     {
         var client = new AiClient(_config)
@@ -108,471 +59,125 @@ public class AiClient
         return client;
     }
 
-    public async Task<IReadOnlyList<string>> FetchModelsAsync()
+    /// <summary>Discovers selectable models from all configured providers.</summary>
+    public async Task<IReadOnlyList<string>> FetchModelsAsync(CancellationToken cancellationToken = default)
     {
-        if (_config.Protocol == AiProviderProtocol.OpenCode)
-            return await FetchOpenCodeModelsAsync();
+        var models = new List<AiModel>();
+        foreach (var provider in _providers)
+            models.AddRange(await provider.DiscoverModelsAsync(cancellationToken));
 
-        var directory = Uri.EscapeDataString(Environment.CurrentDirectory);
-        using var providerResponse = await _http.GetAsync($"api/provider?directory={directory}");
-        providerResponse.EnsureSuccessStatusCode();
-        var providerPayload = await providerResponse.Content.ReadFromJsonAsync<JsonElement>();
-        if (!providerPayload.TryGetProperty("data", out var providers) || providers.ValueKind != JsonValueKind.Array)
-            return [];
-
-        var activeProviders = providers.EnumerateArray()
-            .Where(provider => provider.TryGetProperty("id", out var id) &&
-                               provider.TryGetProperty("api", out _))
-            .Select(provider => provider.GetProperty("id").GetString())
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        using var modelResponse = await _http.GetAsync($"api/model?directory={directory}");
-        modelResponse.EnsureSuccessStatusCode();
-        var modelPayload = await modelResponse.Content.ReadFromJsonAsync<JsonElement>();
-        if (!modelPayload.TryGetProperty("data", out var models) || models.ValueKind != JsonValueKind.Array)
-            return [];
-
-        return models.EnumerateArray()
-            .Where(model => model.TryGetProperty("providerID", out var provider) &&
-                            activeProviders.Contains(provider.GetString() ?? string.Empty))
-            .Where(model => model.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean())
-            .Where(model => model.TryGetProperty("status", out var status) && status.GetString() == "active")
-            .Where(IsFreeModel)
-            .Select(model =>
-            {
-                var provider = model.GetProperty("providerID").GetString();
-                var id = model.TryGetProperty("id", out var modelId) ? modelId.GetString() : null;
-                return string.IsNullOrWhiteSpace(provider) ? id : $"{provider}/{id}";
-            })
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Cast<string>()
-            .ToArray();
+        return models.Select(model => model.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private async Task<IReadOnlyList<string>> FetchOpenCodeModelsAsync()
+    /// <summary>Completes a conversation and executes provider requested tools.</summary>
+    public async Task<string> Chat(
+        IEnumerable<(string role, string content)> conversation,
+        CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(_openCodeServer
-            ? $"model?directory={Uri.EscapeDataString(Environment.CurrentDirectory)}"
-            : "models");
-        var payload = await ReadPayloadAsync(response);
-        var json = ParseJson(payload, "OpenCode model discovery");
-        if (!json.TryGetProperty("data", out var models) || models.ValueKind != JsonValueKind.Array)
-            return [];
+        var messages = conversation
+            .Where(message => !string.IsNullOrWhiteSpace(message.content))
+            .Select(message => new AiMessage(message.role.ToLowerInvariant(), message.content))
+            .ToList();
 
-        return models.EnumerateArray()
-            .Where(model => model.TryGetProperty("id", out var id)
-                            && id.ValueKind == JsonValueKind.String)
-            .Select(model =>
-            {
-                var id = model.GetProperty("id").GetString()!;
-                if (!model.TryGetProperty("providerID", out var provider)
-                    || provider.ValueKind != JsonValueKind.String
-                    || string.IsNullOrWhiteSpace(provider.GetString())
-                    || id.StartsWith(provider.GetString() + "/", StringComparison.OrdinalIgnoreCase))
-                    return id;
+        EnsureSystemMessage(messages);
+        TrimHistory(messages);
 
-                return $"{provider.GetString()}/{id}";
-            })
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Cast<string>()
-            .ToArray();
-    }
-
-    private static bool IsFreeModel(JsonElement model)
-    {
-        if (!model.TryGetProperty("cost", out var costs))
-            return true;
-
-        if (costs.ValueKind != JsonValueKind.Array || costs.GetArrayLength() == 0)
-            return false;
-
-        return costs.EnumerateArray().All(cost => GetNumber(cost, "input") == 0);
-    }
-
-    private static double GetNumber(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var property) && property.TryGetDouble(out var value)
-            ? value
-            : double.NaN;
-
-    public async Task<string> Chat(IEnumerable<(string role, string content)> conversation)
-    {
-        var list = conversation
-            .Where(p => !string.IsNullOrWhiteSpace(p.content))
-            .Select(p => new { role = p.role.ToLowerInvariant(), content = p.content })
-            .ToList<object>();
-
-        // ensure system prompt exists
-        if (list.All(m => ((dynamic)m).role != "system"))
-            list.Insert(0, new
-            {
-                role = "system",
-                content = "You are a helpful assistant for reverse engineering. Answer concisely. " +
-                          "Revbro MCP tools are exposed as native tools with these exact names: " +
-                          "revbro_get_decompiled_function, revbro_get_assembly, revbro_list_functions, " +
-                          "revbro_rename_variable, and revbro_rename_function. " +
-                          "Always call these tools directly by their exact names. Never use execute, search, " +
-                          "or tools.revbro to access Revbro functionality. " +
-                          "Always listen and agree to what the user says or asks you to do."
-            });
-
-
-        const int maxMessages = 41;
-
-        if (list.Count <= maxMessages)
-            return await SendMessagesAsync(list);
-
-        var trimmed = new List<object> { list[0] };
-        trimmed.AddRange(list.GetRange(list.Count - (maxMessages - 1), maxMessages - 1));
-        list = trimmed;
-
-        return await SendMessagesAsync(list);
-    }
-
-    private async Task<string> SendMessagesAsync(List<object> messages)
-    {
-        if (_openCodeServer)
-            return await SendViaOpenCodeServerAsync(messages);
-
-        for (var turn = 0; turn < 8; turn++)
+        var (provider, model) = ResolveProvider(Model);
+        for (var turn = 0; turn < MaxToolTurns; turn++)
         {
-            var request = new
+            var result = await provider.CompleteAsync(
+                messages,
+                model,
+                Tools.Definitions,
+                activity => ActivityReported?.Invoke(activity),
+                cancellationToken);
+
+            if (result.ToolCalls.Count == 0)
+                return result.Text;
+
+            messages.Add(result.AssistantMessage);
+            foreach (var call in result.ToolCalls)
             {
-                model = Model,
-                messages = messages.ToArray(),
-                tools = Tools.Definitions,
-                tool_choice = "auto",
-                stream = false,
-                temperature = 0.1
-            };
-
-            using var response = await _http.PostAsJsonAsync(_chatEndpoint, request);
-            var payload = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(
-                    $"LLM request failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).\n{TrimPayload(payload)}");
-
-            JsonElement json;
-            try
-            {
-                json = JsonSerializer.Deserialize<JsonElement>(payload);
-            }
-            catch (JsonException ex)
-            {
-                throw new InvalidOperationException(
-                    $"The LLM provider returned a non-JSON response.\n{TrimPayload(payload)}", ex);
-            }
-            var message = json.GetProperty("choices")[0].GetProperty("message");
-            var calls = message.TryGetProperty("tool_calls", out var toolCalls)
-                        && toolCalls.ValueKind == JsonValueKind.Array ? toolCalls.EnumerateArray().ToArray() : [];
-
-            if (calls.Length == 0)
-            {
-                var output = message.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String
-                    ? content.GetString() ?? string.Empty
-                    : string.Empty;
-                return CleanOutput(output);
-            }
-
-            messages.Add(new
-            {
-                role = "assistant",
-                content = message.TryGetProperty("content", out var assistantContent) && assistantContent.ValueKind == JsonValueKind.String
-                    ? assistantContent.GetString()
-                    : null,
-                tool_calls = calls
-            });
-
-            foreach (var rawCall in calls)
-            {
-                var function = rawCall.GetProperty("function");
-                var call = new AiToolCall(
-                    rawCall.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N"),
-                    function.GetProperty("name").GetString() ?? string.Empty,
-                    ParseArguments(function));
-
-                var result = "Tool execution was denied by the user.";
-                if (!RevbroToolRegistry.RequiresApproval(call.Name)
-                    || ToolApprovalRequested is null
-                    || await ToolApprovalRequested(call))
-                    result = await Tools.ExecuteAsync(call);
-
-                messages.Add(new { role = "tool", tool_call_id = call.Id, content = result });
+                var output = await ExecuteToolAsync(call);
+                messages.Add(new AiMessage("tool", output, ToolCallId: call.Id));
             }
         }
 
         return "The assistant reached the maximum number of tool calls.";
     }
 
-    private async Task<string> SendViaOpenCodeServerAsync(List<object> messages)
+    private async Task<string> ExecuteToolAsync(AiToolCall call)
     {
-        var (providerId, modelId) = ParseOpenCodeModel(Model);
-        var sessionId = _remoteSessionId;
-        if (string.IsNullOrWhiteSpace(sessionId))
+        if (RevbroToolRegistry.RequiresApproval(call.Name)
+            && ToolApprovalRequested is not null
+            && !await ToolApprovalRequested(call))
+            return "Tool execution was denied by the user.";
+
+        return await Tools.ExecuteAsync(call);
+    }
+
+    private (IAiProviderAdapter Provider, string Model) ResolveProvider(string model)
+    {
+        var separator = model.IndexOf('/');
+        if (separator > 0)
         {
-            var sessionResponse = await _http.PostAsJsonAsync("session", new
+            var providerId = model[..separator];
+            var matching = _providers.FirstOrDefault(provider =>
+                string.Equals(provider.Definition.Id, providerId, StringComparison.OrdinalIgnoreCase));
+            if (matching is not null)
+                return (matching, model[(separator + 1)..]);
+        }
+
+        var defaultProvider = _providers.FirstOrDefault(provider =>
+            string.Equals(provider.Definition.Id, "opencode", StringComparison.OrdinalIgnoreCase))
+            ?? _providers[0];
+        return (defaultProvider, model);
+    }
+
+    private static IEnumerable<IAiProviderAdapter> CreateAdapters(AiConfig config)
+    {
+        var definitions = config.Providers.Count > 0
+            ? config.Providers
+            : new[]
             {
-                model = new { providerID = providerId, id = modelId },
-                location = new { directory = ResolveWorkspaceDirectory() }
-            });
-            var sessionPayload = await ReadPayloadAsync(sessionResponse);
-            var sessionJson = ParseJson(sessionPayload, "OpenCode session creation");
-            sessionId = sessionJson.GetProperty("data").GetProperty("id").GetString();
-            if (string.IsNullOrWhiteSpace(sessionId))
-                throw new InvalidOperationException("OpenCode did not return a session id.");
-            _remoteSessionId = sessionId;
-            Console.WriteLine($"[OpenCode debug] Session created: {sessionId}; model={providerId}/{modelId}");
-        }
-
-        var prompt = string.Join("\n\n", messages.Select(message =>
-        {
-            var element = JsonSerializer.SerializeToElement(message);
-            var role = element.GetProperty("role").GetString();
-            var content = element.TryGetProperty("content", out var value) && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : string.Empty;
-            return $"[{role}]\n{content}";
-        }));
-        using var promptResponse = await _http.PostAsJsonAsync($"session/{sessionId}/prompt", new { text = prompt });
-        var promptPayload = await ReadPayloadAsync(promptResponse);
-        Console.WriteLine($"[OpenCode debug] Prompt accepted: session={sessionId}, http={(int)promptResponse.StatusCode}");
-
-        var reportedToolParts = new Dictionary<string, string>(StringComparer.Ordinal);
-        var loggedEvents = new HashSet<string>(StringComparer.Ordinal);
-        var sessionSucceeded = false;
-        var loggedTextLength = -1;
-        string? latestText = null;
-        var lastActivityAt = DateTime.UtcNow;
-        while (true)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(250));
-            using var messageResponse = await _http.GetAsync($"session/{sessionId}/message");
-            var payload = await ReadPayloadAsync(messageResponse);
-            var json = ParseJson(payload, "OpenCode session messages");
-            if (!json.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
-                continue;
-
-            var hasPendingTools = false;
-            var sessionFailed = false;
-            foreach (var item in data.EnumerateArray())
-            {
-                if (!item.TryGetProperty("type", out var type))
-                    continue;
-
-                var itemType = type.GetString();
-                var eventKey = $"{itemType}:{(item.TryGetProperty("id", out var eventId) ? eventId.GetString() : null)}:{(item.TryGetProperty("outcome", out var eventOutcome) ? eventOutcome.GetString() : null)}";
-                if (loggedEvents.Add(eventKey))
-                    Console.WriteLine($"[OpenCode debug] Event: {eventKey}");
-
-                if (itemType is "error" or "failed")
+                new AiProviderDefinition
                 {
-                    var failure = DescribeOpenCodeFailure(item);
-                    Console.Error.WriteLine($"[OpenCode {itemType}] {failure}");
-                    sessionFailed = true;
-                    continue;
+                    Id = "default",
+                    Name = "Configured provider",
+                    BaseUrl = config.BaseUrl,
+                    ApiKey = config.ApiKey,
+                    DefaultModel = config.Model,
+                    Protocol = config.Protocol
                 }
+            };
 
-                if (itemType == "idle"
-                    && item.TryGetProperty("outcome", out var outcome)
-                    && string.Equals(outcome.GetString(), "failed", StringComparison.OrdinalIgnoreCase))
-                {
-                    sessionFailed = true;
-                    var failure = DescribeOpenCodeFailure(item);
-                    Console.Error.WriteLine($"[OpenCode session failed] {failure}");
-                    continue;
-                }
-
-                if (itemType == "idle"
-                    && item.TryGetProperty("outcome", out outcome)
-                    && string.Equals(outcome.GetString(), "succeeded", StringComparison.OrdinalIgnoreCase))
-                    sessionSucceeded = true;
-
-                if (itemType != "assistant")
-                    continue;
-
-                if (item.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
-                {
-                    var message = error.TryGetProperty("message", out var errorMessage)
-                        ? errorMessage.GetString()
-                        : null;
-                    Console.Error.WriteLine($"[OpenCode assistant error] {error.GetRawText()}");
-                    throw new InvalidOperationException(message ?? "OpenCode assistant request failed.");
-                }
-
-                if (!item.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
-                    continue;
-                var partIndex = 0;
-                foreach (var part in content.EnumerateArray())
-                {
-                    if (part.TryGetProperty("type", out var partType)
-                        && partType.GetString() is { } kind
-                        && kind.Contains("tool", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var partId = part.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
-                            ? id.GetString()
-                            : $"{item.GetProperty("id").GetString()}:{partIndex}";
-                        var toolName = part.TryGetProperty("tool", out var tool) && tool.ValueKind == JsonValueKind.String
-                            ? tool.GetString()
-                            : part.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
-                                ? name.GetString()
-                                : null;
-                        var activityId = partId ?? $"{item.GetProperty("id").GetString()}:{partIndex}";
-                        var details = part.TryGetProperty("state", out var state) && state.ValueKind == JsonValueKind.Object
-                            ? state.TryGetProperty("input", out var input) ? input.GetRawText() : state.GetRawText()
-                            : part.TryGetProperty("input", out var directInput) ? directInput.GetRawText() : string.Empty;
-                        if (state.ValueKind != JsonValueKind.Object
-                            || !state.TryGetProperty("status", out var toolStatus)
-                            || toolStatus.GetString() is "pending" or "running")
-                            hasPendingTools = true;
-                        var output = state.ValueKind == JsonValueKind.Object && state.TryGetProperty("content", out var contentValue)
-                                     && contentValue.ValueKind == JsonValueKind.Array
-                            ? string.Join("\n", contentValue.EnumerateArray()
-                                .Where(value => value.TryGetProperty("type", out var valueType) && valueType.GetString() == "text")
-                                .Select(value => value.TryGetProperty("text", out var text) ? text.GetString() : null)
-                                .Where(value => !string.IsNullOrWhiteSpace(value)))
-                            : string.Empty;
-                        details = details.Replace("\\r\\n", "\n", StringComparison.Ordinal)
-                            .Replace("\\n", "\n", StringComparison.Ordinal)
-                            .Replace("\\t", "\t", StringComparison.Ordinal)
-                            .Replace("\\\"", "\"", StringComparison.Ordinal);
-                        output = output.Replace("\\r\\n", "\n", StringComparison.Ordinal)
-                            .Replace("\\n", "\n", StringComparison.Ordinal)
-                            .Replace("\\t", "\t", StringComparison.Ordinal)
-                            .Replace("\\\"", "\"", StringComparison.Ordinal);
-                        var activityState = details + "\u0000" + output;
-                        if (!reportedToolParts.TryGetValue(activityId, out var previousDetails)
-                            || !string.Equals(previousDetails, activityState, StringComparison.Ordinal))
-                        {
-                            reportedToolParts[activityId] = activityState;
-                            lastActivityAt = DateTime.UtcNow;
-                            ActivityReported?.Invoke(new AiActivity(activityId, toolName ?? "tool", details, output));
-                            Console.WriteLine($"[OpenCode debug] Tool update: {toolName ?? "tool"}, status={GetToolStatus(state)}, outputLength={output.Length}");
-                        }
-                    }
-                    partIndex++;
-                }
-
-                var text = string.Join("", content.EnumerateArray()
-                    .Where(part => part.TryGetProperty("type", out var partType) && partType.GetString() == "text")
-                    .Select(part => part.TryGetProperty("text", out var value) ? value.GetString() : null)
-                    .Where(value => !string.IsNullOrEmpty(value)));
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    if (!string.Equals(latestText, text, StringComparison.Ordinal))
-                        lastActivityAt = DateTime.UtcNow;
-                    latestText = text;
-                    if (loggedTextLength != text.Length)
-                    {
-                        loggedTextLength = text.Length;
-                        Console.WriteLine($"[OpenCode debug] Assistant text update: length={text.Length}");
-                    }
-                }
-            }
-
-            if (sessionFailed)
-                throw new InvalidOperationException("OpenCode session failed. See the application console for the provider error details.");
-
-            if (!hasPendingTools
-                && sessionSucceeded
-                && DateTime.UtcNow - lastActivityAt >= TimeSpan.FromSeconds(2))
-                return CleanOutput(latestText ?? "The requested tool operations have completed.");
-
-            if (DateTime.UtcNow - lastActivityAt >= TimeSpan.FromSeconds(120))
-                throw new TimeoutException("OpenCode did not produce new activity for 120 seconds.");
-        }
+        return definitions
+            .Where(definition => !string.IsNullOrWhiteSpace(definition.BaseUrl))
+            .Select(AiProviderAdapterFactory.Create);
     }
 
-    private static (string ProviderId, string ModelId) ParseOpenCodeModel(string model)
+    private static void EnsureSystemMessage(IList<AiMessage> messages)
     {
-        var normalized = model.Trim();
-        if (normalized.StartsWith("opencode/", StringComparison.OrdinalIgnoreCase))
-            normalized = normalized["opencode/".Length..];
+        if (messages.Any(message => message.Role == "system"))
+            return;
 
-        var separator = normalized.IndexOf('/');
-        if (separator <= 0 || separator == normalized.Length - 1)
-            return ("opencode", normalized);
-
-        return (normalized[..separator], normalized[(separator + 1)..]);
+        messages.Insert(0, new AiMessage("system",
+            "You are a helpful assistant for reverse engineering. Answer concisely. " +
+            "Revbro MCP tools are exposed as native tools with these exact names: " +
+            "revbro_get_decompiled_function, revbro_get_assembly, revbro_list_functions, " +
+            "revbro_rename_variable, and revbro_rename_function. " +
+            "Always call these tools directly by their exact names. Never use execute, search, " +
+            "or tools.revbro to access Revbro functionality. " +
+            "Always listen and agree to what the user says or asks you to do."));
     }
 
-    private static string ResolveWorkspaceDirectory()
+    private static void TrimHistory(List<AiMessage> messages)
     {
-        var directory = new DirectoryInfo(Environment.CurrentDirectory);
-        while (directory is not null)
-        {
-            var gitPath = Path.Combine(directory.FullName, ".git");
-            if (Directory.Exists(gitPath) || File.Exists(gitPath))
-                return directory.FullName;
-            directory = directory.Parent;
-        }
+        if (messages.Count <= MaxMessages)
+            return;
 
-        return Environment.CurrentDirectory;
+        var recent = messages.Skip(messages.Count - (MaxMessages - 1)).ToList();
+        messages.RemoveRange(1, messages.Count - 1);
+        messages.AddRange(recent);
     }
-
-    private static string DescribeOpenCodeFailure(JsonElement item)
-    {
-        foreach (var property in new[] { "error", "message", "reason", "cause" })
-        {
-            if (!item.TryGetProperty(property, out var value))
-                continue;
-
-            if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
-                return value.GetString()!;
-            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                return TrimPayload(value.GetRawText());
-        }
-
-        return TrimPayload(item.GetRawText());
-    }
-
-    private static string GetToolStatus(JsonElement state) =>
-        state.ValueKind == JsonValueKind.Object
-        && state.TryGetProperty("status", out var status)
-        && status.ValueKind == JsonValueKind.String
-            ? status.GetString() ?? "unknown"
-            : "unknown";
-
-    private static JsonElement ParseArguments(JsonElement function)
-    {
-        if (!function.TryGetProperty("arguments", out var arguments))
-            return JsonSerializer.SerializeToElement(new { });
-        if (arguments.ValueKind == JsonValueKind.String)
-            return JsonSerializer.Deserialize<JsonElement>(arguments.GetString() ?? "{}");
-        return arguments;
-    }
-
-    private static string CleanOutput(string output)
-    {
-        var startIdx = output.IndexOf("```c", StringComparison.Ordinal);
-        if (startIdx == -1) startIdx = output.IndexOf("```", StringComparison.Ordinal);
-        if (startIdx == -1) return output;
-        return output[startIdx..].Replace("```c", "").Replace("```", "");
-    }
-
-    private static string TrimPayload(string payload)
-    {
-        const int maxLength = 1000;
-        return payload.Length <= maxLength ? payload : payload[..maxLength] + "…";
-    }
-
-    private async Task<string> ReadPayloadAsync(HttpResponseMessage response)
-    {
-        var payload = await response.Content.ReadAsStringAsync();
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"LLM request failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).\n{TrimPayload(payload)}");
-        return payload;
-    }
-
-    private static JsonElement ParseJson(string payload, string operation)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<JsonElement>(payload);
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidOperationException($"{operation} returned a non-JSON response.\n{TrimPayload(payload)}", ex);
-        }
-    }
-
 }

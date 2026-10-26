@@ -66,20 +66,20 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case InitialRegisterValue v:
                 {
                     // TODO: search for function params
-                    var sym = syms.Get(v.GetNameVersion());
+                    var sym = syms.Get(v.ToString());
                     if (sym != null)
                     {
                         return new Identifier(sym);
                     }
 
-                    sym = new Symbol(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                    sym = new Symbol(SymbolKind.Variable, v.ToString(), v.Type);
                     syms.Add(sym);
                     return new Identifier(sym);
                 }
 
             case NamedValue v:
                 {
-                    var sym = syms.Get(v.GetNameVersion());
+                    var sym = syms.Get(v.ToString());
                     if (sym != null)
                         return new Identifier(sym);
 
@@ -88,7 +88,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     // loop before the block that first assigns them.  Treat the
                     // value like an initial register and install it in the current
                     // scope so translation remains order-independent.
-                    sym = new Symbol(SymbolKind.Variable, v.GetNameVersion(), v.Type);
+                    sym = new Symbol(SymbolKind.Variable, v.ToString(), v.Type);
                     syms.Add(sym);
                     return new Identifier(sym);
                 }
@@ -116,14 +116,14 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Copy v:
                 {
                     var val = Translate(syms, v.Src);
-                    var sym = syms.Get(v.Result.GetNameVersion());
+                    var sym = syms.Get(v.Result.ToString());
 
                     if (sym != null)
                     {
                         return new Assign(Translate(syms, v.Result), val);
                     }
 
-                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
                     syms.Add(sym);
 
                     // Phi copies may define the same symbol in several predecessors.
@@ -136,7 +136,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     Node loaded = StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
-                    var sym = syms.Get(v.Result.GetNameVersion());
+                    var sym = syms.Get(v.Result.ToString());
                     if (sym != null)
                     {
                         return new Assign(
@@ -144,7 +144,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                             loaded);
                     }
 
-                    sym = new Symbol(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    sym = new Symbol(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
                     syms.Add(sym);
                     return new VarDecl(
                         sym,
@@ -167,11 +167,11 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         Translate(syms, v.RHS)
                     );
 
-                    var sym = syms.Get(v.Result.GetNameVersion());
+                    var sym = syms.Get(v.Result.ToString());
                     if (sym != null)
                         return new Assign(new Identifier(sym), condition);
 
-                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
                     syms.Add(sym);
 
                     // Comparisons are re-evaluated by the loop tail.
@@ -189,7 +189,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     {
                         result = syms.GetOrAdd(new Symbol(
                             SymbolKind.Variable,
-                            value.GetNameVersion(),
+                            value.ToString(),
                             value.Type));
                     }
 
@@ -200,11 +200,11 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
             case IR.BinaryOperation v:
                 {
-                    var sym = syms.Get(v.Result.GetNameVersion());
+                    var sym = syms.Get(v.Result.ToString());
                     var node = new BinaryOperation(
                             v.Op,
-                            Translate(syms, v.LHS),
-                            Translate(syms, v.RHS)
+                            Translate(syms, v.Lhs),
+                            Translate(syms, v.Rhs)
                         );
 
                     if (sym != null)
@@ -212,7 +212,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                         return new Assign(new Identifier(sym), node);
                     }
 
-                    sym = new(SymbolKind.Variable, v.Result.GetNameVersion(), v.Result.Type);
+                    sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
                     syms.Add(sym);
                     return new VarDecl(sym, /*TODO:*/ false, node);
                 }

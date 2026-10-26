@@ -6,24 +6,22 @@ namespace Revbro.Core.IR;
 
 public class BasicBlock
 {
-    public FrozenSet<BasicBlock> Predecessors { get; }
-
     // Captured at build time: optimizations can remove the first instruction.
     public SourceInfo EntryAddress { get; }
-
+    public FrozenSet<BasicBlock> Predecessors { get; }
     public List<(Instruction, SourceInfo)> Instructions { get; }
     public (Instruction, SourceInfo) Terminator { get; }
-
+    
     public BasicBlock(
         SourceInfo entryAddress,
-        List<BasicBlock> _predecessors,
-        List<(Instruction, SourceInfo)> _instructions,
-        (Instruction, SourceInfo) _terminator)
+        List<BasicBlock> predecessors,
+        List<(Instruction, SourceInfo)> instructions,
+        (Instruction, SourceInfo) terminator)
     {
         EntryAddress = entryAddress;
 
 #if DEBUG
-        foreach (var instr in _instructions)
+        foreach (var instr in instructions)
         {
             Debug.Assert(
                 instr.Item1 is not IR.Terminator,
@@ -31,18 +29,14 @@ public class BasicBlock
             );
         }
 
-        Debug.Assert(_terminator.Item1 is Terminator, "Terminator instruction is wrong");
+        Debug.Assert(terminator.Item1 is Terminator, "Terminator instruction is wrong");
 #endif
 
-        Predecessors = _predecessors.ToFrozenSet();
+        Predecessors = predecessors.ToFrozenSet();
 
-        Instructions = _instructions;
-        Terminator = _terminator;
+        Instructions = instructions;
+        Terminator = terminator;
     }
 
-    public SourceInfo StartAddress()
-        => EntryAddress;
-
-    public string GetLabel()
-        => $"LABEL_{StartAddress():X}";
+    public string GetLabel() => $"LABEL_{EntryAddress:X}";
 }

@@ -103,47 +103,33 @@ public static class AiProviderRegistry
     {
         try
         {
-            using var document = JsonDocument.Parse(json);
-            IEnumerable<JsonElement> items = document.RootElement.ValueKind == JsonValueKind.Array
-                ? document.RootElement.EnumerateArray()
-                : new[] { document.RootElement };
+            var items = json.TrimStart().StartsWith("[", StringComparison.Ordinal)
+                ? JsonSerializer.Deserialize<List<AiProviderFileDefinition>>(json) ?? []
+                : new List<AiProviderFileDefinition>
+                {
+                    JsonSerializer.Deserialize<AiProviderFileDefinition>(json) ?? new AiProviderFileDefinition()
+                };
 
             foreach (var item in items)
             {
-                if (item.ValueKind != JsonValueKind.Object ||
-                    !item.TryGetProperty("id", out var idElement) ||
-                    !item.TryGetProperty("baseUrl", out var baseUrlElement))
+                if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.BaseUrl))
                     continue;
 
-                var id = idElement.GetString();
-                var baseUrl = baseUrlElement.GetString();
-                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(baseUrl)) continue;
-
-                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (item.TryGetProperty("headers", out var headersElement) && headersElement.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var header in headersElement.EnumerateObject())
-                        if (header.Value.ValueKind == JsonValueKind.String)
-                            headers[header.Name] = header.Value.GetString()!;
-                }
-
-                var apiKey = item.TryGetProperty("apiKey", out var keyElement)
-                    ? keyElement.GetString()
-                    : null;
-                if (item.TryGetProperty("apiKeyEnv", out var keyEnvElement))
-                    apiKey = Environment.GetEnvironmentVariable(keyEnvElement.GetString() ?? string.Empty) ?? apiKey;
+                var apiKey = item.ApiKey;
+                if (!string.IsNullOrWhiteSpace(item.ApiKeyEnv))
+                    apiKey = Environment.GetEnvironmentVariable(item.ApiKeyEnv) ?? apiKey;
 
                 Add(providers, ids, new AiProviderDefinition
                 {
-                    Id = id,
-                    Name = item.TryGetProperty("name", out var name) ? name.GetString() ?? id : id,
-                    BaseUrl = baseUrl,
-                    Protocol = ParseProtocol(item.TryGetProperty("protocol", out var protocol) ? protocol.GetString() : null),
+                    Id = item.Id,
+                    Name = string.IsNullOrWhiteSpace(item.Name) ? item.Id : item.Name,
+                    BaseUrl = item.BaseUrl,
+                    Protocol = ParseProtocol(item.Protocol),
                     ApiKey = apiKey,
-                    DefaultModel = item.TryGetProperty("defaultModel", out var model) ? model.GetString() : null,
-                    DiscoverModels = !item.TryGetProperty("discoverModels", out var discover) || discover.GetBoolean(),
-                    FreeModelsOnly = item.TryGetProperty("freeModelsOnly", out var free) && free.GetBoolean(),
-                    Headers = headers
+                    DefaultModel = item.DefaultModel,
+                    DiscoverModels = item.DiscoverModels,
+                    FreeModelsOnly = item.FreeModelsOnly,
+                    Headers = item.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 });
             }
         }
@@ -151,6 +137,20 @@ public static class AiProviderRegistry
         {
             Console.WriteLine($"Unable to parse REVBRO_LLM_PROVIDERS: {ex.Message}");
         }
+    }
+
+    private sealed class AiProviderFileDefinition
+    {
+        public string? Id { get; init; }
+        public string? Name { get; init; }
+        public string? BaseUrl { get; init; }
+        public string? Protocol { get; init; }
+        public string? ApiKey { get; init; }
+        public string? ApiKeyEnv { get; init; }
+        public string? DefaultModel { get; init; }
+        public bool DiscoverModels { get; init; } = true;
+        public bool FreeModelsOnly { get; init; }
+        public Dictionary<string, string>? Headers { get; init; }
     }
 
     private static void Add(ICollection<AiProviderDefinition> providers, ISet<string> ids, AiProviderDefinition provider)

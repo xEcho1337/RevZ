@@ -20,18 +20,18 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
                     _ => throw new NotImplementedException(),
                 };
 
-                var exact = func.Blocks.Find(b => b.StartAddress() == addr);
+                var exact = func.Blocks.Find(b => b.EntryAddress == addr);
                 if (exact != null)
                     return exact;
 
                 // Jump targets can point at NOP padding that the IR builder skips. In that
                 // case the real destination is the next basic block.
-                if (func.Blocks.Count == 0 || addr < func.Blocks[0].StartAddress())
+                if (func.Blocks.Count == 0 || addr < func.Blocks[0].EntryAddress)
                     return null;
 
                 return func.Blocks
-                    .Where(block => block.StartAddress() > addr)
-                    .MinBy(block => block.StartAddress());
+                    .Where(block => block.EntryAddress > addr)
+                    .MinBy(block => block.EntryAddress);
         }
 
         return null;

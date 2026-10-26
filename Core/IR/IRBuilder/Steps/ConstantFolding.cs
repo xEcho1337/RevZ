@@ -6,7 +6,7 @@ public static class ConstantFolding
 {
     private static bool TryGetConstant(BinaryOperation operation, out long value)
     {
-        if (operation.LHS is Const lhs && operation.RHS is Const rhs)
+        if (operation.Lhs is Const lhs && operation.Rhs is Const rhs)
         {
             value = operation.Op switch
             {
@@ -26,7 +26,7 @@ public static class ConstantFolding
         // The IR keeps register values in SSA form, so `xor reg, reg` and `sub reg, reg`
         // are visible through the same value instance and can be folded to zero.
         if ((operation.Op == BinaryOperation.Operator.Xor || operation.Op == BinaryOperation.Operator.Sub)
-            && operation.LHS == operation.RHS)
+            && operation.Lhs == operation.Rhs)
         {
             value = 0;
             return true;

@@ -118,9 +118,10 @@
         <Style Selector="Button.chatAction">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Padding" Value="9,9"/>
             <Setter Property="Foreground" Value="#9CA3AF"/>
             <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <Style Selector="Button.chatAction:pointerover">
@@ -157,8 +158,28 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-                <Button Grid.Column="1" Classes="chatAction" Content="+" ToolTip.Tip="New chat" Click="CreateChat"/>
-                <Button Grid.Column="2" Classes="chatAction" Content="☰" ToolTip.Tip="All chats" Click="ShowChatList"/>
+                <Button Grid.Column="1"
+                        Classes="chatAction"
+                        ToolTip.Tip="New chat"
+                        Click="CreateChat">
+                    <Path Data="M 1,0 L 1,2 M 0,1 L 2,1"
+                          Width="10"
+                          Height="10"
+                          Stroke="White"
+                          StrokeThickness="1.0"
+                          Stretch="Fill"/>
+                </Button>
+                <Button Grid.Column="2"
+                        Classes="chatAction"
+                        ToolTip.Tip="All chats"
+                        Click="ShowChatList">
+                    <Path Data="M 0,0 L 5,0 M 0,2 L 5,2 M 0,4 L 5,4"
+                          Width="10"
+                          Height="7"
+                          Stroke="White"
+                          StrokeThickness="1.0"
+                          Stretch="Fill"/>
+                </Button>
             </Grid>
         </Border>
 
@@ -316,6 +337,7 @@
                         Cursor="Hand"
                         Click="SendMessage"
                         HorizontalAlignment="Right"
+                        ToolTip.Tip="Send message"
                         Margin="8"
                         Width="28"
                         Height="28">
