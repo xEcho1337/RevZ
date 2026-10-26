@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Specialized;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Revbro.ViewModels.Panels.Chat;
@@ -123,5 +125,30 @@ public partial class AgentChatView : UserControl
         
         if (!string.IsNullOrWhiteSpace(vm.ViewModel.InputText))
             vm.ViewModel.SendCommand.Execute(null);
+    }
+        
+    private async void CopyMessage(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ChatMessage message } button) return;
+        var text = message.Text;
+        if (string.IsNullOrEmpty(text)) return;
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null) return;
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        button.Classes.Add("copied");
+        await Task.Delay(1000);
+        button.Classes.Remove("copied");
     }
 }

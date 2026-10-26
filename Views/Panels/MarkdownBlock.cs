@@ -8,8 +8,10 @@ using Revbro.Theme;
 
 namespace Revbro.Views.Panels;
 
-public sealed class MarkdownBlock : TextBlock
+public sealed class MarkdownBlock : SelectableTextBlock
 {
+    protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+    
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
