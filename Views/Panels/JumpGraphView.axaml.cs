@@ -26,14 +26,6 @@ public partial class JumpGraphView : UserControl
     private const double SourceDotRadius = 2.5;
     private const double DefaultDesiredWidth = 38.0;
 
-    private static IBrush UnconditionalBrush => UiBrushes.Get("CodeType");
-    private static IBrush ForwardBrush => UiBrushes.Get("CodeRegister");
-    private static IBrush BackwardBrush => UiBrushes.Get("CodeBranch");
-
-    private static readonly Pen UnconditionalPen = new(UnconditionalBrush, 1.5);
-    private static readonly Pen ForwardPen = new(ForwardBrush, 1.5);
-    private static readonly Pen BackwardPen = new(BackwardBrush, 1.5);
-
     private static readonly Geometry RightHead = CreateHead();
 
     private static readonly Dictionary<Type, double> DefaultRowHeights = new()
@@ -242,7 +234,12 @@ public partial class JumpGraphView : UserControl
 
     private static Pen GetPen(JumpArrow arrow)
     {
-        return arrow.Unconditional ? UnconditionalPen : arrow.Backward ? BackwardPen : ForwardPen;
+        var brushKey = arrow.Unconditional
+            ? "CodeType"
+            : arrow.Backward
+                ? "CodeBranch"
+                : "CodeRegister";
+        return new Pen(UiBrushes.Get(brushKey), 1.5);
     }
 
     private static double GetLaneX(double width, int lane, int laneCapacity)
