@@ -67,9 +67,9 @@
                                             Width="18" Height="18"
                                             Click="CloseTab_Click">
                                         <Path Data="M 3,3 L 15,15 M 15,3 L 3,15"
-                                              Width="12"
-                                              Height="12"
-                                              Stroke="#8B949E"
+                                              Width="8"
+                                              Height="8"
+                                              Stroke="White"
                                               StrokeThickness="1.5"
                                               Stretch="Fill"/>
                                     </Button>
