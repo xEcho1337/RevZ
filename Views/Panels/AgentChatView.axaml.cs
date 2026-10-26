@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -17,7 +18,8 @@ public partial class AgentChatView : UserControl
         InitializeComponent();
 
         InputBox.AddHandler(InputElement.KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
-
+        TabsScroll.AddHandler(PointerWheelChangedEvent, TabsScroll_OnPointerWheelChanged, RoutingStrategies.Tunnel);
+        
         DataContextChanged += ChatToolView_DataContextChanged;
     }
 
@@ -81,8 +83,22 @@ public partial class AgentChatView : UserControl
 
     private void CreateChat(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ChatToolViewModel vm)
-            vm.NewChat();
+        if (DataContext is not ChatToolViewModel vm)
+            return;
+
+        vm.NewChat();
+        ScrollToCurrentTab();
+    }
+    
+    private void ScrollToCurrentTab()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext is not ChatToolViewModel vm) return;
+            var index = vm.Sessions.ToList().FindIndex(s => s.IsCurrent);
+            if (index < 0) return;
+            TabsList.ContainerFromIndex(index)?.BringIntoView();
+        }, DispatcherPriority.Background);
     }
 
     private void CloseChatSession(object? sender, RoutedEventArgs e)
@@ -104,7 +120,11 @@ public partial class AgentChatView : UserControl
         foreach (var session in vm.Sessions)
         {
             var item = new MenuItem { Header = session.Title, Tag = session };
-            item.Click += (_, _) => vm.SelectSession(session);
+            item.Click += (_, _) =>
+            {
+                vm.SelectSession(session);
+                ScrollToCurrentTab();
+            };
             menu.Items.Add(item);
         }
 
@@ -150,5 +170,15 @@ public partial class AgentChatView : UserControl
         button.Classes.Add("copied");
         await Task.Delay(1000);
         button.Classes.Remove("copied");
+    }
+    
+    private void TabsScroll_OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        var delta = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
+        if (delta == 0)
+            return;
+
+        TabsScroll.Offset = TabsScroll.Offset.WithX(TabsScroll.Offset.X - delta * 40);
+        e.Handled = true;
     }
 }
