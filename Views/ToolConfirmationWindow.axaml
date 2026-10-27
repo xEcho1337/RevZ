@@ -1,3 +1,4 @@
+<!-- TODO: rewrite all of this -->
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="using:RevZ.Views" x:Class="RevZ.Views.ToolConfirmationWindow" x:DataType="views:ToolConfirmationWindow" Width="460" MinHeight="190" SizeToContent="Height" CanResize="False" WindowDecorations="Full" ExtendClientAreaToDecorationsHint="True" Background="{StaticResource AppBackground}" Foreground="{StaticResource TextLight}">
   <Grid RowDefinitions="32,*">
     <Border x:Name="TitleBar" Background="{StaticResource SurfaceElevated}">
