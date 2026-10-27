@@ -87,7 +87,7 @@ public static class ThemeLoader
     {
         try
         {
-            using var stream = AssetLoader.Open(new Uri($"avares://RevZ/Themes/{fileName}"));
+            using var stream = AssetLoader.Open(new Uri($"avares://RevZ/Assets/Themes/{fileName}"));
             using var reader = new StreamReader(stream);
             return TryDeserialize(reader.ReadToEnd(), fileName, out theme, out error);
         }
