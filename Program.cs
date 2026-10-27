@@ -35,7 +35,7 @@ sealed class Program
                 var invertConditionals = args.Skip(2).Contains("--invert-ifs");
                 var parser = new ElfParser(path);
                 parser.TraversePipeline();
-                var decompiler = parser.GetDecompiler();
+                var decompiler = parser.CreateDecompiler();
                 decompiler.Run();
                 var types = decompiler.File.Architecture == ElfArch.x64
                     ? CTypes.IntTypesX64
@@ -62,7 +62,7 @@ sealed class Program
         var parser = new ElfParser(args[2]);
         parser.TraversePipeline();
         
-        var decompiler = parser.GetDecompiler();
+        var decompiler = parser.CreateDecompiler();
         decompiler.Run();
         RevbroTools.SetDecompiler(decompiler);
 

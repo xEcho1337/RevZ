@@ -1,4 +1,12 @@
-﻿namespace RevZ.Core.Elf.Section;
+namespace RevZ.Core.Elf;
+
+public record ElfSection(ElfSectionHeader Header, string Name, byte[] Data)
+{
+    public override string ToString()
+    {
+        return $"{Name}, @ 0x{Header.Address:X8}, {Data.Length} bytes";
+    }
+}
 
 public class ElfSectionHeader
 {

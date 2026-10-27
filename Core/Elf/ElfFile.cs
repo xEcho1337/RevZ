@@ -4,8 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using RevZ.Core.Elf.Parser.Impl;
-using RevZ.Core.Elf.Section;
-using RevZ.Core.Elf.Symbol;
 
 namespace RevZ.Core.Elf;
 

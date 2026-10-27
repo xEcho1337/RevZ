@@ -1,75 +1,65 @@
 using System;
-using System.Collections.Immutable;
 using System.IO;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Elf.Parser.Impl;
 
 namespace RevZ.Core.Elf.Parser;
 
+public class InvalidElfFile : Exception;
+
 public class ElfParser
 {
-    public class InvalidElfFile : Exception
-    { }
-
-    public bool HasRunPipeline { get; private set; }
-
-    private readonly ElfFile file;
-    private readonly BinaryReader binaryReader;
+    private readonly ElfFile _file;
+    private readonly BinaryReader _binaryReader;
 
     public ElfParser(string path)
     {
         var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read);
-        binaryReader = new BinaryReader(fileStream);
+        _binaryReader = new BinaryReader(fileStream);
 
-        file = new ElfFile();
-        var magic = binaryReader.ReadBytes(4);
+        _file = new ElfFile();
+        var magic = _binaryReader.ReadBytes(4);
 
         if (!magic.SequenceEqual(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F' }))
             throw new InvalidElfFile();
 
-        var bits = binaryReader.ReadByte(); // 1 = 32 bit, 2 = 64 bit
-        var endianness = binaryReader.ReadByte(); // 1 = LE
+        var bits = _binaryReader.ReadByte(); // 1 = 32 bit, 2 = 64 bit
+        var endianness = _binaryReader.ReadByte(); // 1 = LE
 
-        file.Path = path;
-        file.Is64Bit = bits == 2;
-        file.IsLittleEndian = endianness == 1;
+        _file.Path = path;
+        _file.Is64Bit = bits == 2;
+        _file.IsLittleEndian = endianness == 1;
 
-        binaryReader.BaseStream.Seek(16, SeekOrigin.Begin);
+        _binaryReader.BaseStream.Seek(16, SeekOrigin.Begin);
 
-        file.Type = (ElfType)binaryReader.ReadUInt16(); // e_type
-        file.Architecture = (ElfArch)binaryReader.ReadUInt16(); // e_machine
+        _file.Type = (ElfType)_binaryReader.ReadUInt16(); // e_type
+        _file.Architecture = (ElfArch)_binaryReader.ReadUInt16(); // e_machine
 
-        file.Version = binaryReader.ReadUInt32(); // e_version
-        file.EntryPoint = binaryReader.ReadUInt64(); // e_entry
-        binaryReader.ReadUInt64(); // e_phoff
+        _file.Version = _binaryReader.ReadUInt32(); // e_version
+        _file.EntryPoint = _binaryReader.ReadUInt64(); // e_entry
+        _binaryReader.ReadUInt64(); // e_phoff
 
-        file.SectionHeaderOffset = binaryReader.ReadUInt64(); // e_shoff
+        _file.SectionHeaderOffset = _binaryReader.ReadUInt64(); // e_shoff
 
-        binaryReader.ReadUInt32(); // e_flags
-        binaryReader.ReadUInt16(); // e_ehsize
-        binaryReader.ReadUInt16(); // e_phentsize
-        binaryReader.ReadUInt16(); // e_phnum
+        _binaryReader.ReadUInt32(); // e_flags
+        _binaryReader.ReadUInt16(); // e_ehsize
+        _binaryReader.ReadUInt16(); // e_phentsize
+        _binaryReader.ReadUInt16(); // e_phnum
 
-        file.SectionHeaderEntrySize = binaryReader.ReadUInt16(); // e_shentsize
-        file.SectionHeaderCount = binaryReader.ReadUInt16(); // e_shnum
-        file.SectionNameTableIndex = binaryReader.ReadUInt16(); // e_shstrndx
+        _file.SectionHeaderEntrySize = _binaryReader.ReadUInt16(); // e_shentsize
+        _file.SectionHeaderCount = _binaryReader.ReadUInt16(); // e_shnum
+        _file.SectionNameTableIndex = _binaryReader.ReadUInt16(); // e_shstrndx
     }
-
-    private readonly ImmutableArray<IProcessor> _pipeline = [
-        new SectionProcessor(),
-        new SymTableProcessor(),
-        new RelocationProcessor(),
-    ];
 
     public void TraversePipeline()
     {
-        foreach (var reader in _pipeline)
-            reader.Process(file, binaryReader);
-        HasRunPipeline = true;
+        new SectionProcessor().Process(_file, _binaryReader);
+        new SymTableProcessor().Process(_file, _binaryReader);
+        new RelocationProcessor().Process(_file, _binaryReader);
     }
 
-    public Decompiler GetDecompiler()
+    public Decompiler CreateDecompiler()
     {
-        return new(file);
+        return new Decompiler(_file);
     }
 }

@@ -1,5 +1,4 @@
 ﻿using System.IO;
-using RevZ.Core.Elf.Section;
 using RevZ.Core.Utils;
 
 namespace RevZ.Core.Elf.Parser.Impl;

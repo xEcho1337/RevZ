@@ -14,12 +14,11 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RevZ.Core;
-using RevZ.Core.Agent;
 using RevZ.Core.AI;
 using RevZ.Core.AI.MCP;
 using RevZ.Core.Decompilation;
+using RevZ.Core.Elf;
 using RevZ.Core.Elf.Parser;
-using RevZ.Core.Elf.Section;
 using RevZ.Core.Utils;
 using RevZ.Theme;
 using RevZ.Utils;
@@ -440,9 +439,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void UpdateThemeMenuChecks()
     {
         foreach (var item in _uiThemeMenu?.Items.OfType<NativeMenuItem>() ?? [])
-            item.IsChecked = item.Header is string name && name == ThemeManager.UiTheme.Name;
+            item.IsChecked = item.Header is { } name && name == ThemeManager.UiTheme.Name;
         foreach (var item in _syntaxThemeMenu?.Items.OfType<NativeMenuItem>() ?? [])
-            item.IsChecked = item.Header is string name && name == ThemeManager.SyntaxTheme.Name;
+            item.IsChecked = item.Header is { } name && name == ThemeManager.SyntaxTheme.Name;
         foreach (var item in _fallbackUiThemeMenu?.Items.OfType<MenuItem>() ?? [])
             item.IsChecked = item.Header is string name && name == ThemeManager.UiTheme.Name;
         foreach (var item in _fallbackSyntaxThemeMenu?.Items.OfType<MenuItem>() ?? [])
@@ -484,7 +483,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 var parser = new ElfParser(path);
                 RecentFiles.Insert(0, new RecentFile(path, parser));
             }
-            catch (ElfParser.InvalidElfFile)
+            catch (InvalidElfFile)
             {
             }
         }
@@ -579,7 +578,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var parser = new ElfParser(path);
             RecentFiles.Insert(0, new RecentFile(path, parser));
         }
-        catch (ElfParser.InvalidElfFile)
+        catch (InvalidElfFile)
         {
             DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;
@@ -608,7 +607,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             await LoadWorkspaceAsync(file);
         }
-        catch (ElfParser.InvalidElfFile)
+        catch (InvalidElfFile)
         {
             DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
             return;
@@ -637,7 +636,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 file.Parser.TraversePipeline();
 
-                var result = file.Parser.GetDecompiler();
+                var result = file.Parser.CreateDecompiler();
                 result.Run();
 
                 return result;

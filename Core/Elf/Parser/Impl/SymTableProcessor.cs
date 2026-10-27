@@ -1,8 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using RevZ.Core.Elf.Section;
-using RevZ.Core.Elf.Symbol;
 using RevZ.Core.Utils;
 
 namespace RevZ.Core.Elf.Parser.Impl;
