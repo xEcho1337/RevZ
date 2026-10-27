@@ -33,6 +33,7 @@
                 <NativeMenu>
                     <NativeMenuItem Header="Undo" Gesture="Meta+Z" />
                     <NativeMenuItem Header="Redo" Gesture="Meta+Y" />
+                    <NativeMenuItem Header="Rename…" Gesture="F2" Click="RenameSymbol_OnClick"/>
                     <NativeMenuItem ToggleType="CheckBox" Header="Toggle Early Return" Gesture="Meta+J" Click="ToggleInvertConditionals"/>
                 </NativeMenu>
             </NativeMenuItem>
@@ -86,6 +87,7 @@
                                           InputGesture="Ctrl+Z"/>
                                 <MenuItem Header="Redo"
                                           InputGesture="Ctrl+Y"/>
+                                <MenuItem Header="Rename…" InputGesture="F2" Click="FallbackRenameSymbol_OnClick"/>
                                 <MenuItem Header="Toggle Early Return"
                                           ToggleType="CheckBox"
                                           InputGesture="Ctrl+J"
