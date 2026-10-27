@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class CopyPropagation
@@ -15,8 +13,6 @@ public static class CopyPropagation
 
                 foreach (var used in copy.Result.UsedBy.ToArray())
                     used.UpdateOperand(copy.Result, copy.Src);
-
-                Debug.Assert(copy.Result.UsedBy.Count == 0, "UsedBy should be zero");
             }
         }
     }

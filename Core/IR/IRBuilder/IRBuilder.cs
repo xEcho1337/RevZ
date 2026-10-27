@@ -1,8 +1,5 @@
-global using SourceInfo = ulong;
-
 using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder;
@@ -14,21 +11,21 @@ public abstract class IrBuilder
     protected readonly List<Value> Values = [];
     protected Dictionary<Register, Value> Regs = [];
 
-    private List<(Instruction, SourceInfo)> _block = [];
+    private List<(Instruction, ulong)> _block = [];
     // Kept separate from the instructions: optimizations can remove the first one.
-    private SourceInfo? _blockEntryAddress;
+    private ulong? _blockEntryAddress;
     private readonly Dictionary<string, uint> _vars = [];
 
     private const string GenericValueName = "x";
 
-    protected NamedValue CreateNamedValue(string? _name, TypeInfo typeInfo)
+    protected NamedValue CreateNamedValue(string? name, TypeInfo typeInfo)
     {
-        var name = _name ?? GenericValueName;
+        var finalName = name ?? GenericValueName;
 
-        var version = _vars.GetValueOrDefault(name);
-        _vars[name] = ++version;
+        var version = _vars.GetValueOrDefault(finalName);
+        _vars[finalName] = ++version;
 
-        Values.Add(new NamedValue(name, version, typeInfo));
+        Values.Add(new NamedValue(finalName, version, typeInfo));
         return (NamedValue)Values[^1];
     }
 
@@ -48,7 +45,7 @@ public abstract class IrBuilder
         return (InitialRegisterValue)Values[^1];
     }
     
-    private NamedValue CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, SourceInfo address)
+    private NamedValue CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, ulong address)
     {
         var name = $"phi_{regName}";
         var v = CreateNamedValue(name, typeInfo);
@@ -57,7 +54,7 @@ public abstract class IrBuilder
         return v;
     }
 
-    protected Value GetRegister(Register reg, SourceInfo address)
+    protected Value GetRegister(Register reg, ulong address)
     {
         if (Regs.TryGetValue(reg, out var regV))
             return regV;
@@ -103,22 +100,22 @@ public abstract class IrBuilder
 
     protected bool IsBlockEmpty() => _block.Count == 0;
 
-    protected bool ShouldSplitAt(SourceInfo address) => _block.Count > 0 && _blockEntryAddress != address;
+    protected bool ShouldSplitAt(ulong address) => _block.Count > 0 && _blockEntryAddress != address;
 
     // The edge is linear: the following block keeps the current register values.
-    protected void SplitBlock(OperatorTarget target, Value targetValue, SourceInfo address)
+    protected void SplitBlock(OperatorTarget target, Value targetValue, ulong address)
     {
         var savedRegs = Regs;
         AddBlock(new Branch(target, null), [targetValue], address);
         Regs = savedRegs;
     }
 
-    protected void BeginBlock(SourceInfo address)
+    protected void BeginBlock(ulong address)
     {
         _blockEntryAddress ??= address;
     }
 
-    protected void AddBlock(Instruction terminator, Value[]? valueUsed, SourceInfo address)
+    protected void AddBlock(Instruction terminator, Value[]? valueUsed, ulong address)
     {
         if (valueUsed != null)
         {
@@ -143,20 +140,20 @@ public abstract class IrBuilder
         _blockEntryAddress = null;
     }
 
-    protected void Add(Instruction instruction, Value valueUsed, SourceInfo address)
+    protected void Add(Instruction instruction, Value valueUsed, ulong address)
     {
         valueUsed.UsedBy.Add(instruction);
         _block.Add((instruction, address));
     }
 
-    protected void Add(Instruction instruction, Value[] valuesUsed, SourceInfo address)
+    protected void Add(Instruction instruction, Value[] valuesUsed, ulong address)
     {
         foreach (var v in valuesUsed)
             v.UsedBy.Add(instruction);
         _block.Add((instruction, address));
     }
 
-    protected void AddRange((Instruction, Value[])[] array, SourceInfo address)
+    protected void AddRange((Instruction, Value[])[] array, ulong address)
     {
         foreach (var (instr, values) in array)
             Add(instr, values, address);

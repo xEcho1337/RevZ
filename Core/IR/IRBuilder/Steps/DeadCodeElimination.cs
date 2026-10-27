@@ -15,8 +15,6 @@ public static class DeadCodeElimination
 
         foreach (var block in function.Blocks)
         {
-            List<int> indiciesToRemove = [];
-
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
                 if (block.Instructions[i].Item1 is not InstructionValue instr)
@@ -33,12 +31,6 @@ public static class DeadCodeElimination
                 function.Values.Remove(instr.Result);
                 block.Instructions.RemoveAt(i);
             }
-
-            indiciesToRemove.Sort();
-            indiciesToRemove.Reverse();
-
-            foreach (var i in indiciesToRemove)
-                block.Instructions.RemoveAt(i);
         }
     }
 

@@ -6,7 +6,7 @@ namespace RevZ.Core.Decompilation.x86;
 public static class CallingConventions
 {
     // TODO: finish implementing (check https://refspecs.linuxbase.org/elf/x86_64-abi-0.99.pdf )
-    public static readonly CallingConvention SysV = new(
+    private static readonly CallingConvention SysV = new(
         "sysv", true,
         [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R8, Registers.R9],
         Registers.RAX

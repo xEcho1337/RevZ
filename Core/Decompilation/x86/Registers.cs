@@ -5,12 +5,12 @@ using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
 namespace RevZ.Core.Decompilation.x86;
 
-sealed class Rex
+internal static class Rex
 {
     public static bool W(byte rex) => (rex & (1 << 3)) != 0;
 }
 
-sealed class ModRm
+internal static class ModRm
 {
     public static byte GetReg(byte modRm) => (byte)((modRm >> 3) & 0b111);
 }
@@ -40,8 +40,6 @@ public static class Registers
     public static readonly Register ES = new("es", 2, false);
     public static readonly Register FS = new("fs", 2, false);
     public static readonly Register GS = new("gs", 2, false);
-
-    public static readonly Register[] SyscallCallingConvention = [RDI, RSI, RDX, R10, R8, R9];
 
     // Aliases address the same storage, so they share the dictionary key.
     public static Register GetRegister(CapstoneX86Register reg)

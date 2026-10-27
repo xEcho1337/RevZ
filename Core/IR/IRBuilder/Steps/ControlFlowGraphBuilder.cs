@@ -5,18 +5,16 @@ using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
-public class ControlFlowGraphBuilder(List<Function> _functions)
+public class ControlFlowGraphBuilder(List<Function> functions)
 {
-    private readonly List<Function> functions = _functions;
-
-    public static BasicBlock? ResolveBasicBlock(OperatorTarget target, Function func)
+    private static BasicBlock? ResolveBasicBlock(OperatorTarget target, Function func)
     {
         switch (target)
         {
             case TargetAbsolute v:
-                SourceInfo addr = v.Value switch
+                var addr = v.Value switch
                 {
-                    Const c => (SourceInfo)c.Immediate,
+                    Const c => (ulong)c.Immediate,
                     _ => throw new NotImplementedException(),
                 };
 
@@ -37,31 +35,26 @@ public class ControlFlowGraphBuilder(List<Function> _functions)
         return null;
     }
 
-    public Function? ResolveFunction(OperatorTarget target)
+    private Function? ResolveFunction(OperatorTarget target)
     {
-        switch (target)
+        return target switch
         {
             // TODO: implement the others
-
-            case TargetAbsolute v:
-                return functions.Find(f => f.StartAddress == (SourceInfo)((Const)v.Value).Immediate);
-
-            case TargetMemAddress { Address: Const address }:
-                return functions.Find(f => f.StartAddress == (SourceInfo)address.Immediate);
-        }
-
-        return null;
+            TargetAbsolute v => functions.Find(f => f.StartAddress == (ulong)((Const)v.Value).Immediate),
+            TargetMemAddress { Address: Const address } => functions.Find(f => f.StartAddress == (ulong)address.Immediate),
+            _ => null
+        };
     }
 
-    public void ResolveTargets()
+    private void ResolveTargets()
     {
         foreach (var func in functions)
         {
-            for (int i = 0; i < func.Blocks.Count; i++)
+            for (var i = 0; i < func.Blocks.Count; i++)
             {
                 var block = func.Blocks[i];
 
-                foreach (var (instr, _) in block.Instructions.FindAll(i => i.Item1 is Call))
+                foreach (var (instr, _) in block.Instructions.FindAll(j => j.Item1 is Call))
                 {
                     var call = (Call)instr;
                     call.FunctionTarget = ResolveFunction(call.Target);

@@ -7,10 +7,10 @@ using RevZ.Core.IR.IRBuilder;
 namespace RevZ.Core.IR;
 
 // TODO: when C# 15 will be released use a union
-public abstract class Instruction(Value[] operands)
+public abstract class Instruction(Value[] operands, bool hasSideEffects = false)
 {
     public Value[] Operands { get; private set; } = operands;
-    public bool HasSideEffects { get; }
+    public bool HasSideEffects { get; } = hasSideEffects;
 
     protected void ReplaceOperands(Value[] operands) => Operands = operands;
 
@@ -40,7 +40,7 @@ public abstract class Instruction(Value[] operands)
             Store v => $"{v.Address} = STORE({v.Data})",
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
-            Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.LHS} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.RHS})",
+            Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.Lhs} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.Rhs})",
             Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments.Length > 0 ? $"({string.Join(", ", v.Arguments)})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Operands[0]}({string.Join(", ", v.Operands.Skip(1).Select(a => a))})",
 
@@ -55,9 +55,10 @@ public abstract class Instruction(Value[] operands)
         };
 }
 
-public abstract class InstructionValue(NamedValue result, Value[] operands) : Instruction(operands)
+public abstract class InstructionValue(NamedValue result, Value[] operands, bool hasSideEffects = false) 
+    : Instruction(operands, hasSideEffects)
 {
-    public NamedValue Result { get; init; } = result;
+    public NamedValue Result { get; } = result;
 }
 
 public class Phi : InstructionValue
@@ -82,39 +83,35 @@ public class Copy(NamedValue result, Value src) : InstructionValue(result, [src]
     public Value Src => Operands[0];
 }
 
-public class Load(NamedValue result, Value address) : InstructionValue(result, [address])
+public class Load(NamedValue result, Value address) : InstructionValue(result, [address], true)
 {
     public Value Address => Operands[0];
-
-    public new bool HasSideEffects { get; } = true;
 }
 
-public class Store(Value address, Value data) : Instruction([address, data])
+public class Store(Value address, Value data) : Instruction([address, data], true)
 {
     public Value Address => Operands[0];
     public Value Data => Operands[1];
-
-    public new bool HasSideEffects { get; } = true;
 }
 
 public class ZeroExtend(NamedValue result, Value @int, byte toSize) : InstructionValue(result, [@int])
 {
-    public byte ToSize { get; init; } = toSize;
+    public byte ToSize { get; } = toSize;
     public Value Int => Operands[0];
 }
 
 public class SignExtend(NamedValue result, Value @int, byte toSize) : InstructionValue(result, [@int])
 {
-    public byte ToSize { get; init; } = toSize;
+    public byte ToSize { get; } = toSize;
     public Value Int => Operands[0];
 }
 
 public class Comparison(NamedValue result, Value lhs, Value rhs, Comparison.Operand op, bool signed) : InstructionValue(result, [lhs, rhs])
 {
-    public Operand Op { get; init; } = op;
-    public bool Signed { get; init; } = signed;
-    public Value LHS => Operands[0];
-    public Value RHS => Operands[1];
+    public Operand Op { get; } = op;
+    public bool Signed { get; } = signed;
+    public Value Lhs => Operands[0];
+    public Value Rhs => Operands[1];
 
     public enum Operand
     {
@@ -146,7 +143,7 @@ public class Call(
     Value? result,
     OperatorTarget target,
     FrozenDictionary<Register, Value> regs,
-    FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value])
+    FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value], true)
 {
     public Value? Result { get; } = result;
     public OperatorTarget Target { get; set; } = target;
@@ -156,8 +153,6 @@ public class Call(
 
     // Arguments follow the target in Operands.
     public Value[] Arguments => Operands[1..];
-
-    public new bool HasSideEffects { get; } = true;
 
     public void SetArguments(Value[] arguments)
     {
@@ -177,20 +172,15 @@ public class Call(
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
         // Operand 0 is the target.
-        if (idx == 0) {
-            if (newValue is Const c)
-                Target = new TargetAbsolute(c);
-            Target.Value = newValue;
-        }
+        if (idx != 0) return;
+        if (newValue is Const c)
+            Target = new TargetAbsolute(c);
+        Target.Value = newValue;
     }
 }
 
-public class Syscall(NamedValue result, Value[] arguments) : InstructionValue(result, arguments)
-{
-    // Operand 0 is the syscall number.
-    public Value[] Arguments => Operands;
-    public new bool HasSideEffects => true;
-}
+// Operand 0 is the syscall number.
+public class Syscall(NamedValue result, Value[] arguments) : InstructionValue(result, arguments, true);
 
 public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Value lhs, Value rhs) 
     : InstructionValue(result, [lhs, rhs])
@@ -229,16 +219,14 @@ public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Val
         };
 }
 
-public abstract class Terminator(Value[] operands) : Instruction(operands);
+public abstract class Terminator(Value[] operands, bool hasSideEffects = false) : Instruction(operands, hasSideEffects);
 
 public class Unreachable() : Terminator([]);
 
-public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator([target.Value])
+public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator([target.Value], true)
 {
     public OperatorTarget Target { get; set; } = target;
     public BasicBlock? BlockTarget { get; set; } = blockTarget;
-
-    public new bool HasSideEffects { get; } = true;
 
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
@@ -252,15 +240,13 @@ public class Branch(OperatorTarget target, BasicBlock? blockTarget) : Terminator
 }
 
 // Targets are filled by CFG construction; operand 0 is the comparison.
-public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, BasicBlock? falseTarget) : Terminator([cmp, target.Value])
+public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, BasicBlock? falseTarget) : Terminator([cmp, target.Value], true)
 {
     public OperatorTarget Target { get; set; } = target;
     public BasicBlock? TrueTarget { get; set; } = trueTarget;
     public BasicBlock? FalseTarget { get; set; } = falseTarget;
     public Value Cmp => Operands[0];
-
-    public new bool HasSideEffects { get; } = true;
-
+    
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
@@ -272,7 +258,4 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     }
 }
 
-public class Return() : Terminator([])
-{
-    public new bool HasSideEffects { get; } = true;
-}
+public class Return() : Terminator([], true);

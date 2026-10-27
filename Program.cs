@@ -24,53 +24,56 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args.Length >= 3 && args[0] == "--mcp" && args[1] == "--binary")
+        switch (args.Length)
         {
-            RunMcpAsync(args).GetAwaiter().GetResult();
-            return;
-        }
-
-        if (args.Length >= 2 && args[0] == "--cli")
-        {
-            var path = args[1];
-            var invertConditionals = args.Skip(2).Contains("--invert-ifs");
-            var parser = new ElfParser(path);
-            parser.TraversePipeline();
-            var decompiler = parser.GetDecompiler();
-            decompiler.Run();
-            var types = decompiler.File.Architecture == ElfArch.x64
-                ? CTypes.IntTypesX64
-                : CTypes.IntTypesX86;
-            foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.Function>())
+            case >= 3 when args[0] == "--mcp" && args[1] == "--binary":
+                RunMcpAsync(args).GetAwaiter().GetResult();
+                return;
+            case >= 2 when args[0] == "--cli":
             {
-                var builder = new SourceCodeBuilder
+                var path = args[1];
+                var invertConditionals = args.Skip(2).Contains("--invert-ifs");
+                var parser = new ElfParser(path);
+                parser.TraversePipeline();
+                var decompiler = parser.GetDecompiler();
+                decompiler.Run();
+                var types = decompiler.File.Architecture == ElfArch.x64
+                    ? CTypes.IntTypesX64
+                    : CTypes.IntTypesX86;
+                foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.Function>())
                 {
-                    Settings = new SourceCodeBuilderSettings { InvertConditionals = invertConditionals },
-                    CIntTypes = types
-                };
-                Console.WriteLine(builder.Build(function));
+                    var builder = new SourceCodeBuilder
+                    {
+                        Settings = new SourceCodeBuilderSettings { InvertConditionals = invertConditionals },
+                        CIntTypes = types
+                    };
+                    Console.WriteLine(builder.Build(function));
+                }
+                return;
             }
-            return;
+            default:
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+                break;
         }
-
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
     
     private static async Task RunMcpAsync(string[] args)
     {
         var parser = new ElfParser(args[2]);
         parser.TraversePipeline();
+        
         var decompiler = parser.GetDecompiler();
         decompiler.Run();
         RevbroTools.SetDecompiler(decompiler);
 
         var host = Host.CreateApplicationBuilder(args);
+        
         host.Logging.ClearProviders();
-        host.Logging.AddConsole(options =>
-            options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace);
+        host.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
         host.Services.AddMcpServer()
             .WithStdioServerTransport()
             .WithTools<RevbroTools>();
+        
         await host.Build().RunAsync();
     }
 

@@ -27,12 +27,7 @@ public static class SingleUseInlining
                 }
 
                 var user = copy.Result.UsedBy[0];
-                var occurrences = 0;
-                foreach (var operand in user.Operands)
-                {
-                    if (ReferenceEquals(operand, copy.Result))
-                        occurrences++;
-                }
+                var occurrences = user.Operands.Count(operand => ReferenceEquals(operand, copy.Result));
 
                 if (occurrences != 1)
                     continue;

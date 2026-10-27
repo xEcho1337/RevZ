@@ -21,19 +21,18 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
-public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? CallConvs = null) : IR.IRBuilder.IrBuilder
+public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? callConvs = null) : IrBuilder
 {
     // TODO: when C# 15 will be released use a union
-    public record LastComparison(Value LHS, Value RHS, SourceInfo Address);
+    private record LastComparison(Value Lhs, Value Rhs, ulong Address);
+    
+    public byte PointerSize { get; init; } = pointerSize;
+    public ImmutableArray<CallingConvention> CallConvs { get; init; } = callConvs ?? CallingConventions.Conventions;
 
     private LastComparison? _lastComparison;
-
-    public byte PointerSize { get; init; } = PointerSize;
-
-    public ImmutableArray<CallingConvention> CallConvs { get; init; } = CallConvs ?? CallingConventions.Conventions;
-
+    
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
-        new Dictionary<X86InstructionId, BinaryOperation.Operator>()
+         new Dictionary<X86InstructionId, BinaryOperation.Operator>
         {
             [X86InstructionId.X86_INS_ADD] = BinaryOperation.Operator.Add,
             [X86InstructionId.X86_INS_SUB] = BinaryOperation.Operator.Sub,
@@ -47,7 +46,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
     // JCXZ, JECXZ and JRCXZ are not included.
     public static readonly FrozenDictionary<X86InstructionId, (Comparison.Operand, bool)> JccInfo =
-        new Dictionary<X86InstructionId, (Comparison.Operand, bool)>()
+        new Dictionary<X86InstructionId, (Comparison.Operand, bool)>
         {
             [X86InstructionId.X86_INS_JE] = (Comparison.Operand.Equal, false),
 
@@ -74,17 +73,17 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             // TODO: JC
         }.ToFrozenDictionary();
 
-    private void CreateComparison(Value lhs, Value? _rhs, SourceInfo address)
+    private void CreateComparison(Value lhs, Value? rhs, ulong address)
     {
-        _lastComparison = new(lhs, _rhs ?? CreateConstValue(null, TypeInfo.Bit8, 0), address);
+        _lastComparison = new LastComparison(lhs, rhs ?? CreateConstValue(null, TypeInfo.Bit8, 0), address);
     }
 
     private Value GetRegister(CapstoneX86Register csReg, X86Instruction instr)
     {
         if (csReg.Id == X86RegisterId.X86_REG_RIP)
             return CreateConstValue(false, TypeInfo.Bit64, instr.Address + instr.Bytes.Length);
-        else
-            return GetRegister(Registers.GetRegister(csReg), (SourceInfo)instr.Address);
+        
+        return GetRegister(Registers.GetRegister(csReg), (ulong)instr.Address);
     }
 
     public Value ComputeMemAddr(X86MemoryOperandValue mem, X86Instruction instr)
@@ -96,7 +95,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             throw new Exception("invalid encoding of memory address");
         }
 
-        var addr = (SourceInfo)instr.Address;
+        var addr = (ulong)instr.Address;
 
         // Keep RIP-relative operands as an absolute constant.
         if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
@@ -138,7 +137,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             }
             else
             {
-                var shift = CreateConstValue(false, IntType.Bit8, scale);
+                var shift = CreateConstValue(false, TypeInfo.Bit8, scale);
                 values[idx] = CreateNamedValue("lshift_mem", new IntType(false, PointerSize));
                 Add(new BinaryOperation(BinaryOperation.Operator.LShift, (NamedValue)values[idx++], index, shift), [index, shift], addr);
             }
@@ -220,7 +219,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
     private static bool IsUndefinedArgument(Value value, Register register)
         => value is InitialRegisterValue v && v.Register == register;
 
-    private (FrozenDictionary<Register, Value>, FrozenSet<Register>) CaptureCallRegisters(SourceInfo address)
+    private (FrozenDictionary<Register, Value>, FrozenSet<Register>) CaptureCallRegisters(ulong address)
     {
         var values = new Dictionary<Register, Value>();
         var defined = new HashSet<Register>();
@@ -314,20 +313,20 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         return leaders;
     }
 
-    public IR.Function Build(string functionName, X86Instruction[] asm)
+    public Function Build(string functionName, X86Instruction[] asm)
     {
         var leaders = CollectLeaders(asm);
 
         foreach (var instr in asm)
         {
             var details = instr.Details;
-            SourceInfo addr = (SourceInfo)instr.Address;
+            var addr = (ulong)instr.Address;
 
             // Jump targets and the following instruction start a new block.
             if (instr.Id != X86InstructionId.X86_INS_NOP && leaders.Contains((ulong)instr.Address) && ShouldSplitAt(addr))
             {
-                var fallThrough = CreateConstValue(false, PointerSize, (long)instr.Address);
-                SplitBlock(new TargetAbsolute((Const)fallThrough), fallThrough, addr);
+                var fallThrough = CreateConstValue(false, PointerSize, instr.Address);
+                SplitBlock(new TargetAbsolute(fallThrough), fallThrough, addr);
             }
 
             // NOP padding must not become the entry address of the next block.
@@ -581,9 +580,9 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         }
 
         if (!IsBlockEmpty())
-            AddBlock(new Unreachable(), null, (SourceInfo)asm[^1].Address);
+            AddBlock(new Unreachable(), null, (ulong)asm[^1].Address);
 
-        return new(functionName, (SourceInfo)asm[0].Address)
+        return new Function(functionName, (ulong)asm[0].Address)
         {
             Blocks = Blocks,
             Values = Values,
@@ -607,7 +606,7 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         {
             var address = ComputeMemAddr(source.Memory, instr);
             sourceValue = CreateNamedValue(null, new UnknownType(source.Size));
-            Add(new Load((NamedValue)sourceValue, address), address, (SourceInfo)instr.Address);
+            Add(new Load((NamedValue)sourceValue, address), address, (ulong)instr.Address);
         }
         else
         {
@@ -621,13 +620,13 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
         Instruction extension = signed
             ? new SignExtend(result, sourceValue, destination.Size)
             : new ZeroExtend(result, sourceValue, destination.Size);
-        Add(extension, sourceValue, (SourceInfo)instr.Address);
+        Add(extension, sourceValue, (ulong)instr.Address);
         Regs[destinationRegister] = result;
     }
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
     {
-        var addr = (SourceInfo)instr.Address;
+        var addr = (ulong)instr.Address;
         var details = instr.Details;
 
         var src = instr.Details.Operands[1]; // source operand
@@ -725,12 +724,14 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
             case X86InstructionId.X86_INS_SAR:
                 CreateComparison(destValue, srcValue, addr);
                 break;
+            default:
+                throw new ArgumentOutOfRangeException();
         }
     }
 
     public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)
     {
-        var addr = (SourceInfo)instr.Address;
+        var addr = (ulong)instr.Address;
 
         var op = info.Item1;
         var signed = info.Item2;
@@ -749,8 +750,8 @@ public class IRBuilder(byte PointerSize, ImmutableArray<CallingConvention>? Call
 
         var cmpVal = CreateNamedValue("cmp", new BooleanType());
         Add(
-            new Comparison(cmpVal, _lastComparison.LHS, _lastComparison.RHS, op, signed),
-            [_lastComparison.LHS, _lastComparison.RHS],
+            new Comparison(cmpVal, _lastComparison.Lhs, _lastComparison.Rhs, op, signed),
+            [_lastComparison.Lhs, _lastComparison.Rhs],
             _lastComparison.Address
         );
 

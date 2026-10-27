@@ -62,4 +62,8 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Core\Decompilation\Simulator\" />
+    </ItemGroup>
 </Project>

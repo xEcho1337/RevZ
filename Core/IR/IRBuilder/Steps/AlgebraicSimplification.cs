@@ -1,5 +1,3 @@
-using System.Linq;
-
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class AlgebraicSimplification

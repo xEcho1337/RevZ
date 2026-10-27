@@ -7,9 +7,9 @@ namespace RevZ.Core.IR;
 // Body includes Header and is ordered by block address; BackEdge is one representative latch.
 public record Loop(BasicBlock Header, ImmutableArray<BasicBlock> Body, BasicBlock BackEdge, BasicBlock? ExitEdge);
 
-public class Function(string name, SourceInfo startAddress)
+public class Function(string name, ulong startAddress)
 {
-    public SourceInfo StartAddress { get; } = startAddress;
+    public ulong StartAddress { get; } = startAddress;
 
     public string Name { get; } = name;
     public TypeInfo Type { get; } = new VoidType();

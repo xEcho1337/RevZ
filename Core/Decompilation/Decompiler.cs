@@ -5,7 +5,6 @@ using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using RevZ.Core.AST;
-using RevZ.Core.Decompilation.Simulator;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
 using RevZ.Core.IR;
@@ -90,7 +89,7 @@ public class Decompiler(ElfFile file)
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
 
-                        mod.Add(new IRBuilder(pointerSize).Build(func.Name, instructions));
+                        mod.Add(new X86IrBuilder(pointerSize).Build(func.Name, instructions));
                     }
                     break;
                 }
@@ -99,15 +98,13 @@ public class Decompiler(ElfFile file)
         }
 
         ResolveCallTargets(mod);
-
-        var dataResolver = new DataResolver(File);
-        ResolveDataReferences(dataResolver);
+        ResolveDataReferences();
 
         mod.FinishIr();
-        _ast = new AstBuilder(mod, dataResolver.ResolveString).Build();
+        _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr)).Build();
     }
 
-    private void ResolveDataReferences(DataResolver dataResolver)
+    private void ResolveDataReferences()
     {
         foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
         {
@@ -124,7 +121,7 @@ public class Decompiler(ElfFile file)
                 if (address is null)
                     continue;
 
-                var text = dataResolver.ResolveString(address.Value);
+                var text = BinaryUtils.ResolveString(file, address.Value);
                 if (text is null)
                     continue;
 

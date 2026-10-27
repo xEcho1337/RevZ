@@ -7,16 +7,16 @@ namespace RevZ.Core.IR;
 public class BasicBlock
 {
     // Captured at build time: optimizations can remove the first instruction.
-    public SourceInfo EntryAddress { get; }
+    public ulong EntryAddress { get; }
     public FrozenSet<BasicBlock> Predecessors { get; }
-    public List<(Instruction, SourceInfo)> Instructions { get; }
-    public (Instruction, SourceInfo) Terminator { get; }
+    public List<(Instruction, ulong)> Instructions { get; }
+    public (Instruction, ulong) Terminator { get; }
     
     public BasicBlock(
-        SourceInfo entryAddress,
+        ulong entryAddress,
         List<BasicBlock> predecessors,
-        List<(Instruction, SourceInfo)> instructions,
-        (Instruction, SourceInfo) terminator)
+        List<(Instruction, ulong)> instructions,
+        (Instruction, ulong) terminator)
     {
         EntryAddress = entryAddress;
 

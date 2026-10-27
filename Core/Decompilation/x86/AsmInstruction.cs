@@ -30,7 +30,7 @@ public static class AsmInstruction
                 if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
                 {
                     var target = instr.Address + instr.Bytes.Length + mem.Displacement;
-                    return new LabelOperand((SourceInfo)target, op.Size, true);
+                    return new LabelOperand((ulong)target, op.Size, true);
                 }
 
                 RegisterOperand? baseReg = null;
@@ -72,7 +72,7 @@ public static class AsmInstruction
     public static Core.AsmInstruction Translate(X86Instruction instr)
     {
         return new Core.AsmInstruction(
-            (SourceInfo)instr.Address,
+            (ulong)instr.Address,
             instr.Mnemonic,
             instr.Details.Operands
                 .Select(op => Translate(instr, op))

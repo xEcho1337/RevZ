@@ -11,34 +11,28 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private readonly SymbolTable _rootSyms = new(null);
     private readonly List<Node> _rootNodes = [];
 
-    private sealed record LoopLayout(
-        int Start,
-        int End,
-        BasicBlock Header,
-        bool NegateCondition,
-        bool Infinite,
-        BasicBlock? ImplicitBackEdge
-    );
+    private sealed record LoopLayout(int Start, int End, BasicBlock Header, bool NegateCondition, bool Infinite, 
+        BasicBlock? ImplicitBackEdge);
 
-    private Node Translate(SymbolTable syms, OperatorTarget target)
+    private Node Translate(SymbolTable symbolTable, OperatorTarget target)
     {
         return target switch
         {
-            TargetAbsolute t => new MemAddress(Translate(syms, t.Value)),
-            TargetRegister t => Translate(syms, t.Value),
-            TargetMemAddress t => new MemAddress(Translate(syms, t.Address)),
+            TargetAbsolute t => new MemAddress(Translate(symbolTable, t.Value)),
+            TargetRegister t => Translate(symbolTable, t.Value),
+            TargetMemAddress t => new MemAddress(Translate(symbolTable, t.Address)),
 
             _ => throw new Exception("unreachable"),
         };
     }
 
-    private Node Translate(SymbolTable syms, Value val)
+    private Node Translate(SymbolTable symbolTable, Value val)
     {
         switch (val)
         {
             case InlineLoadValue v:
                 {
-                    var address = Translate(syms, v.Address);
+                    var address = Translate(symbolTable, v.Address);
                     return StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
@@ -46,11 +40,11 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case InlineCallValue v:
                 var call = v.Call;
                 var arguments = call.Arguments
-                    .Select(argument => TranslateArgument(syms, argument))
+                    .Select(argument => TranslateArgument(symbolTable, argument))
                     .ToImmutableArray();
                 return call.FunctionTarget != null
-                    ? new CallFunction(syms.Get(call.FunctionTarget.Name), null, arguments)
-                    : new CallFunction(null, Translate(syms, call.Target), arguments);
+                    ? new CallFunction(symbolTable.Get(call.FunctionTarget.Name), null, arguments)
+                    : new CallFunction(null, Translate(symbolTable, call.Target), arguments);
 
             case Const v:
                 switch (v.Type)
@@ -66,20 +60,20 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case InitialRegisterValue v:
                 {
                     // TODO: search for function params
-                    var sym = syms.Get(v.ToString());
+                    var sym = symbolTable.Get(v.ToString());
                     if (sym != null)
                     {
                         return new Identifier(sym);
                     }
 
                     sym = new Symbol(SymbolKind.Variable, v.ToString(), v.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
                     return new Identifier(sym);
                 }
 
             case NamedValue v:
                 {
-                    var sym = syms.Get(v.ToString());
+                    var sym = symbolTable.Get(v.ToString());
                     if (sym != null)
                         return new Identifier(sym);
 
@@ -89,7 +83,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     // value like an initial register and install it in the current
                     // scope so translation remains order-independent.
                     sym = new Symbol(SymbolKind.Variable, v.ToString(), v.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
                     return new Identifier(sym);
                 }
 
@@ -109,22 +103,22 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         return Translate(syms, argument);
     }
 
-    private Node Translate(SymbolTable syms, Instruction instr)
+    private Node Translate(SymbolTable symbolTable, Instruction instr)
     {
         switch (instr)
         {
             case Copy v:
                 {
-                    var val = Translate(syms, v.Src);
-                    var sym = syms.Get(v.Result.ToString());
+                    var val = Translate(symbolTable, v.Src);
+                    var sym = symbolTable.Get(v.Result.ToString());
 
                     if (sym != null)
                     {
-                        return new Assign(Translate(syms, v.Result), val);
+                        return new Assign(Translate(symbolTable, v.Result), val);
                     }
 
                     sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
 
                     // Phi copies may define the same symbol in several predecessors.
                     return new VarDecl(sym, false, val);
@@ -132,20 +126,20 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
             case Load v:
                 {
-                    var address = Translate(syms, v.Address);
+                    var address = Translate(symbolTable, v.Address);
                     Node loaded = StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
-                    var sym = syms.Get(v.Result.ToString());
+                    var sym = symbolTable.Get(v.Result.ToString());
                     if (sym != null)
                     {
                         return new Assign(
-                            Translate(syms, v.Result),
+                            Translate(symbolTable, v.Result),
                             loaded);
                     }
 
                     sym = new Symbol(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
                     return new VarDecl(
                         sym,
                         false,
@@ -153,26 +147,26 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
             case Store v:
                 {
-                    var address = Translate(syms, v.Address);
+                    var address = Translate(symbolTable, v.Address);
                     Node destination = StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
-                    return new Assign(destination, Translate(syms, v.Data));
+                    return new Assign(destination, Translate(symbolTable, v.Data));
                 }
             case Comparison v:
                 {
                     var condition = new Condition(
                         v.Op,
-                        Translate(syms, v.LHS),
-                        Translate(syms, v.RHS)
+                        Translate(symbolTable, v.Lhs),
+                        Translate(symbolTable, v.Rhs)
                     );
 
-                    var sym = syms.Get(v.Result.ToString());
+                    var sym = symbolTable.Get(v.Result.ToString());
                     if (sym != null)
                         return new Assign(new Identifier(sym), condition);
 
                     sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
 
                     // Comparisons are re-evaluated by the loop tail.
                     return new VarDecl(sym, false, condition);
@@ -180,31 +174,31 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Call v:
                 {
                     var arguments = v.Arguments
-                        .Select(argument => TranslateArgument(syms, argument))
+                        .Select(argument => TranslateArgument(symbolTable, argument))
                         .ToImmutableArray();
 
                     Symbol? result = null;
                     // If the result isn't used, don't print it
                     if (v.Result is NamedValue value && value.UsedBy.Count > 0)
                     {
-                        result = syms.GetOrAdd(new Symbol(
+                        result = symbolTable.GetOrAdd(new Symbol(
                             SymbolKind.Variable,
                             value.ToString(),
                             value.Type));
                     }
 
                     if (v.FunctionTarget != null)
-                        return new CallFunction(syms.Get(v.FunctionTarget.Name), null, arguments, result);
+                        return new CallFunction(symbolTable.Get(v.FunctionTarget.Name), null, arguments, result);
 
-                    return new CallFunction(null, Translate(syms, v.Target), arguments, result);
+                    return new CallFunction(null, Translate(symbolTable, v.Target), arguments, result);
                 }
             case IR.BinaryOperation v:
                 {
-                    var sym = syms.Get(v.Result.ToString());
+                    var sym = symbolTable.Get(v.Result.ToString());
                     var node = new BinaryOperation(
                             v.Op,
-                            Translate(syms, v.Lhs),
-                            Translate(syms, v.Rhs)
+                            Translate(symbolTable, v.Lhs),
+                            Translate(symbolTable, v.Rhs)
                         );
 
                     if (sym != null)
@@ -213,20 +207,20 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     }
 
                     sym = new(SymbolKind.Variable, v.Result.ToString(), v.Result.Type);
-                    syms.Add(sym);
+                    symbolTable.Add(sym);
                     return new VarDecl(sym, /*TODO:*/ false, node);
                 }
             case ZeroExtend v:
-                return TranslateValueAssignment(syms, v.Result, v.Int);
+                return TranslateValueAssignment(symbolTable, v.Result, v.Int);
             case SignExtend v:
-                return TranslateValueAssignment(syms, v.Result, v.Int);
+                return TranslateValueAssignment(symbolTable, v.Result, v.Int);
             case Branch v:
                 {
                     Node node;
                     if (v.BlockTarget != null)
-                        node = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.BlockTarget.GetLabel(), new VoidType())));
+                        node = new Identifier(symbolTable.GetOrAdd(new Symbol(SymbolKind.Label, v.BlockTarget.GetLabel(), new VoidType())));
                     else
-                        node = Translate(syms, v.Target);
+                        node = Translate(symbolTable, v.Target);
 
                     return new Goto(node);
                 }
@@ -234,18 +228,18 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 {
                     Node trueNode;
                     if (v.TrueTarget != null)
-                        trueNode = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
+                        trueNode = new Identifier(symbolTable.GetOrAdd(new Symbol(SymbolKind.Label, v.TrueTarget.GetLabel(), new VoidType())));
                     else
-                        trueNode = new Goto(Translate(syms, v.Target));
+                        trueNode = new Goto(Translate(symbolTable, v.Target));
 
                     Node? falseNode;
                     if (v.FalseTarget != null)
-                        falseNode = new Identifier(syms.GetOrAdd(new Symbol(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
+                        falseNode = new Identifier(symbolTable.GetOrAdd(new Symbol(SymbolKind.Label, v.FalseTarget.GetLabel(), new VoidType())));
                     else
                         falseNode = null;
 
                     return new IfStmt(
-                        Translate(syms, v.Cmp),
+                        Translate(symbolTable, v.Cmp),
                         trueNode,
                         falseNode
                     );
@@ -516,7 +510,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         // Structured form is preferred; the labeled fallback keeps irreducible CFGs correct.
         if (loop.Infinite
-            && TryEmitStructuredInfiniteLoop(syms, func, loop, loopsByStart, out var structured))
+            && TryEmitStructuredInfiniteLoop(syms, func, loop, loopsByStart, out var structured)
+            && structured != null)
         {
             nodes.Add(structured);
             return;
@@ -1089,6 +1084,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             if ((isStaticAddressAlias || symbol is { Type: PointerType } || IsInlineSafe(value))
                 && value is not null
                 && references > 0
+                && symbol != null
                 && (isStaticAddressAlias ? !hasWrites : references == 1))
             {
                 for (var j = i + 1; j < source.Length; j++)
@@ -1171,8 +1167,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         var nodes = new List<Node>();
         foreach (var node in block.Nodes)
         {
-            if (node is VarDecl { Symbol: var symbol } decl
-                && symbol.Name.StartsWith("phi_", StringComparison.Ordinal)
+            if (node is VarDecl { Symbol: var symbol } 
+                && symbol.Name.StartsWith("phi_", StringComparison.Ordinal) 
                 && !reads.Contains(symbol))
                 continue;
 
@@ -1269,7 +1265,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 continue;
 
             var end = NextLabelIndex(nodes, labelIndex);
-            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not Return terminal)
+            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not Return)
                 continue;
 
             nodes = nodes
@@ -1367,8 +1363,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     {
         return node switch
         {
-            Identifier { Symbol: var symbol } when symbol.Kind == SymbolKind.Label
-                && references.GetValueOrDefault(symbol) == 1 => symbol,
+            Identifier { Symbol: { Kind: SymbolKind.Label } symbol } 
+                when references.GetValueOrDefault(symbol) == 1 => symbol,
             Goto @goto => GetDirectLabelTarget(@goto.Node) is { } target
                 && references.GetValueOrDefault(target) == 1
                 ? target
@@ -1471,18 +1467,42 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         => node switch
         {
             Identifier v when ReferenceEquals(v.Symbol, symbol) => replacement,
-            Condition v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
-            BinaryOperation v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
-            VarDecl v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
-            Assign v => v with { Lhs = ReplaceSymbol(v.Lhs, symbol, replacement), Rhs = ReplaceSymbol(v.Rhs, symbol, replacement) },
-            IfStmt v => v with { Condition = ReplaceSymbol(v.Condition, symbol, replacement), True = ReplaceSymbol(v.True, symbol, replacement), False = v.False == null ? null : ReplaceSymbol(v.False, symbol, replacement) },
-            WhileStmt v => v with { Condition = v.Condition == null ? null : ReplaceSymbol(v.Condition, symbol, replacement), Body = (Block)ReplaceSymbol(v.Body, symbol, replacement) },
-            LogicalNot v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
-            CallFunction v => v with { Node = v.Node == null ? null : ReplaceSymbol(v.Node, symbol, replacement), Arguments = v.Arguments.Select(a => ReplaceSymbol(a, symbol, replacement)).ToImmutableArray() },
-            Return v => v with { Value = v.Value == null ? null : ReplaceSymbol(v.Value, symbol, replacement) },
-            Goto v => v with { Node = ReplaceSymbol(v.Node, symbol, replacement) },
-            MemAddress v => v with { Value = ReplaceSymbol(v.Value, symbol, replacement) },
-            StackSlot v => v with { Address = ReplaceSymbol(v.Address, symbol, replacement) },
+            Condition v => v with
+            {
+                Lhs = ReplaceSymbol(v.Lhs, symbol, replacement),
+                Rhs = ReplaceSymbol(v.Rhs, symbol, replacement)
+            },
+            BinaryOperation v => v with {
+                Lhs = ReplaceSymbol(v.Lhs, symbol, replacement),
+                Rhs = ReplaceSymbol(v.Rhs, symbol, replacement)
+            },
+            VarDecl v => v with
+            {
+                Value = ReplaceSymbol(v.Value, symbol, replacement)
+            },
+            Assign v => new Assign(ReplaceSymbol(
+                v.Lhs, symbol, replacement), 
+                ReplaceSymbol(v.Rhs, symbol, replacement)
+                ),
+            IfStmt v => new IfStmt(
+                ReplaceSymbol(v.Condition, symbol, replacement),
+                ReplaceSymbol(v.True, symbol, replacement),
+                v.False == null ? null : ReplaceSymbol(v.False, symbol, replacement)
+                ),
+            WhileStmt v => new WhileStmt(
+                v.Condition == null ? null : ReplaceSymbol(v.Condition, symbol, replacement),
+                (Block)ReplaceSymbol(v.Body, symbol, replacement)
+                ),
+            LogicalNot v => new LogicalNot(ReplaceSymbol(v.Value, symbol, replacement)),
+            CallFunction v => v with
+            {
+                Node = v.Node == null ? null : ReplaceSymbol(v.Node, symbol, replacement),
+                Arguments = v.Arguments.Select(a => ReplaceSymbol(a, symbol, replacement)).ToImmutableArray()
+            },
+            Return v => new Return(v.Value == null ? null : ReplaceSymbol(v.Value, symbol, replacement)),
+            Goto v => new Goto(ReplaceSymbol(v.Node, symbol, replacement)),
+            MemAddress v => new MemAddress(ReplaceSymbol(v.Value, symbol, replacement)),
+            StackSlot v => new StackSlot(ReplaceSymbol(v.Address, symbol, replacement)),
             Block v => new Block(v.SymbolTable, v.Nodes.Select(n => ReplaceSymbol(n, symbol, replacement)).ToImmutableArray()),
             _ => node
         };
@@ -1490,56 +1510,57 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private static Dictionary<Symbol, int> CollectLabelReferences(Node node)
     {
         var references = new Dictionary<Symbol, int>();
+        var pending = new Stack<Node?>();
+        pending.Push(node);
 
-        void Add(Symbol symbol)
-            => references[symbol] = references.GetValueOrDefault(symbol) + 1;
-
-        void VisitBranch(Node? branch)
+        while (pending.Count > 0)
         {
-            if (branch is Identifier identifier && identifier.Symbol.Kind == SymbolKind.Label)
-                Add(identifier.Symbol);
-            else if (branch != null)
-                Visit(branch);
-        }
-
-        void Visit(Node? current)
-        {
-            switch (current)
+            switch (pending.Pop())
             {
                 case null:
-                    return;
+                    continue;
 
-                case Goto { Node: Identifier identifier } when identifier.Symbol.Kind == SymbolKind.Label:
+                case Goto { Node: Identifier { Symbol.Kind: SymbolKind.Label } identifier }:
                     Add(identifier.Symbol);
-                    return;
+                    continue;
 
                 case Goto @goto:
-                    Visit(@goto.Node);
-                    return;
+                    pending.Push(@goto.Node);
+                    continue;
 
                 case IfStmt ifStmt:
-                    VisitBranch(ifStmt.True);
-                    VisitBranch(ifStmt.False);
-                    return;
+                    PushBranch(ifStmt.False);
+                    PushBranch(ifStmt.True);
+                    continue;
 
                 case Block block:
-                    foreach (var child in block.Nodes)
-                        Visit(child);
-                    return;
+                    for (var index = block.Nodes.Length - 1; index >= 0; index--)
+                        pending.Push(block.Nodes[index]);
+                    continue;
 
                 case WhileStmt whileStmt:
-                    Visit(whileStmt.Body);
-                    return;
+                    pending.Push(whileStmt.Body);
+                    continue;
             }
         }
 
-        Visit(node);
         return references;
+
+        void PushBranch(Node? branch)
+        {
+            if (branch is Identifier { Symbol.Kind: SymbolKind.Label } identifier)
+                Add(identifier.Symbol);
+            else if (branch != null)
+                pending.Push(branch);
+        }
+
+        void Add(Symbol symbol)
+            => references[symbol] = references.GetValueOrDefault(symbol) + 1;
     }
 
     private static Block StructureBlock(
         Block block,
-        SymbolTable syms,
+        SymbolTable symbolTable,
         Dictionary<Symbol, int> references,
         bool allowDiamondInlining)
     {
@@ -1551,14 +1572,14 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             {
                 IfStmt ifStmt => ifStmt with
                 {
-                    True = ReplaceChild(ifStmt.True, syms, references, allowDiamondInlining),
+                    True = ReplaceChild(ifStmt.True, symbolTable, references, allowDiamondInlining),
                     False = ifStmt.False == null
                         ? null
-                        : ReplaceChild(ifStmt.False, syms, references, allowDiamondInlining),
+                        : ReplaceChild(ifStmt.False, symbolTable, references, allowDiamondInlining),
                 },
                 WhileStmt whileStmt => whileStmt with
                 {
-                    Body = StructureBlock(whileStmt.Body, syms, references, false),
+                    Body = StructureBlock(whileStmt.Body, symbolTable, references, false),
                 },
                 _ => nodes[i],
             };
@@ -1576,7 +1597,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             changed = false;
             for (var i = 0; i < nodes.Count; i++)
             {
-                if (!TryInlineGotoDiamond(nodes, i, syms, references))
+                if (!TryInlineGotoDiamond(nodes, i, symbolTable, references))
                     continue;
 
                 changed = true;

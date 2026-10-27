@@ -3,10 +3,7 @@ using RevZ.Core.Utils;
 
 namespace RevZ.Core;
 
-public interface IAsmOperand
-{
-    public string Formatted => OperandFormatter.Format(this);
-}
+public interface IAsmOperand;
 
 public record RegisterOperand(string Name, byte Size) : IAsmOperand
 {
@@ -20,10 +17,9 @@ public record ImmediateOperand(long Value, byte Size, string? ReferenceName = nu
     public string Formatted => OperandFormatter.Format(this);
 }
 
-public record MemoryOperand(RegisterOperand? Base, RegisterOperand? Index, RegisterOperand? Segment, byte Scale, long Displacement, byte Size, string? ReferenceName = null) : IAsmOperand
+public record MemoryOperand(RegisterOperand? Base, RegisterOperand? Index, RegisterOperand? Segment, byte Scale, 
+    long Displacement, byte Size, string? ReferenceName = null) : IAsmOperand
 {
-    public string? ReferenceName { get; set; } = ReferenceName;
-
     public string Formatted
     {
         get
