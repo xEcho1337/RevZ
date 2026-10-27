@@ -23,7 +23,7 @@ namespace RevZ.Views.Panels;
 
 public partial class DecompilerView : UserControl, INotifyPropertyChanged
 {
-    private const string EmptyText = "/* Decompile a binary to get started */";
+    private const string EmptyText = "// Select a function";
 
     private readonly Dictionary<string, string> _sources = [];
     private readonly Dictionary<string, Dictionary<string, string>> _stackRenames = [];
