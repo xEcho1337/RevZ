@@ -209,7 +209,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         var function = _decompiler.Ast.GetFunctionNode(name);
         if (function is null)
-            return $"/* No decompiled body found for {name} */";
+            return $"// No decompiled body found for {name}";
 
         try
         {
@@ -218,9 +218,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 Settings = new SourceCodeBuilderSettings
                 {
                     InvertConditionals = InvertConditionals,
-                    StackRenames = _decompiler.StackRenames.TryGetValue(name, out var stackRenames)
-                        ? stackRenames
-                        : null
+                    StackRenames = _decompiler.StackRenames.GetValueOrDefault(name)
                 },
                 CIntTypes = _decompiler.File.Architecture switch
                 {
@@ -251,24 +249,23 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         Tabs.Clear();
         SelectedTab = null;
 
-        if (_editor is not null)
-            _editor.Text = EmptyText;
+        _editor?.Text = EmptyText;
     }
 
-    public void CloseTab(TabData tab)
+    private void CloseTab(TabData tab)
     {
         var index = Tabs.IndexOf(tab);
         if (index < 0) return;
 
         Tabs.RemoveAt(index);
 
-        if (ReferenceEquals(SelectedTab, tab))
-        {
-            if (Tabs.Count > 0)
-                SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
-            else if (_editor is not null)
-                _editor.Text = EmptyText;
-        }
+        if (!ReferenceEquals(SelectedTab, tab)) 
+            return;
+        
+        if (Tabs.Count > 0)
+            SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
+        else
+            _editor?.Text = EmptyText;
     }
 
     private void Tab_Click(object? sender, RoutedEventArgs e)
@@ -315,7 +312,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
 
         editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
-        _whitespaceProvider = new SmartWhitespaceSectionProvider(editor.TextArea);
+        _whitespaceProvider = new SmartWhitespaceSectionProvider();
         editor.TextArea.ReadOnlySectionProvider = _whitespaceProvider;
         editor.TextArea.TextEntering += TextArea_TextEntering;
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
@@ -327,6 +324,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (SelectedTab is not null)
             editor.Document = SelectedTab.Document;
+        
         DecompilerEditor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         DecompilerEditor.TextArea.TextView.ScrollOffsetChanged += OnEditorScrolled;
     }
@@ -353,16 +351,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (_inlineRenameActive || _rename is not null)
             return;
 
-        if (!IsOnlyAllowedChars(e.Text))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
-        {
-            e.Handled = true;
-        }
+        // The decompiler is read-only outside an active rename session.
+        e.Handled = true;
     }
 
     private void OnThemeChanged()
@@ -406,13 +396,11 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
         }
 
-        if (e.Key is Key.Tab or Key.Enter)
-        {
-            if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
-            {
-                e.Handled = true;
-            }
-        }
+        if (e.Key is not (Key.Tab or Key.Enter))
+            return;
+        
+        if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
+            e.Handled = true;
     }
 
     public void BeginRename()
@@ -656,7 +644,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         }
 
         var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var stackRenames)
-                             && stackRenames.Values.Contains(name);
+                             && stackRenames.ContainsValue(name);
         var isStackSlot = name.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack;
         var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
         if (!_inlineFunctionRename && !isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
@@ -899,13 +887,12 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
     public string Name { get; set; } = name;
     public TextDocument Document { get; set; } = document;
 
-    private bool _isSelected;
     public bool IsSelected
     {
-        get => _isSelected;
+        get;
         set
         {
-            _isSelected = value;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Background)));
         }
@@ -919,56 +906,19 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-public class SmartWhitespaceSectionProvider(TextArea textArea) : IReadOnlySectionProvider
+public class SmartWhitespaceSectionProvider : IReadOnlySectionProvider
 {
     public bool AllowRename { get; set; }
 
-    private TextDocument Document => textArea.Document;
-
-    public bool CanInsert(int offset) => true;
+    // Do not allow edits in the decompiled source unless rename is active.
+    public bool CanInsert(int offset) => AllowRename;
 
     public IEnumerable<ISegment> GetDeletableSegments(ISegment segment)
     {
         if (AllowRename)
-        {
             yield return new AllowedSegment(segment.Offset, segment.Length);
-            yield break;
-        }
 
-        var startLineNum = Document.GetLineByOffset(segment.Offset).LineNumber;
-        var endLineNum = Document.GetLineByOffset(segment.EndOffset).LineNumber;
-
-        for (var i = startLineNum; i <= endLineNum; i++)
-        {
-            var line = Document.GetLineByNumber(i);
-            var lineText = Document.GetText(line.Offset, line.Length);
-
-            var firstCodeChar = lineText.TakeWhile(c => c is ' ' or '\t').Count();
-            var lastCodeChar = lineText.Length;
-
-            while (lastCodeChar > firstCodeChar && (lineText[lastCodeChar - 1] == ' ' || lineText[lastCodeChar - 1] == '\t'))
-            {
-                lastCodeChar--;
-            }
-
-            var indentStart = line.Offset;
-            var indentIntersection = GetIntersection(segment, indentStart, firstCodeChar);
-
-            if (indentIntersection != null) yield return indentIntersection;
-
-            var trailingStart = line.Offset + lastCodeChar;
-            var trailingLength = line.EndOffset - trailingStart + line.DelimiterLength;
-
-            var trailingIntersection = GetIntersection(segment, trailingStart, trailingLength);
-            if (trailingIntersection != null) yield return trailingIntersection;
-        }
-    }
-
-    private static ISegment? GetIntersection(ISegment userSelection, int zoneOffset, int zoneLength)
-    {
-        var start = Math.Max(userSelection.Offset, zoneOffset);
-        var end = Math.Min(userSelection.EndOffset, zoneOffset + zoneLength);
-        return start < end ? new AllowedSegment(start, end - start) : null;
+        // No deletions are allowed outside rename either (including whitespace).
     }
 }
 
