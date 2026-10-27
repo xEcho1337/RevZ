@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
@@ -8,8 +9,7 @@ public static class PhiElimination
 {
     public static void Run(IReadOnlyList<Function> functions)
     {
-        foreach (var function in functions)
-            Run(function);
+        Parallel.ForEach(functions, function => Run(function));
     }
 
     private static void Run(Function function)

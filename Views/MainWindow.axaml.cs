@@ -277,7 +277,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             DecompilerView.RenameFunction(oldName, newName);
             RenameFunctionTreeNode(oldName, newName);
-            PopulateDisassembly(_decompiler);
+            DisassemblyView.SetItems(BuildDisassemblyEntries(_decompiler));
         });
     }
 
@@ -642,7 +642,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 return result;
             });
 
-            await Dispatcher.UIThread.InvokeAsync(() => SetDecompiler(decompiler));
+            await SetDecompilerAsync(decompiler);
         }
         catch (Exception ex)
         {
@@ -666,7 +666,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void FallbackRenameSymbol_OnClick(object? sender, RoutedEventArgs e) => RequestRename();
     private void RequestRename() => Dispatcher.UIThread.Post(() => DecompilerView.BeginRename(), DispatcherPriority.Background);
 
-    public void SetDecompiler(Decompiler decompiler)
+    private async Task SetDecompilerAsync(Decompiler decompiler)
     {
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
@@ -687,6 +687,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         var sections = decompiler.File.Sections;
 
+        var sectionNodes = new List<(TreeNode Node, List<TreeNode> Functions)>();
         for (var i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
@@ -704,26 +705,42 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 .Where(k => k.SectionIndex == i)
                 .ToList();
 
+            var functionNodes = new List<TreeNode>(sectionFuncs.Count);
             foreach (var function in sectionFuncs)
             {
-                var funcNode = new TreeNode
+                functionNodes.Add(new TreeNode
                 {
                     Name = function.Name,
                     Kind = NodeKind.Function,
                     Payload = new FunctionItem(function.Name, function.Address)
-                };
-
-                sectionNode.Children.Add(funcNode);
+                });
             }
 
             if (sectionFuncs.Count > 0)
+            {
                 rootNode.Children.Add(sectionNode);
+                sectionNodes.Add((sectionNode, functionNodes));
+            }
         }
 
         nodes.Add(rootNode);
         FunctionsTree.ItemsSource = nodes;
 
-        PopulateDisassembly(decompiler);
+        const int functionBatchSize = 500;
+        foreach (var (sectionNode, functionNodes) in sectionNodes)
+        {
+            for (var offset = 0; offset < functionNodes.Count; offset += functionBatchSize)
+            {
+                var end = Math.Min(offset + functionBatchSize, functionNodes.Count);
+                for (var index = offset; index < end; index++)
+                    sectionNode.Children.Add(functionNodes[index]);
+
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            }
+        }
+
+        var disassemblyItems = await Task.Run(() => BuildDisassemblyEntries(decompiler));
+        await DisassemblyView.SetItemsIncrementallyAsync(disassemblyItems);
         DecompilerView.SetDecompiler(decompiler);
     }
 
@@ -751,7 +768,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void PopulateDisassembly(Decompiler decompiler)
+    private static IReadOnlyList<DisassemblyEntry> BuildDisassemblyEntries(Decompiler decompiler)
     {
         var displayList = new List<DisassemblyEntry>();
 
@@ -820,7 +837,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             .ThenBy(e => e is FunctionEntry ? 0 : 1)
             .ToList();
 
-        DisassemblyView.SetItems(sortedList);
+        return sortedList;
     }
 
     private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)

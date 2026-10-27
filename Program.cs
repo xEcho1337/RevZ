@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Avalonia.X11;
 using System.Linq;
@@ -25,6 +26,7 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        var argList = new List<string>(args);
         switch (args.Length)
         {
             case >= 3 when args[0] == "--mcp" && args[1] == "--binary":
@@ -41,7 +43,7 @@ sealed class Program
                 parser.TraversePipeline();
                 stopwatch.Stop();
 
-                Console.WriteLine($"Traversed pipeline in {stopwatch.ElapsedMilliseconds:F3}ms");
+                Console.WriteLine($"Traversed pipeline in {stopwatch.Elapsed.TotalSeconds:F3}s");
                 
                 var decompiler = parser.CreateDecompiler();
 
@@ -51,7 +53,7 @@ sealed class Program
                 
                 decompiler.Run();
                 stopwatch.Stop();
-                Console.WriteLine($"Decompiled in {stopwatch.ElapsedMilliseconds:F3}ms");
+                Console.WriteLine($"Decompiled in {stopwatch.Elapsed.TotalSeconds:F3}s");
                 
                 var types = decompiler.File.Architecture == ElfArch.x64
                     ? CTypes.IntTypesX64

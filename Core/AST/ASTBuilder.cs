@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using RevZ.Core.IR;
 
 namespace RevZ.Core.AST;
@@ -1023,7 +1026,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         nodes.Add(Translate(syms, block.Terminator.Item1));
     }
 
-    private void BuildFunc(IR.Function func)
+    private Function BuildFunc(IR.Function func)
     {
         SymbolTable syms = new(_rootSyms);
         foreach (var param in func.Parameters)
@@ -1043,18 +1046,25 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         body = RemoveDeadPhiAssignments(body);
         body = ConditionSimplification.Run(body);
 
-        _rootNodes.Add(
-            new Function(
-                _rootSyms.Get(func.Name)!,
-                func.Parameters,
-                func.CallConv!,
-                body
-            )
+        return new Function(
+            _rootSyms.Get(func.Name)!,
+            func.Parameters,
+            func.CallConv!,
+            body
         );
     }
 
     private static Block InlineAddressAliases(Block block)
     {
+        // Alias inlining scans the suffix of the block for every declaration and
+        // recursively rewrites that suffix. On generated or flattened functions
+        // this is quadratic and can dominate the complete decompilation. Keeping
+        // the aliases is semantically equivalent and avoids an unbounded cleanup
+        // pass for very large blocks.
+        const int maxAliasInliningNodes = 4096;
+        if (block.Nodes.Length > maxAliasInliningNodes)
+            return block;
+
         var result = new List<Node>();
         var source = block.Nodes.ToArray();
         for (var i = 0; i < source.Length; i++)
@@ -1860,12 +1870,34 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
     public Ast Build()
     {
+        var timer = Stopwatch.StartNew();
+        Console.WriteLine($"[AST] Building symbols for {mod.Functions.Count} functions...");
         foreach (var func in mod.Functions)
             _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
-        foreach (var func in mod.Functions)
-            if (!func.IsExternal)
-                BuildFunc(func);
+        var functions = mod.Functions
+            .Where(func => !func.IsExternal)
+            .ToArray();
+        var rootNodes = new Function[functions.Length];
+        var completed = 0;
+
+        Parallel.For(
+            0,
+            functions.Length,
+            index =>
+            {
+                var functionTimer = index >= functions.Length - 10
+                    ? Stopwatch.StartNew()
+                    : null;
+                rootNodes[index] = BuildFunc(functions[index]);
+                if (functionTimer != null)
+                    Console.WriteLine($"[AST] Function {index + 1}/{functions.Length} '{functions[index].Name}' completed in {functionTimer.Elapsed.TotalSeconds:F3}s");
+                var count = Interlocked.Increment(ref completed);
+                if (count % 1000 == 0 || count == functions.Length)
+                    Console.WriteLine($"[AST] Functions: {count}/{functions.Length} ({timer.Elapsed.TotalSeconds:F1}s)");
+            });
+        _rootNodes.AddRange(rootNodes);
+        Console.WriteLine($"[AST] Built {functions.Length} functions in {timer.Elapsed.TotalSeconds:F3}s");
 
         return new Ast(_rootSyms)
         {

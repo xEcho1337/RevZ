@@ -22,6 +22,7 @@ public record Symbol(SymbolKind Kind, string Name, TypeInfo Type);
 public class SymbolTable(SymbolTable? previous)
 {
     private readonly HashSet<Symbol> symbols = [];
+    private readonly Dictionary<string, Symbol> symbolsByName = [];
 
     public SymbolTable? Previous { get; init; } = previous;
 
@@ -29,15 +30,14 @@ public class SymbolTable(SymbolTable? previous)
     {
         if (!symbols.Add(sym))
             return;
+
+        symbolsByName.TryAdd(sym.Name, sym);
     }
 
     public Symbol? Get(string name)
     {
-        foreach (var sym in symbols)
-        {
-            if (sym.Name == name)
-                return sym;
-        }
+        if (symbolsByName.TryGetValue(name, out var symbol))
+            return symbol;
 
         if (Previous != null)
             return Previous.Get(name);
@@ -46,7 +46,7 @@ public class SymbolTable(SymbolTable? previous)
     }
 
     public bool ContainsLocal(string name)
-        => symbols.Any(s => s.Name == name);
+        => symbolsByName.ContainsKey(name);
 
     public Symbol GetOrAdd(Symbol sym)
     {

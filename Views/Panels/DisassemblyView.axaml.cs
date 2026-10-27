@@ -44,6 +44,31 @@ public partial class DisassemblyView : UserControl
         UpdateJumpTargetHighlights();
     }
 
+    public async Task SetItemsIncrementallyAsync(IReadOnlyList<DisassemblyEntry> items)
+    {
+        _pendingItems = [];
+        DisassemblyList?.ItemsSource = _pendingItems;
+
+        const int batchSize = 500;
+        for (var offset = 0; offset < items.Count; offset += batchSize)
+        {
+            var end = Math.Min(offset + batchSize, items.Count);
+            for (var index = offset; index < end; index++)
+                _pendingItems.Add(items[index]);
+
+            // Let Avalonia render the current batch before adding the next one.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+
+        _itemIndices = new Dictionary<DisassemblyEntry, int>(_pendingItems.Count);
+        for (var i = 0; i < _pendingItems.Count; i++)
+            _itemIndices[_pendingItems[i]] = i;
+
+        JumpGraph?.SetItems(_pendingItems);
+        _jumpTargetIndices.Clear();
+        UpdateJumpTargetHighlights();
+    }
+
     public void ScrollToFunction(string name)
     {
         if (DisassemblyList?.Items is not System.Collections.IList items)

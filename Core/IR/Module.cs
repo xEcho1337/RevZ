@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using RevZ.Core.IR.IRBuilder;
 using RevZ.Core.IR.IRBuilder.Steps;
 
@@ -21,30 +23,52 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
     public void FinishIr()
     {
+        var total = Stopwatch.StartNew();
+        Console.WriteLine($"[IR] FinishIr: {_functions.Count} functions");
+
+        var phase = Stopwatch.StartNew();
+        Console.WriteLine("[IR] Control-flow graph...");
         new ControlFlowGraphBuilder(_functions).Run();
+        Console.WriteLine($"[IR] Control-flow graph completed in {phase.Elapsed.TotalSeconds:F3}s");
 
+        phase.Restart();
+        Console.WriteLine("[IR] Resolving calling conventions...");
         new FunctionResolver(_functions, CallConvs).Run();
+        Console.WriteLine($"[IR] Calling conventions completed in {phase.Elapsed.TotalSeconds:F3}s");
+
+        phase.Restart();
+        Console.WriteLine("[IR] Resolving call arguments...");
         new CallArgumentResolver(_functions, CallConvs).Run();
+        Console.WriteLine($"[IR] Call arguments completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-        foreach (var func in _functions)
-        {
-            int previousInstructionCount;
-            do
-            {
-                previousInstructionCount = func.Blocks.Sum(b => b.Instructions.Count);
+        phase.Restart();
+        Console.WriteLine("[IR] Optimizing functions in parallel...");
+        Parallel.ForEach(_functions, OptimizeFunction);
+        Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-                CopyPropagation.Run(func);
-                SingleUseInlining.Run(func);
-                CallResultInlining.Run(func);
-                ConstantPropagation.Run(func);
-                ConstantFolding.Run(func);
-                AlgebraicSimplification.Run(func);
-                CommonSubexpressionElimination.Run(func);
-                DeadCodeElimination.Run(func);
-            } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
-        }
-
+        phase.Restart();
+        Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
         PhiElimination.Run(_functions);
+        Console.WriteLine($"[IR] Phi elimination completed in {phase.Elapsed.TotalSeconds:F3}s");
+        Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
+    }
+
+    private static void OptimizeFunction(Function func)
+    {
+        int previousInstructionCount;
+        do
+        {
+            previousInstructionCount = func.Blocks.Sum(b => b.Instructions.Count);
+
+            CopyPropagation.Run(func);
+            SingleUseInlining.Run(func);
+            CallResultInlining.Run(func);
+            ConstantPropagation.Run(func);
+            ConstantFolding.Run(func);
+            AlgebraicSimplification.Run(func);
+            CommonSubexpressionElimination.Run(func);
+            DeadCodeElimination.Run(func);
+        } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
     }
 
     public void Print()

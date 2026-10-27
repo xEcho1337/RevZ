@@ -60,6 +60,9 @@ public class Decompiler(ElfFile file)
         _alreadyRan = true;
 #endif
 
+        var total = Stopwatch.StartNew();
+        Console.WriteLine("[Decompiler] Starting...");
+
         Module mod;
         switch (File.Architecture)
         {
@@ -75,8 +78,12 @@ public class Decompiler(ElfFile file)
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-                    foreach (var func in File.Functions.OrderBy(f => f.Address))
+                    var functions = File.Functions.OrderBy(f => f.Address).ToArray();
+                    var disassemblyTimer = Stopwatch.StartNew();
+                    Console.WriteLine($"[Decompiler] Disassembly + IR: {functions.Length} functions");
+                    for (var index = 0; index < functions.Length; index++)
                     {
+                        var func = functions[index];
                         var section = File.Sections[func.SectionIndex];
                         var offset = checked((int)(func.Address - section.Header.Address));
                         var size = checked((int)func.Size);
@@ -87,18 +94,37 @@ public class Decompiler(ElfFile file)
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
                         mod.Add(new X86IrBuilder(pointerSize).Build(func.Name, instructions));
+
+                        if ((index + 1) % 1000 == 0 || index + 1 == functions.Length)
+                            Console.WriteLine($"[Decompiler] Disassembly + IR: {index + 1}/{functions.Length} ({disassemblyTimer.Elapsed.TotalSeconds:F1}s)");
                     }
+                    Console.WriteLine($"[Decompiler] Disassembly + IR completed in {disassemblyTimer.Elapsed.TotalSeconds:F3}s");
                     break;
                 }
             default:
                 throw new NotImplementedException($"ELF: arch {File.Architecture} not supported");
         }
 
+        var phaseTimer = Stopwatch.StartNew();
+        Console.WriteLine("[Decompiler] Resolving call targets...");
         ResolveCallTargets(mod);
-        ResolveDataReferences();
+        Console.WriteLine($"[Decompiler] Call targets completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
+        phaseTimer.Restart();
+        Console.WriteLine("[Decompiler] Resolving data references...");
+        ResolveDataReferences();
+        Console.WriteLine($"[Decompiler] Data references completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
+
+        phaseTimer.Restart();
+        Console.WriteLine("[Decompiler] Finishing IR...");
         mod.FinishIr();
+        Console.WriteLine($"[Decompiler] IR completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
+
+        phaseTimer.Restart();
+        Console.WriteLine("[Decompiler] Building AST...");
         _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr)).Build();
+        Console.WriteLine($"[Decompiler] AST completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
+        Console.WriteLine($"[Decompiler] Completed in {total.Elapsed.TotalSeconds:F3}s");
     }
 
     private void ResolveDataReferences()
