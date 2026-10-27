@@ -17,8 +17,6 @@ public partial class ChatSessionViewModel : ObservableObject
     public string Title => Messages.OfType<UserChatMessage>().FirstOrDefault()?.Text is { } text
         ? text.Length > 28 ? text[..28] + "…" : text
         : "New chat";
-
-    private AssistantChatMessage? _thinkingMessage;
     
     public bool IsCurrent
     {
@@ -27,21 +25,15 @@ public partial class ChatSessionViewModel : ObservableObject
     }
 
     public ObservableCollection<ChatMessage> Messages { get; } = [];
+    public IRelayCommand SendCommand { get; }
+    public ObservableCollection<string> Models { get; } = [];
+    public AiClient Client { get; }
     public bool HasMessages => Messages.Count > 0;
     public bool NoMessagesShown => !HasMessages;
-    public IRelayCommand SendCommand { get; }
-    public ObservableCollection<string> Models { get; } =
-    [
-        "gemma4:31b-cloud",
-        "llama:latest",
-        "nemotron-3-super:cloud"
-    ];
-    
-    private readonly AiClient _ai;
-    public AiClient Client => _ai;
-    private bool _waitingForResponse;
-    private DispatcherTimer? _thinkingTimer;
 
+    private AssistantChatMessage? _thinkingMessage;
+    private DispatcherTimer? _thinkingTimer;
+    private bool _waitingForResponse;
 
     [ObservableProperty]
     private string _inputText = string.Empty;
@@ -50,8 +42,8 @@ public partial class ChatSessionViewModel : ObservableObject
 
     public ChatSessionViewModel(AiClient ai)
     {
-        _ai = ai;
-        _ai.ActivityReported += OnAiActivity;
+        Client = ai;
+        Client.ActivityReported += OnAiActivity;
         Messages.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasMessages));
@@ -66,41 +58,41 @@ public partial class ChatSessionViewModel : ObservableObject
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (_waitingForResponse)
+            if (!_waitingForResponse) 
+                return;
+            
+            var existing = Messages.LastOrDefault(message => message is ToolCallChatMessage tool
+                                                             && tool.ActivityId == activity.Id) as ToolCallChatMessage;
+            if (existing is not null)
             {
-                var existing = Messages.LastOrDefault(message => message is ToolCallChatMessage tool
-                    && tool.ActivityId == activity.Id) as ToolCallChatMessage;
-                if (existing is not null)
+                existing.ActivityDetails = activity.Details;
+                existing.ActivityOutput = activity.Output;
+                existing.OnActivityUpdated();
+            }
+            else
+            {
+                Messages.Add(new ToolCallChatMessage
                 {
-                    existing.ActivityDetails = activity.Details;
-                    existing.ActivityOutput = activity.Output;
-                    existing.OnActivityUpdated();
-                }
-                else
-                {
-                    Messages.Add(new ToolCallChatMessage
-                    {
-                        ToolName = activity.ToolName,
-                        ActivityId = activity.Id,
-                        ActivityDetails = activity.Details,
-                        ActivityOutput = activity.Output,
-                        Timestamp = DateTime.Now
-                    });
-                }
+                    ToolName = activity.ToolName,
+                    ActivityId = activity.Id,
+                    ActivityDetails = activity.Details,
+                    ActivityOutput = activity.Output,
+                    Timestamp = DateTime.Now
+                });
             }
         });
     }
 
     private async Task SendAsync()
     {
-        var text = InputText?.Trim();
+        var text = InputText.Trim();
         if (string.IsNullOrWhiteSpace(text) || _waitingForResponse) return;
 
         // add user message to UI
         Messages.Add(new UserChatMessage { Text = text, Timestamp = DateTime.Now });
         InputText = string.Empty;
 
-        if (!_ai.IsConfigured || !_ai.IsEnabled)
+        if (!Client.IsConfigured || !Client.IsEnabled)
         {
             Messages.Add(new AssistantChatMessage { Text = "[LLM not configured or disabled]", Timestamp = DateTime.Now });
             return;
@@ -126,7 +118,7 @@ public partial class ChatSessionViewModel : ObservableObject
                 .Select(m => (role: m is UserChatMessage ? "user" : "assistant", content: m.Text))
                 .ToList();
 
-            var response = await _ai.Chat(convo);
+            var response = await Client.Chat(convo);
 
             // remove Thinking... placeholder
             StopThinkingAnimation();
@@ -171,12 +163,12 @@ public partial class ChatSessionViewModel : ObservableObject
 
     partial void OnInputTextChanged(string value)
     {
-        SendCommand?.NotifyCanExecuteChanged();
+        SendCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSelectedModelChanged(string? value)
     {
-        _ai.Model = value ?? string.Empty;
+        Client.Model = value ?? string.Empty;
     }
 
     public void SetModels(IEnumerable<string> models)
@@ -198,13 +190,11 @@ public abstract class ChatMessage : ObservableObject
     public void OnTextUpdated() => OnPropertyChanged(nameof(Text));
 }
 
-public sealed class UserChatMessage : ChatMessage
-{
-}
+public sealed class UserChatMessage : ChatMessage;
 
 public sealed class AssistantChatMessage : ChatMessage
 {
-    public bool IsThinking { get; set; }
+    public bool IsThinking { get; init; }
 }
 
 public sealed class ToolCallChatMessage : ChatMessage
@@ -216,7 +206,7 @@ public sealed class ToolCallChatMessage : ChatMessage
         {
             Text = value;
             OnPropertyChanged(nameof(Text));
-            OnPropertyChanged(nameof(ToolName));
+            OnPropertyChanged();
         }
     }
 
