@@ -108,48 +108,48 @@ public class RelocationProcessor : IProcessor
     }
     
     private static List<string> ReadSymbolNames(ElfSection symSection, ElfSection strSection, bool is64Bit)
+    {
+        var entrySize = symSection.Header.EntrySize == 0
+            ? (is64Bit ? 24UL : 16UL)
+            : symSection.Header.EntrySize;
+        var count = symSection.Header.Size / entrySize;
+
+        var names = new List<string>((int)count);
+
+        using var ms = new MemoryStream(symSection.Data);
+        using var br = new BinaryReader(ms);
+
+        for (var i = 0; i < (int)count; i++)
         {
-            var entrySize = symSection.Header.EntrySize == 0
-                ? (is64Bit ? 24UL : 16UL)
-                : symSection.Header.EntrySize;
-            var count = symSection.Header.Size / entrySize;
-    
-            var names = new List<string>((int)count);
-    
-            using var ms = new MemoryStream(symSection.Data);
-            using var br = new BinaryReader(ms);
-    
-            for (var i = 0; i < (int)count; i++)
+            var nameOffset = br.ReadUInt32();
+            
+            if (is64Bit)
             {
-                var nameOffset = br.ReadUInt32();
-                
-                if (is64Bit)
-                {
-                    br.ReadByte(); // info
-                    br.ReadByte(); // other
-                    br.ReadUInt16(); // section
-                    br.ReadUInt64(); // address
-                    br.ReadUInt64(); // size
-                }
-                else
-                {
-                    br.ReadUInt32(); // address
-                    br.ReadUInt32(); // size
-                    br.ReadByte(); // info
-                    br.ReadByte(); // other
-                    br.ReadUInt16(); // section
-                }
-    
-                var name = BinaryUtils.ReadNullTerminatedString(strSection.Data, nameOffset);
-                names.Add(name);
+                br.ReadByte(); // info
+                br.ReadByte(); // other
+                br.ReadUInt16(); // section
+                br.ReadUInt64(); // address
+                br.ReadUInt64(); // size
             }
-    
-            return names;
+            else
+            {
+                br.ReadUInt32(); // address
+                br.ReadUInt32(); // size
+                br.ReadByte(); // info
+                br.ReadByte(); // other
+                br.ReadUInt16(); // section
+            }
+
+            var name = BinaryUtils.ReadNullTerminatedString(strSection.Data, nameOffset);
+            names.Add(name);
         }
+
+        return names;
+    }
     
     private static ulong GetPltEntrySize(ElfSection? pltSection)
-        {
-            if (pltSection == null) return 0;
-            return pltSection.Header.EntrySize != 0 ? pltSection.Header.EntrySize : 16UL;
-        }
+    {
+        if (pltSection == null) return 0;
+        return pltSection.Header.EntrySize != 0 ? pltSection.Header.EntrySize : 16UL;
+    }
 }

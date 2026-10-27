@@ -131,7 +131,7 @@ public partial class DisassemblyView : UserControl
         if (sender is not ListBox listBox || listBox.SelectedItems == null || listBox.SelectedItems.Count == 0)
             return;
 
-        var textToCopy = BuildCopyText(listBox, e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+        var textToCopy = BuildCopyText(listBox, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         if (string.IsNullOrEmpty(textToCopy))
             return;
 
