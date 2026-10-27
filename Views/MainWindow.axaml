@@ -292,6 +292,32 @@
                                       Background="Transparent"
                                       ResizeDirection="Columns"
                                       IsVisible="{Binding IsAgentOpen}"/>
+
+                        <Border Grid.Column="0"
+                                Grid.ColumnSpan="3"
+                                ZIndex="100"
+                                IsVisible="{Binding IsWorkspaceLoading}"
+                                Background="Transparent"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch">
+                            <Border HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="{StaticResource SurfaceElevated}"
+                                    BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="24,18">
+                                <StackPanel Spacing="12">
+                                    <ProgressBar Width="180"
+                                                 Height="4"
+                                                 IsIndeterminate="True"/>
+                                    <TextBlock Text="Decompiling…"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               FontSize="13"/>
+                                </StackPanel>
+                            </Border>
+                        </Border>
                     </Grid>
     
                     <!-- Bottom Toolbar -->

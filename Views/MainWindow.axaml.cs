@@ -89,6 +89,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
+    public bool IsWorkspaceLoading
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkspaceLoading)));
+        }
+    }
+
     private Decompiler? _decompiler;
     private readonly McpClientManager _mcp = new();
 
@@ -595,7 +606,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             var file = new RecentFile(path, parser);
             RecentFiles.Insert(0, file);
 
-            LoadWorkspace(file);
+            await LoadWorkspaceAsync(file);
         }
         catch (ElfParser.InvalidElfFile)
         {
@@ -607,25 +618,42 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             RecentFiles.RemoveAt(RecentFiles.Count - 1);
     }
 
-    public void ShowRecentFile(object? sender, RoutedEventArgs e)
+    public async void ShowRecentFile(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: RecentFile file })
-            LoadWorkspace(file);
+            await LoadWorkspaceAsync(file);
     }
 
-    private void LoadWorkspace(RecentFile file)
+    private async Task LoadWorkspaceAsync(RecentFile file)
     {
-        if (!file.Parser.HasRunPipeline)
-        {
-            file.Parser.TraversePipeline();
-            var decompiler = file.Parser.GetDecompiler();
-            decompiler.Run();
-            SetDecompiler(decompiler);
-        }
-
+        IsWorkspaceLoading = true;
         TitleBarText = $"RevZ — {file.Path}";
         ShowAllPanels();
         HasFileLoaded = true;
+
+        try
+        {
+            var decompiler = await Task.Run(() =>
+            {
+                file.Parser.TraversePipeline();
+
+                var result = file.Parser.GetDecompiler();
+                result.Run();
+
+                return result;
+            });
+
+            await Dispatcher.UIThread.InvokeAsync(() => SetDecompiler(decompiler));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Unable to load workspace: {ex}");
+            DialogUtils.ShowErrorAsync("Decompilation failed", ex.Message);
+        }
+        finally
+        {
+            IsWorkspaceLoading = false;
+        }
     }
 
     private void ShowAllPanels()
@@ -640,7 +668,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
         RevbroTools.SetDecompiler(decompiler);
-        _ = ConnectRevbroMcpAsync().ContinueWith(task =>
+        _ = ConnectMcpAsync().ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully && task.Result)
                 Console.WriteLine("Revbro MCP server connected to OpenCode.");
@@ -696,7 +724,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         DecompilerView.SetDecompiler(decompiler);
     }
 
-    private async Task<bool> ConnectRevbroMcpAsync()
+    private async Task<bool> ConnectMcpAsync()
     {
         var endpoint = await McpHttpServer.StartAsync();
         return await _mcp.ConnectRevbroHttpAsync(endpoint);
