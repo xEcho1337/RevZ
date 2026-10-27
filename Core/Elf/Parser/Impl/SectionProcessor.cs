@@ -5,6 +5,11 @@ namespace RevZ.Core.Elf.Parser.Impl;
 
 public class SectionProcessor : IProcessor
 {
+    private ulong ReadConditional(ElfFile file, BinaryReader reader)
+    {
+        return file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32();
+    }
+    
     public void Process(ElfFile file, BinaryReader reader)
     {
         var entrySize = file.SectionHeaderEntrySize;
@@ -18,18 +23,15 @@ public class SectionProcessor : IProcessor
             
             var sectionHeader = new ElfSectionHeader
             {
-                NameIndex = reader.ReadUInt32() // sh_name
+                NameIndex = reader.ReadUInt32(), // sh_name
+                Type = reader.ReadUInt32(), // sh_type
+                Flags = ReadConditional(file, reader), // sh_flags
+                Address = ReadConditional(file, reader), // sh_addr
+                Offset = ReadConditional(file, reader), // sh_offset
+                Size =  ReadConditional(file, reader), // sh_size
+                Link = reader.ReadUInt32(), // sh_link
+                Info = reader.ReadUInt32() // sh_info
             };
-
-            sectionHeader.Type = reader.ReadUInt32(); // sh_type
-            
-            // sh_flags (skip)
-            sectionHeader.Flags = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32();
-            sectionHeader.Address = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_addr
-            sectionHeader.Offset = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_offset
-            sectionHeader.Size = file.Is64Bit ? reader.ReadUInt64() : reader.ReadUInt32(); // sh_size
-            sectionHeader.Link = reader.ReadUInt32(); // sh_link
-            sectionHeader.Info = reader.ReadUInt32(); // sh_info
             
             reader.BaseStream.Seek(file.Is64Bit ? 8 : 4, SeekOrigin.Current); // skip sh_addralign
             

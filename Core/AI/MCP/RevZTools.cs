@@ -12,7 +12,7 @@ using RevZ.Core.Utils;
 namespace RevZ.Core.AI.MCP;
 
 [McpServerToolType]
-public class RevbroTools
+public class RevZTools
 {
     private static Decompiler? _decompiler;
     public static event Action<string>? FunctionChanged;
@@ -198,6 +198,13 @@ public class RevbroTools
             : $"The function currently open in the decompiler editor is '{decompiler.CurrentFunctionName}'.";
     }
 
+    [McpServerTool]
+    public string GetCurrentFile()
+    {
+        var decompiler = RequireDecompiler(out var error);
+        return decompiler is null ? error : decompiler.File.Path;
+    }
+    
     private static Decompiler? RequireDecompiler(out string error)
     {
         error = _decompiler is null

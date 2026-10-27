@@ -478,7 +478,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
         }
 
-        RevbroTools.NotifyFunctionRenamed(oldName, newName);
+        RevZTools.NotifyFunctionRenamed(oldName, newName);
     }
 
     private void ApplyRename(string oldName, string newName, int offset)

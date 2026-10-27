@@ -165,10 +165,10 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
         OpenCodePromptResponse promptResult;
         try
         {
-            promptResult = System.Text.Json.JsonSerializer.Deserialize<OpenCodePromptResponse>(promptPayload, JsonOptions)
+            promptResult = JsonSerializer.Deserialize<OpenCodePromptResponse>(promptPayload, JsonOptions)
                            ?? new OpenCodePromptResponse();
         }
-        catch (System.Text.Json.JsonException exception)
+        catch (JsonException exception)
         {
             throw new InvalidOperationException("OpenCode returned an invalid prompt response.", exception);
         }

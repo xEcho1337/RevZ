@@ -28,7 +28,7 @@ public class AiConfig
     {
         var server = Environment.GetEnvironmentVariable("OPENCODE_SERVER_URL");
         if (Uri.TryCreate(server, UriKind.Absolute, out _))
-            return server!;
+            return server;
 
         try
         {
@@ -51,11 +51,14 @@ public class AiConfig
                     return serviceUri.ToString().TrimEnd('/') + "/api";
             }
         }
-        catch { }
+        catch
+        {
+            // ignored
+        }
 
         var configured = Environment.GetEnvironmentVariable("OPENCODE_BASE_URL");
         if (Uri.TryCreate(configured, UriKind.Absolute, out var configuredUri) && !configuredUri.IsLoopback)
-            return configured!;
+            return configured;
 
         return "https://opencode.ai/inference/v1";
     }

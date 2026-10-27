@@ -39,7 +39,7 @@ public sealed class AiClient
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>Gets the registry of RevZ tools exposed to the model.</summary>
-    public RevbroToolRegistry Tools { get; } = new();
+    public RevZToolRegistry Tools { get; } = new();
 
     /// <summary>Raised when a provider reports progress for a tool operation.</summary>
     public event Action<AiActivity>? ActivityReported;
@@ -108,7 +108,7 @@ public sealed class AiClient
 
     private async Task<string> ExecuteToolAsync(AiToolCall call)
     {
-        if (RevbroToolRegistry.RequiresApproval(call.Name)
+        if (RevZToolRegistry.RequiresApproval(call.Name)
             && ToolApprovalRequested is not null
             && !await ToolApprovalRequested(call))
             return "Tool execution was denied by the user.";

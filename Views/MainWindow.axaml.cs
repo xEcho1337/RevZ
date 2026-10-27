@@ -212,8 +212,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
-        RevbroTools.FunctionChanged += OnRevbroFunctionChanged;
-        RevbroTools.FunctionRenamed += OnRevbroFunctionRenamed;
+        RevZTools.FunctionChanged += OnRevbroFunctionChanged;
+        RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
@@ -666,7 +666,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
-        RevbroTools.SetDecompiler(decompiler);
+        RevZTools.SetDecompiler(decompiler);
         _ = ConnectMcpAsync().ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully && task.Result)

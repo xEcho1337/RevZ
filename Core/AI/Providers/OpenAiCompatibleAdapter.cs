@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using RevZ.Core.AI.MCP;
@@ -9,12 +8,8 @@ using RevZ.Core.AI.MCP;
 namespace RevZ.Core.AI.Providers;
 
 /// <summary>Communicates with providers implementing the OpenAI chat protocol.</summary>
-public sealed class OpenAiCompatibleAdapter : ProviderHttpAdapter
+public sealed class OpenAiCompatibleAdapter(AiProviderDefinition definition) : ProviderHttpAdapter(definition)
 {
-    public OpenAiCompatibleAdapter(AiProviderDefinition definition) : base(definition)
-    {
-    }
-
     public override async Task<IReadOnlyList<AiModel>> DiscoverModelsAsync(CancellationToken cancellationToken = default)
     {
         if (!Definition.DiscoverModels)
@@ -65,20 +60,24 @@ public sealed class OpenAiCompatibleAdapter : ProviderHttpAdapter
     private static object SerializeMessage(AiMessage message)
     {
         if (message.Role == "tool")
-            return new { role = message.Role, tool_call_id = message.ToolCallId, content = message.Content };
-
-        if (message.ToolCalls is { Count: > 0 })
-        {
-            var calls = message.ToolCalls.Select(call => new
+            return new
             {
-                id = call.Id,
-                type = "function",
-                function = new { name = call.Name, arguments = call.Arguments.GetRawText() }
-            });
-            return new { role = message.Role, content = message.Content, tool_calls = calls };
-        }
+                role = message.Role,
+                tool_call_id = message.ToolCallId,
+                content = message.Content
+            };
 
-        return new { role = message.Role, content = message.Content };
+        if (message.ToolCalls is not { Count: > 0 })
+            return new { role = message.Role, content = message.Content };
+        
+        var calls = message.ToolCalls.Select(call => new
+        {
+            id = call.Id,
+            type = "function",
+            function = new { name = call.Name, arguments = call.Arguments.GetRawText() }
+        });
+        return new { role = message.Role, content = message.Content, tool_calls = calls };
+
     }
 
     private static IReadOnlyList<AiToolCall> ParseToolCalls(OpenAiMessageDto message)

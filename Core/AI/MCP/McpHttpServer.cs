@@ -30,7 +30,7 @@ public static class McpHttpServer
             builder.Logging.ClearProviders();
             builder.Services.AddMcpServer()
                 .WithHttpTransport()
-                .WithTools<RevbroTools>();
+                .WithTools<RevZTools>();
             
             _application = builder.Build();
             _application.MapMcp("/mcp");

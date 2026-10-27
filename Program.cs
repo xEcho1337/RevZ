@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using System;
+using System.Diagnostics;
 using Avalonia.X11;
 using System.Linq;
 using System.Threading.Tasks;
@@ -33,10 +34,25 @@ sealed class Program
             {
                 var path = args[1];
                 var invertConditionals = args.Skip(2).Contains("--invert-ifs");
+                Console.WriteLine("Parsing elf...");
                 var parser = new ElfParser(path);
+                var stopwatch = new Stopwatch();
+                stopwatch.Start();
                 parser.TraversePipeline();
+                stopwatch.Stop();
+
+                Console.WriteLine($"Traversed pipeline in {stopwatch.ElapsedMilliseconds:F3}ms");
+                
                 var decompiler = parser.CreateDecompiler();
+
+                Console.WriteLine("Starting decompiler...");
+                stopwatch.Reset();
+                stopwatch.Start();
+                
                 decompiler.Run();
+                stopwatch.Stop();
+                Console.WriteLine($"Decompiled in {stopwatch.ElapsedMilliseconds:F3}ms");
+                
                 var types = decompiler.File.Architecture == ElfArch.x64
                     ? CTypes.IntTypesX64
                     : CTypes.IntTypesX86;
@@ -64,7 +80,7 @@ sealed class Program
         
         var decompiler = parser.CreateDecompiler();
         decompiler.Run();
-        RevbroTools.SetDecompiler(decompiler);
+        RevZTools.SetDecompiler(decompiler);
 
         var host = Host.CreateApplicationBuilder(args);
         
@@ -72,7 +88,7 @@ sealed class Program
         host.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
         host.Services.AddMcpServer()
             .WithStdioServerTransport()
-            .WithTools<RevbroTools>();
+            .WithTools<RevZTools>();
         
         await host.Build().RunAsync();
     }

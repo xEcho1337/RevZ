@@ -684,15 +684,16 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 
         IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
         Value destValue;
+        NamedValue resultValue;
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
                     destValue = GetRegister(dest.Register, instr);
-                    var res = CreateNamedValue("arith", type);
+                    resultValue = CreateNamedValue("arith", type);
 
-                    Add(new BinaryOperation(op, res, destValue, srcValue), [destValue, srcValue], addr);
-                    Regs[Registers.GetRegister(dest.Register)] = res;
+                    Add(new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue], addr);
+                    Regs[Registers.GetRegister(dest.Register)] = resultValue;
                     break;
                 }
             case X86OperandType.Memory:
@@ -700,12 +701,12 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                     destValue = CreateNamedValue(null, new IntType(false, dest.Size));
                     var mem = ComputeMemAddr(dest.Memory, instr);
 
-                    var res = CreateNamedValue("arith", type);
+                    resultValue = CreateNamedValue("arith", type);
                     AddRange(
                         [
                             (new Load((NamedValue)destValue, mem), [mem]),
-                            (new BinaryOperation(op, res, destValue, srcValue), [destValue, srcValue]),
-                            (new Store(mem, res), [mem, res]),
+                            (new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue]),
+                            (new Store(mem, resultValue), [mem, resultValue]),
                         ],
                         addr
                     );
@@ -724,8 +725,16 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             case X86InstructionId.X86_INS_SAR:
                 CreateComparison(destValue, srcValue, addr);
                 break;
+            case X86InstructionId.X86_INS_AND:
+            case X86InstructionId.X86_INS_OR:
+            case X86InstructionId.X86_INS_XOR:
+                CreateComparison(
+                    resultValue,
+                    CreateConstValue(null, dest.Size, 0),
+                    addr);
+                break;
             default:
-                throw new ArgumentOutOfRangeException();
+                throw new NotSupportedException($"Comparison flags for {instr.Id} are not implemented.");
         }
     }
 
