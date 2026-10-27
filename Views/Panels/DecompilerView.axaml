@@ -19,7 +19,7 @@
                               Background="Transparent">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal"/>
+                            <StackPanel Orientation="Horizontal" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -35,14 +35,14 @@
                                             Margin="12,0,8,0"
                                             Height="30"
                                             VerticalAlignment="Center">
-                                    
+
                                     <TextBlock Text="{Binding Name}"
                                                Foreground="{StaticResource TextPrimary}"
                                                FontSize="14"
                                                VerticalAlignment="Center"
                                                MaxWidth="160"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    
+                                               TextTrimming="CharacterEllipsis" />
+
                                     <Button Classes="CloseTabButton"
                                             Margin="8,0,0,0"
                                             Width="18" Height="18"
@@ -52,7 +52,7 @@
                                               Height="8"
                                               Stroke="{StaticResource TextPrimary}"
                                               StrokeThickness="1.5"
-                                              Stretch="Fill"/>
+                                              Stretch="Fill" />
                                     </Button>
                                 </StackPanel>
                             </Border>
@@ -76,6 +76,58 @@
                        FontFamily="{StaticResource CodeFont}"
                        FontSize="16"
                        HorizontalScrollBarVisibility="Auto"
-                       VerticalScrollBarVisibility="Visible"/>
+                       VerticalScrollBarVisibility="Visible" />
+        <Popup Grid.Row="1"
+               x:Name="RenamePopup"
+               Placement="AnchorAndGravity"
+               PlacementAnchor="BottomLeft"
+               PlacementGravity="BottomRight"
+               VerticalOffset="4"
+               HorizontalOffset="-12"
+               IsLightDismissEnabled="False">
+            <Border Margin="8"
+                    Background="{StaticResource SurfaceElevated}"
+                    BorderBrush="{StaticResource BorderSubtle}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="4"
+                    MinWidth="220"
+                    BoxShadow="0 6 18 0 #60000000">
+                <Grid RowDefinitions="*,Auto">
+                    <ListBox x:Name="SuggestionsList"
+                             Focusable="False"
+                             Background="Transparent"
+                             MaxHeight="240"
+                             SelectionMode="Single"
+                             SelectionChanged="SuggestionsList_SelectionChanged"
+                             Tapped="SuggestionsList_Tapped">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="Padding" Value="28,5,12,5" />
+                                <Setter Property="CornerRadius" Value="4" />
+                                <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+                                <Setter Property="FontSize" Value="14" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                            </Style>
+                            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                            </Style>
+                            <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{StaticResource SurfaceSelected}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                            </Style>
+                        </ListBox.Styles>
+                    </ListBox>
+
+                    <TextBlock Grid.Row="1"
+                               Margin="12,6,12,4"
+                               FontSize="11"
+                               Foreground="{StaticResource TextMuted}"
+                               Text="↵ / Tab rename   ·   Esc cancel" />
+                </Grid>
+            </Border>
+        </Popup>
     </Grid>
 </UserControl>

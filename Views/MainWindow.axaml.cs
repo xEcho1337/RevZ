@@ -661,6 +661,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsDisassemblyOpen = true;
         IsDecompilerOpen = true;
     }
+    
+    private void RenameSymbol_OnClick(object? sender, EventArgs e) => RequestRename();
+    private void FallbackRenameSymbol_OnClick(object? sender, RoutedEventArgs e) => RequestRename();
+    private void RequestRename() => Dispatcher.UIThread.Post(() => DecompilerView.BeginRename(), DispatcherPriority.Background);
 
     public void SetDecompiler(Decompiler decompiler)
     {
