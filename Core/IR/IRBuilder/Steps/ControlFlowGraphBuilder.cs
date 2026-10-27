@@ -7,6 +7,20 @@ namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public class ControlFlowGraphBuilder(List<Function> functions)
 {
+    private readonly Dictionary<ulong, Function> _functionsByAddress = BuildFunctionIndex(functions);
+
+    private static Dictionary<ulong, Function> BuildFunctionIndex(List<Function> functions)
+    {
+        var index = new Dictionary<ulong, Function>(functions.Count);
+
+        // Preserve List.Find's first-match behavior if malformed input contains
+        // duplicate function addresses.
+        foreach (var function in functions)
+            index.TryAdd(function.StartAddress, function);
+
+        return index;
+    }
+
     private static BasicBlock? ResolveBasicBlock(OperatorTarget target, Function func)
     {
         switch (target)
@@ -40,11 +54,14 @@ public class ControlFlowGraphBuilder(List<Function> functions)
         return target switch
         {
             // TODO: implement the others
-            TargetAbsolute v => functions.Find(f => f.StartAddress == (ulong)((Const)v.Value).Immediate),
-            TargetMemAddress { Address: Const address } => functions.Find(f => f.StartAddress == (ulong)address.Immediate),
+            TargetAbsolute v => FindFunction((ulong)((Const)v.Value).Immediate),
+            TargetMemAddress { Address: Const address } => FindFunction((ulong)address.Immediate),
             _ => null
         };
     }
+
+    private Function? FindFunction(ulong address)
+        => _functionsByAddress.GetValueOrDefault(address);
 
     private void ResolveTargets()
     {

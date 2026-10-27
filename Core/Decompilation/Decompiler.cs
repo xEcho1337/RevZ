@@ -69,26 +69,23 @@ public class Decompiler(ElfFile file)
                     mod = new Module(CallingConventions.Conventions);
 
                     const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
+                    var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
 
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-                    var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
                     foreach (var func in File.Functions.OrderBy(f => f.Address))
                     {
                         var section = File.Sections[func.SectionIndex];
-                        var offset = (int)(func.Address - section.Header.Address);
+                        var offset = checked((int)(func.Address - section.Header.Address));
+                        var size = checked((int)func.Size);
                         var instructions = disassembler.Disassemble(
-                            section.Data
-                                .Skip(offset)
-                                .Take((int)func.Size)
-                                .ToArray(),
+                            section.Data.AsSpan(offset, size).ToArray(),
                             (long)func.Address
                         );
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
-
                         mod.Add(new X86IrBuilder(pointerSize).Build(func.Name, instructions));
                     }
                     break;
