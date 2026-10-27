@@ -96,7 +96,9 @@
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
+    
         <Style Selector="Button.ToolButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
@@ -119,6 +121,7 @@
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="CornerRadius" Value="5"/>
         </Style>
@@ -216,8 +219,7 @@
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
         </Style>
-
-
+    
         <Style Selector="ComboBox.modelSelector">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
