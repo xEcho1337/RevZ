@@ -212,6 +212,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        if (!IsMac)
+            AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
@@ -514,6 +516,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ToggleInvertConditionals(object? sender, EventArgs e)
     {
         InvertConditionals = !InvertConditionals;
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is not { Key: Key.J, KeyModifiers: KeyModifiers.Control }) 
+            return;
+        
+        ToggleInvertConditionals(sender, e);
+        e.Handled = true;
     }
 
     private void FallbackToggleInvertConditionals(object? sender, RoutedEventArgs e)

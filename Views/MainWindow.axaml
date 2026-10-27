@@ -74,23 +74,32 @@
                             <MenuItem Header="File">
                                 <MenuItem Header="Open…"
                                           InputGesture="Ctrl+O"
+                                          HotKey="Ctrl+O"
                                           Click="FallbackFileOpen_OnClick"/>
                                 <MenuItem Header="Save…"
                                           InputGesture="Ctrl+S"
+                                          HotKey="Ctrl+S"
                                           Click="FallbackFileSaveAs_OnClick"/>
                                 <MenuItem Header="Export C…"
                                           InputGesture="Ctrl+E"
+                                          HotKey="Ctrl+E"
                                           Click="FallbackFileSaveAs_OnClick"/>
                             </MenuItem>
                             <MenuItem Header="Edit">
                                 <MenuItem Header="Undo"
-                                          InputGesture="Ctrl+Z"/>
+                                          InputGesture="Ctrl+Z"
+                                          HotKey="Ctrl+Z"/>
                                 <MenuItem Header="Redo"
-                                          InputGesture="Ctrl+Y"/>
-                                <MenuItem Header="Rename…" InputGesture="F2" Click="FallbackRenameSymbol_OnClick"/>
+                                          InputGesture="Ctrl+Y"
+                                          HotKey="Ctrl+Y"/>
+                                <MenuItem Header="Rename…"
+                                          InputGesture="F2"
+                                          HotKey="F2"
+                                          Click="FallbackRenameSymbol_OnClick"/>
                                 <MenuItem Header="Toggle Early Return"
                                           ToggleType="CheckBox"
                                           InputGesture="Ctrl+J"
+                                          HotKey="Ctrl+J"
                                           Click="FallbackToggleInvertConditionals"/>
                             </MenuItem>
                             <MenuItem Header="View">
@@ -287,7 +296,7 @@
                             <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
                         </Border>
 
-                        <!-- Splitter 2 (sopra l'agent panel per hit test) -->
+                        <!-- Splitter 2 -->
                         <GridSplitter Grid.Column="2"
                                       Width="4"
                                       HorizontalAlignment="Left"
