@@ -83,7 +83,9 @@ public class Copy(NamedValue result, Value src) : InstructionValue(result, [src]
     public Value Src => Operands[0];
 }
 
-public class Load(NamedValue result, Value address) : InstructionValue(result, [address], true)
+// Loads are pure for the purposes of decompilation. A volatile-memory model can
+// be added later if a target needs reads with observable side effects.
+public class Load(NamedValue result, Value address) : InstructionValue(result, [address])
 {
     public Value Address => Operands[0];
 }

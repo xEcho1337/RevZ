@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
@@ -9,99 +10,81 @@ public static class DeadCodeElimination
     {
         var instructions = new List<InstructionValue>();
         var inlineRoots = new List<Value>();
+        var externallyUsedValues = new List<NamedValue>();
 
         foreach (var block in function.Blocks)
         {
             foreach (var (instruction, _) in block.Instructions)
             {
-                if (instruction is not InstructionValue instructionValue)
-                    continue;
-
-                instructions.Add(instructionValue);
-
                 foreach (var operand in instruction.Operands)
                 {
                     if (operand is InlineLoadValue or InlineCallValue)
                         inlineRoots.Add(operand);
                 }
+
+                if (instruction is not InstructionValue instructionValue)
+                {
+                    foreach (var operand in instruction.Operands)
+                    {
+                        if (operand is NamedValue named)
+                            externallyUsedValues.Add(named);
+                    }
+                    continue;
+                }
+
+                instructions.Add(instructionValue);
             }
         }
 
-        Dictionary<NamedValue, InstructionValue>? definitions = null;
+        var definitions = new Dictionary<NamedValue, InstructionValue>(
+            instructions.Count,
+            ReferenceComparer<NamedValue>.Instance);
+        foreach (var instruction in instructions)
+            definitions[instruction.Result] = instruction;
+
+        // Mark live instructions from their observable effects and follow their
+        // dependencies. This is linear in the instruction/value graph and does not
+        // depend on block or instruction order.
+        var live = new HashSet<InstructionValue>(
+            ReferenceComparer<InstructionValue>.Instance);
+        var pending = new Stack<InstructionValue>();
+
+        foreach (var instruction in instructions)
+        {
+            if (instruction.HasSideEffects
+                || instruction.Result.UsedBy.Any(user => user is not InstructionValue))
+            {
+                if (live.Add(instruction))
+                    pending.Push(instruction);
+            }
+        }
+
+        foreach (var value in externallyUsedValues)
+        {
+            if (definitions.TryGetValue(value, out var instruction)
+                && live.Add(instruction))
+                pending.Push(instruction);
+        }
+
         if (inlineRoots.Count != 0)
         {
-            definitions = new Dictionary<NamedValue, InstructionValue>(
-                instructions.Count,
-                ReferenceComparer<NamedValue>.Instance);
-
-            foreach (var instruction in instructions)
-                definitions[instruction.Result] = instruction;
-        }
-
-        // Most functions have no inline values. Keep that common path simple and walk it backwards exactly once
-        if (inlineRoots.Count == 0)
-        {
-            var fastPathRemovedInstructions = new HashSet<InstructionValue>(
-                ReferenceComparer<InstructionValue>.Instance);
-            var fastPathRemovedValues = new HashSet<Value>(ReferenceComparer<Value>.Instance);
-
-            foreach (var block in function.Blocks)
+            foreach (var value in CollectInlineReferencedValues(inlineRoots, definitions))
             {
-                for (var i = block.Instructions.Count - 1; i >= 0; i--)
-                {
-                    if (block.Instructions[i].Item1 is not InstructionValue instr
-                        || HasLiveUsers(instr.Result, fastPathRemovedInstructions)
-                        || instr.HasSideEffects)
-                        continue;
-
-                    fastPathRemovedInstructions.Add(instr);
-                    fastPathRemovedValues.Add(instr.Result);
-                    block.Instructions.RemoveAt(i);
-                }
+                if (definitions.TryGetValue(value, out var instruction)
+                    && live.Add(instruction))
+                    pending.Push(instruction);
             }
-
-            if (fastPathRemovedValues.Count != 0)
-                function.Values.RemoveAll(fastPathRemovedValues.Contains);
-
-            RebuildUsedBy(function);
-
-            return;
         }
-
-        // Inline loads and calls do not register themselves in Value.UsedBy. They
-        // therefore need a separate dependency walk, but that walk must happen once
-        // per pass instead of once for every candidate instruction
-        var inlineReferencedValues = definitions == null
-            ? null
-            : CollectInlineReferencedValues(inlineRoots, definitions);
-        var pending = new Queue<InstructionValue>(instructions);
-        var queued = new HashSet<InstructionValue>(ReferenceComparer<InstructionValue>.Instance);
-        foreach (var instruction in instructions)
-            queued.Add(instruction);
-
-        var removedInstructions = new HashSet<InstructionValue>(ReferenceComparer<InstructionValue>.Instance);
-        var removedValues = new HashSet<Value>(ReferenceComparer<Value>.Instance);
 
         while (pending.Count != 0)
         {
-            var instr = pending.Dequeue();
-            queued.Remove(instr);
-            if (removedInstructions.Contains(instr)
-                || HasLiveUsers(instr.Result, removedInstructions)
-                || instr.HasSideEffects
-                || inlineReferencedValues?.Contains(instr.Result) == true)
-                continue;
-
-            removedInstructions.Add(instr);
-            removedValues.Add(instr.Result);
-
-            foreach (var op in instr.Operands)
+            var instruction = pending.Pop();
+            foreach (var operand in instruction.Operands)
             {
-                if (op is NamedValue named
-                    && definitions?.TryGetValue(named, out var producer) == true
-                    && !removedInstructions.Contains(producer)
-                    && queued.Add(producer))
-                    pending.Enqueue(producer);
+                if (operand is NamedValue named
+                    && definitions.TryGetValue(named, out var producer)
+                    && live.Add(producer))
+                    pending.Push(producer);
             }
         }
 
@@ -113,7 +96,7 @@ public static class DeadCodeElimination
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
                 if (block.Instructions[i].Item1 is InstructionValue instr
-                    && removedInstructions.Contains(instr))
+                    && !live.Contains(instr))
                     block.Instructions.RemoveAt(i);
             }
         }
@@ -122,24 +105,12 @@ public static class DeadCodeElimination
         // searches the complete value list for every dead instruction. Values are unique
         // objects, so a reference-identity set preserves the intended semantics while
         // making the cleanup linear.
-        if (removedValues.Count != 0)
-            function.Values.RemoveAll(removedValues.Contains);
+        function.Values.RemoveAll(value =>
+            value is NamedValue named
+            && definitions.TryGetValue(named, out var instruction)
+            && !live.Contains(instruction));
 
         RebuildUsedBy(function);
-    }
-
-    private static bool HasLiveUsers(
-        NamedValue value,
-        HashSet<InstructionValue> removedInstructions)
-    {
-        foreach (var user in value.UsedBy)
-        {
-            if (user is not InstructionValue instruction
-                || !removedInstructions.Contains(instruction))
-                return true;
-        }
-
-        return false;
     }
 
     private static void RebuildUsedBy(Function function)
