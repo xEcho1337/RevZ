@@ -20,6 +20,7 @@ using RevZ.Core.Decompilation;
 using RevZ.Core.Elf;
 using RevZ.Core.Elf.Parser;
 using RevZ.Core.Utils;
+using RevZ.Config;
 using RevZ.Theme;
 using RevZ.Utils;
 using RevZ.ViewModels.Panels.Chat;
@@ -65,6 +66,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private NativeMenu? _syntaxThemeMenu;
     private MenuItem? _fallbackUiThemeMenu;
     private MenuItem? _fallbackSyntaxThemeMenu;
+    private CurrentConfig _configuration = new();
+    private bool _configurationReady;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -82,6 +85,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
                 view.InvertConditionals = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InvertConditionals)));
+            SaveConfiguration();
         }
     }
 
@@ -206,6 +210,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentColWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsPanelMinWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentPanelMinWidth)));
+        SaveConfiguration();
     }
 
     public MainWindow()
@@ -215,7 +220,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
+        _configuration = ConfigManager.Load();
         LoadThemes();
+        InvertConditionals = _configuration.EarlyReturnStyle;
+        IsFunctionsOpen = _configuration.FunctionsPanelOpen;
+        IsAgentOpen = _configuration.AIPanelOpen;
+        _configurationReady = true;
+        ThemeManager.ThemeChanged += SaveConfiguration;
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
 
@@ -375,8 +386,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Themes.ReplaceAll(themes);
 
-        var uiTheme = themes.FirstOrDefault(theme => theme.Id == ThemeManager.UiTheme.Id) ?? themes.First();
-        var syntaxTheme = themes.FirstOrDefault(theme => theme.Id == ThemeManager.SyntaxTheme.Id) ?? themes.First();
+        var uiTheme = themes.FirstOrDefault(theme => theme.Id == _configuration.UITheme) ?? themes.First();
+        var syntaxTheme = themes.FirstOrDefault(theme => theme.Id == _configuration.DecompilerTheme) ?? themes.First();
         ThemeManager.Initialize(uiTheme, syntaxTheme);
     }
 
@@ -435,6 +446,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else
             ThemeManager.SetSyntaxTheme(theme);
         UpdateThemeMenuChecks();
+    }
+
+    private void SaveConfiguration()
+    {
+        if (!_configurationReady)
+            return;
+
+        _configuration.UITheme = ThemeManager.UiTheme.Id;
+        _configuration.DecompilerTheme = ThemeManager.SyntaxTheme.Id;
+        _configuration.AIPanelOpen = IsAgentOpen;
+        _configuration.FunctionsPanelOpen = IsFunctionsOpen;
+        _configuration.EarlyReturnStyle = InvertConditionals;
+        ConfigManager.Save(_configuration);
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        SaveConfiguration();
+        ThemeManager.ThemeChanged -= SaveConfiguration;
+        RevZTools.FunctionChanged -= OnRevbroFunctionChanged;
+        RevZTools.FunctionRenamed -= OnRevbroFunctionRenamed;
+        base.OnClosing(e);
     }
 
     private void UpdateThemeMenuChecks()
