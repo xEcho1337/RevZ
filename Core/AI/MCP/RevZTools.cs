@@ -14,6 +14,7 @@ namespace RevZ.Core.AI.MCP;
 [McpServerToolType]
 public class RevZTools
 {
+    private static readonly object MutationGate = new();
     private static Decompiler? _decompiler;
     public static event Action<string>? FunctionChanged;
     public static event Action<string, string>? FunctionRenamed;
@@ -80,19 +81,31 @@ public class RevZTools
     [McpServerTool]
     public string RenameVariable(string functionName, string oldName, string newName)
     {
+        lock (MutationGate)
+            return RenameVariableCore(functionName, oldName, newName);
+    }
+
+    private static string RenameVariableCore(string functionName, string oldName, string newName)
+    {
         var decompiler = RequireDecompiler(out var error);
-        if (decompiler is null) return error;
+        if (decompiler is null) throw new InvalidOperationException(error);
 
         var function = decompiler.Ast.GetFunctionNode(functionName);
 
-        if (function is null) return $"Function '{functionName}' was not found.";
+        if (function is null)
+            throw new InvalidOperationException($"Function '{functionName}' was not found.");
         if (TryRenameStackVariable(decompiler, function, functionName, oldName, newName, out var stackResult))
+        {
+            if (!stackResult.StartsWith("Renamed '", StringComparison.Ordinal))
+                throw new InvalidOperationException(stackResult);
             return stackResult;
+        }
         if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out error))
-            return error;
+            throw new InvalidOperationException(error);
 
         var index = decompiler.Ast.RootNodes.IndexOf(function);
-        if (index < 0) return "Function is not part of the current AST.";
+        if (index < 0)
+            throw new InvalidOperationException("Function is not part of the current AST.");
         decompiler.Ast.RootNodes[index] = renamed;
         FunctionChanged?.Invoke(functionName);
         return $"Renamed '{oldName}' to '{newName}' in function '{functionName}'.";
@@ -164,6 +177,12 @@ public class RevZTools
 
     [McpServerTool]
     public string RenameFunction(string oldName, string newName)
+    {
+        lock (MutationGate)
+            return RenameFunctionCore(oldName, newName);
+    }
+
+    private static string RenameFunctionCore(string oldName, string newName)
     {
         var decompiler = RequireDecompiler(out var error);
 

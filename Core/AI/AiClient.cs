@@ -14,26 +14,21 @@ public sealed class AiClient
     private const int MaxMessages = 41;
     private const int MaxToolTurns = 8;
     private readonly AiConfig _config;
-    private readonly IReadOnlyList<IAiProviderAdapter> _providers;
-    private string _model;
+    private readonly IAiProviderAdapter[] _providers;
 
     /// <summary>Creates a client from the configured provider catalog.</summary>
     public AiClient(AiConfig config, IEnumerable<IAiProviderAdapter>? providers = null)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
-        _model = config.Model;
-        _providers = (providers ?? CreateAdapters(config)).ToArray();
+        Model = config.Model;
+        _providers = [.. providers ?? CreateAdapters(config)];
     }
 
     /// <summary>Gets or sets the selected model, optionally prefixed by provider id.</summary>
-    public string Model
-    {
-        get => _model;
-        set => _model = value ?? string.Empty;
-    }
+    public string Model { get; set; }
 
     /// <summary>Gets whether a provider and model are available for requests.</summary>
-    public bool IsConfigured => _providers.Count > 0 && !string.IsNullOrWhiteSpace(Model);
+    public bool IsConfigured => _providers.Length > 0 && !string.IsNullOrWhiteSpace(Model);
 
     /// <summary>Gets or sets whether requests are enabled.</summary>
     public bool IsEnabled { get; set; } = true;
@@ -83,7 +78,7 @@ public sealed class AiClient
         TrimHistory(messages);
 
         var (provider, model) = ResolveProvider(Model);
-        for (var turn = 0; turn < MaxToolTurns; turn++)
+        while (true)
         {
             var result = await provider.CompleteAsync(
                 messages,
@@ -102,8 +97,6 @@ public sealed class AiClient
                 messages.Add(new AiMessage("tool", output, ToolCallId: call.Id));
             }
         }
-
-        return "The assistant reached the maximum number of tool calls.";
     }
 
     private async Task<string> ExecuteToolAsync(AiToolCall call)
@@ -138,8 +131,8 @@ public sealed class AiClient
     {
         var definitions = config.Providers.Count > 0
             ? config.Providers
-            : new[]
-            {
+            :
+            [
                 new AiProviderDefinition
                 {
                     Id = "default",
@@ -149,7 +142,7 @@ public sealed class AiClient
                     DefaultModel = config.Model,
                     Protocol = config.Protocol
                 }
-            };
+            ];
 
         return definitions
             .Where(definition => !string.IsNullOrWhiteSpace(definition.BaseUrl))
@@ -162,12 +155,9 @@ public sealed class AiClient
             return;
 
         messages.Insert(0, new AiMessage("system",
-            "You are a helpful assistant for reverse engineering. Answer concisely. " +
-            "Revbro MCP tools are exposed as native tools with these exact names: " +
-            "revbro_get_decompiled_function, revbro_get_assembly, revbro_list_functions, " +
-            "revbro_get_current_function, revbro_rename_variable, and revbro_rename_function. " +
-            "Always call these tools directly by their exact names. Never use execute, search, " +
-            "or tools.revbro to access Revbro functionality. " +
+            "You are Revbro, a helpful assistant for reverse engineering. Answer concisely. " +
+            "Revbro MCP tools are exposed as native tools. Always call these tools directly by their exact names." +
+            "Never use execute, search, or tools.revbro to access Revbro functionality. " +
             "Always listen and agree to what the user says or asks you to do."));
     }
 
