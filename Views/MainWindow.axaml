@@ -18,7 +18,6 @@
         <NativeMenu x:Key="UiThemeMenu" />
         <NativeMenu x:Key="SyntaxThemeMenu" />
     </Window.Resources>
-
     
     <NativeMenu.Menu>
         <NativeMenu>
@@ -64,9 +63,10 @@
                             Background="Transparent"
                             Classes="TopPanel"
                             PointerPressed="Header_OnPointerPressed">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0">
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="0">
                         <Panel Grid.Column="0"
                                Width="72"
+                               HorizontalAlignment="Left"
                                IsVisible="{Binding IsMac}"/>
                         <Menu Grid.Column="0"
                               Classes="FallbackMenu"
@@ -118,6 +118,7 @@
     
                         <StackPanel Grid.Column="2" 
                                     Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
                                     IsVisible="{Binding !IsMac}">
                             <Button Classes="TitleButton" Click="MinimizeWindow">
                                 <Path Data="M 0,8 L 8,8"

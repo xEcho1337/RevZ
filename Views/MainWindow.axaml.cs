@@ -100,7 +100,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private Decompiler? _decompiler;
-    private readonly McpClientManager _mcp = new();
 
     public bool HasFileLoaded
     {
@@ -682,13 +681,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
         RevZTools.SetDecompiler(decompiler);
-        _ = ConnectMcpAsync().ContinueWith(task =>
-        {
-            if (task.IsCompletedSuccessfully && task.Result)
-                Console.WriteLine("Revbro MCP server connected to OpenCode.");
-            else if (task.IsFaulted)
-                Console.WriteLine($"Unable to connect Revbro MCP server: {task.Exception?.GetBaseException().Message}");
-        }, TaskScheduler.Default);
         DecompilerView.InvertConditionals = InvertConditionals;
 
         var rootNode = new TreeNode
@@ -753,12 +745,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var disassemblyItems = await Task.Run(() => BuildDisassemblyEntries(decompiler));
         await DisassemblyView.SetItemsIncrementallyAsync(disassemblyItems);
         DecompilerView.SetDecompiler(decompiler);
-    }
-
-    private async Task<bool> ConnectMcpAsync()
-    {
-        var endpoint = await McpHttpServer.StartAsync();
-        return await _mcp.ConnectRevbroHttpAsync(endpoint);
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)

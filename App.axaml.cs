@@ -19,9 +19,8 @@ public class App : Application
 
     }
 
-    private void AppSettings_OnClick(object? sender, System.EventArgs args) {
-    
-    }
+    private void AppSettings_OnClick(object? sender, System.EventArgs args)
+        => new SettingsWindow().Show();
 
     public override void Initialize()
     {

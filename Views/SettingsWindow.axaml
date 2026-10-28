@@ -1,0 +1,206 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:panels="clr-namespace:RevZ.Views.Panels"
+        xmlns:views="using:RevZ.Views"
+        mc:Ignorable="d"
+        x:Class="RevZ.Views.SettingsWindow"
+        x:DataType="views:SettingsWindow"
+        Width="500"
+        Height="450"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
+        Title="RevZ — Settings">
+
+    <Border x:Name="WindowChrome" 
+            ClipToBounds="True"
+            BorderThickness="0" 
+            Background="{StaticResource AppBackground}">
+        <Panel>
+            <DockPanel LastChildFill="True">
+                <Grid RowDefinitions="32,*">
+                    <!-- Shared Title Bar -->
+                    <Border x:Name="CustomTitleBar"
+                            Grid.Row="0"
+                            Background="Transparent"
+                            Classes="TopPanel"
+                            PointerPressed="Header_OnPointerPressed">
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="0">
+                            <Panel Grid.Column="0"
+                                   Width="72"
+                               HorizontalAlignment="Left"
+                                   IsVisible="{Binding IsMac}"/>
+                            
+                            <TextBlock Grid.Column="1"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextPrimary}"
+                                       FontSize="12"
+                                       Text="{Binding TitleBarText}"/>
+        
+                            <StackPanel Grid.Column="2" 
+                                        Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                        IsVisible="{Binding !IsMac}">
+                                <Button Classes="TitleButton" Click="MinimizeWindow">
+                                    <Path Data="M 0,8 L 8,8"
+                                          Width="10"
+                                          Height="1"
+                                          Stroke="{StaticResource TextPrimary}"
+                                          StrokeThickness="1.8"
+                                          Stretch="Fill"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                                </Button>
+                                <Button Classes="TitleButton" Click="MaximizeWindow">
+
+                                    <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
+                                          Width="10"
+                                          Height="10"
+                                          Stroke="{StaticResource TextPrimary}"
+                                          StrokeThickness="1.8"
+                                          Stretch="Fill"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+
+                                </Button>
+                                <Button Classes="TitleButton CloseButton" Click="CloseWindow">
+
+                                    <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                                          Width="10"
+                                          Height="10"
+                                          Stroke="{StaticResource TextPrimary}"
+                                          StrokeThickness="1.8"
+                                          Stretch="Fill"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    
+                    <Grid Grid.Row="1" ColumnDefinitions="150,*">
+                        <Border Grid.Column="0"
+                                Background="{StaticResource Secondary}"
+                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="0,0,1,0"
+                                Padding="10,16">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="SETTINGS"
+                                           Foreground="{StaticResource TextMuted}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="5,0,0,8"/>
+                                <Border Background="{StaticResource SurfaceSelected}"
+                                        CornerRadius="5"
+                                        Padding="8,7">
+                                    <TextBlock Text="Appearance"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               FontSize="12"/>
+                                </Border>
+                                <Border Padding="8,7">
+                                    <TextBlock Text="AI &amp; MCP"
+                                               Foreground="{StaticResource TextSecondary}"
+                                               FontSize="12"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <ScrollViewer Grid.Column="1"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Top"
+                                      Padding="24,20,24,24">
+                            <StackPanel Spacing="18"
+                                        HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Appearance"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               FontSize="20"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock Text="Customize the colors used by the RevZ interface and decompiler."
+                                               Foreground="{StaticResource TextSecondary}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <Border Background="{StaticResource SurfaceElevated}"
+                                        BorderBrush="{StaticResource BorderSubtle}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="14">
+                                    <StackPanel Spacing="14">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Interface theme"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       FontSize="13"/>
+                                            <TextBlock Text="Controls the application palette and surfaces."
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       FontSize="11"/>
+                                            <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
+                                                                  SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
+                                                                  Margin="0,6,0,0"/>
+                                        </StackPanel>
+
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Decompiler theme"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       FontSize="13"/>
+                                            <TextBlock Text="Controls syntax highlighting in decompiled code."
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       FontSize="11"/>
+                                            <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
+                                                                  SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
+                                                                  Margin="0,6,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="AI &amp; MCP"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock Text="AI provider and MCP connection settings are managed through OpenCode."
+                                               Foreground="{StaticResource TextSecondary}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <Border Background="{StaticResource SurfaceElevated}"
+                                        BorderBrush="{StaticResource BorderSubtle}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="14">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="RevZ MCP server"
+                                                   Foreground="{StaticResource TextPrimary}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"/>
+                                        <TextBlock Text="Allow OpenCode to inspect and modify the currently loaded binary through RevZ tools."
+                                                   Foreground="{StaticResource TextMuted}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"/>
+                                        <Button Content="Add RevZ MCP to OpenCode"
+                                                HorizontalAlignment="Left"
+                                                Classes="Compact"
+                                                Width="230"
+                                                Click="AddMcp_OnClick"/>
+                                        <TextBlock x:Name="McpStatus"
+                                                   Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+        </Panel>
+    </Border>
+</Window>
