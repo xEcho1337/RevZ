@@ -31,8 +31,7 @@ public partial class ChatSessionViewModel : ObservableObject
     public bool HasMessages => Messages.Count > 0;
     public bool NoMessagesShown => !HasMessages;
 
-    private AssistantChatMessage? _thinkingMessage;
-    private DispatcherTimer? _thinkingTimer;
+    private ThinkChatMessage? _thinkingMessage;
     private bool _waitingForResponse;
 
     [ObservableProperty]
@@ -99,10 +98,9 @@ public partial class ChatSessionViewModel : ObservableObject
         }
 
         // show placeholder
-        _thinkingMessage = new AssistantChatMessage
+        _thinkingMessage = new ThinkChatMessage
         {
             Text = "Thinking",
-            IsThinking = true,
             Timestamp = DateTime.Now
         };
         Messages.Add(_thinkingMessage);
@@ -110,18 +108,16 @@ public partial class ChatSessionViewModel : ObservableObject
         try
         {
             _waitingForResponse = true;
-            StartThinkingAnimation();
 
             // Build conversation from existing messages (exclude placeholder)
             var convo = Messages
-                .Where(m => m is not ToolCallChatMessage && m is not AssistantChatMessage { IsThinking: true })
+                .Where(m => m is not ToolCallChatMessage && m is not ThinkChatMessage)
                 .Select(m => (role: m is UserChatMessage ? "user" : "assistant", content: m.Text))
                 .ToList();
 
             var response = await Client.Chat(convo);
 
             // remove Thinking... placeholder
-            StopThinkingAnimation();
             if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
             _thinkingMessage = null;
 
@@ -130,7 +126,6 @@ public partial class ChatSessionViewModel : ObservableObject
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[LLM Error] {ex}");
-            StopThinkingAnimation();
             if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
             _thinkingMessage = null;
             Messages.Add(new AssistantChatMessage { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
@@ -139,26 +134,6 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             _waitingForResponse = false;
         }
-    }
-
-    private void StartThinkingAnimation()
-    {
-        var progress = 0;
-        _thinkingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _thinkingTimer.Tick += (_, _) =>
-        {
-            if (_thinkingMessage is null) return;
-            _thinkingMessage.Text = "Thinking" + new string('.', progress);
-            _thinkingMessage.OnTextUpdated();
-            progress = (progress + 1) % 4;
-        };
-        _thinkingTimer.Start();
-    }
-
-    private void StopThinkingAnimation()
-    {
-        _thinkingTimer?.Stop();
-        _thinkingTimer = null;
     }
 
     partial void OnInputTextChanged(string value)
@@ -192,10 +167,9 @@ public abstract class ChatMessage : ObservableObject
 
 public sealed class UserChatMessage : ChatMessage;
 
-public sealed class AssistantChatMessage : ChatMessage
-{
-    public bool IsThinking { get; init; }
-}
+public sealed class ThinkChatMessage : ChatMessage;
+
+public sealed class AssistantChatMessage : ChatMessage;
 
 public sealed class ToolCallChatMessage : ChatMessage
 {

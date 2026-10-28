@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using RevZ.ViewModels.Panels.Chat;
 
@@ -13,15 +16,51 @@ namespace RevZ.Views.Panels;
 
 public partial class AgentChatView : UserControl
 {
+    private readonly HashSet<Control> _loadingIcons = [];
+    private readonly DispatcherTimer _loadingTimer;
+
     public AgentChatView()
     {
         InitializeComponent();
 
-        InputBox.AddHandler(InputElement.KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
+        _loadingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        _loadingTimer.Tick += RotateLoadingIcons;
+
+        InputBox.AddHandler(KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
         TabsScroll.AddHandler(PointerWheelChangedEvent, TabsScroll_OnPointerWheelChanged, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
         
         DataContextChanged += ChatToolView_DataContextChanged;
+    }
+
+    private void LoadingIconAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Control icon)
+            return;
+
+        icon.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        icon.RenderTransform = new RotateTransform();
+        _loadingIcons.Add(icon);
+        if (!_loadingTimer.IsEnabled)
+            _loadingTimer.Start();
+    }
+
+    private void LoadingIconDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control icon)
+            _loadingIcons.Remove(icon);
+
+        if (_loadingIcons.Count == 0)
+            _loadingTimer.Stop();
+    }
+
+    private void RotateLoadingIcons(object? sender, EventArgs e)
+    {
+        foreach (var icon in _loadingIcons.ToArray())
+        {
+            if (icon.RenderTransform is RotateTransform rotation)
+                rotation.Angle = (rotation.Angle + 18) % 360;
+        }
     }
 
     private void ChatToolView_DataContextChanged(object? sender, EventArgs e)

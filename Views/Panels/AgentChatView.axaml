@@ -170,6 +170,22 @@
                                 </Button>
                             </StackPanel>
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type chat:ThinkChatMessage}">
+                            <StackPanel Margin="6" Spacing="2" HorizontalAlignment="Left">
+                                <Border Padding="10" CornerRadius="8" Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Viewbox Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                                                 RenderTransformOrigin="0.5,0.5"
+                                                 AttachedToVisualTree="LoadingIconAttached"
+                                                 DetachedFromVisualTree="LoadingIconDetached">
+                                            <Svg Path="/Assets/Icons/google/loading.svg"/>
+                                        </Viewbox>
+                                        <TextBlock Text="Thinking"
+                                                   Foreground="{StaticResource TextPrimary}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type chat:ToolCallChatMessage}">
                             <Grid Margin="6" HorizontalAlignment="Left">
                                 <Border Padding="10,0,0,0" Background="Transparent" MinWidth="150" MaxWidth="900">
