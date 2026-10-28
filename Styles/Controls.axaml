@@ -1,4 +1,61 @@
 <Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="ScrollBar">
+        <Setter Property="AllowAutoHide" Value="False"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <Style Selector="ScrollBar:vertical">
+        <Setter Property="Width" Value="6"/>
+    </Style>
+
+    <Style Selector="ScrollBar:horizontal">
+        <Setter Property="Height" Value="6"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ RepeatButton#PART_LineUpButton,
+                   ScrollBar /template/ RepeatButton#PART_LineDownButton">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Grid#Root">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Rectangle#TrackRect">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Thumb">
+        <Setter Property="Background" Value="{DynamicResource TextPlaceholder}"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="RenderTransform" Value="none"/>
+    </Style>
+
+    <Style Selector="ScrollBar:vertical /template/ Thumb">
+        <Setter Property="Width" Value="6"/>
+        <Setter Property="MinHeight" Value="24"/>
+    </Style>
+
+    <Style Selector="ScrollBar:horizontal /template/ Thumb">
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="MinWidth" Value="24"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Thumb /template/ Border">
+        <Setter Property="Background" Value="{DynamicResource TextPlaceholder}"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Thumb:pointerover /template/ Border">
+        <Setter Property="Background" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="ScrollBar /template/ Thumb:pressed /template/ Border">
+        <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+
     <Style Selector="TextBox.chatInput">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
