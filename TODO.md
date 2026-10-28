@@ -5,7 +5,7 @@ The listed items are from most important to least important. The first items in 
 - [X] IR & AST
 - [X] Cycles handling
 - [X] IR Optimizations
-- [ ] Subtle scroll bars
+- [X] Subtle scroll bars
 - [ ] Settings window
 - [ ] Toolbar actions
 - [ ] Type analysis
