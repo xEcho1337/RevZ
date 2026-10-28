@@ -14,18 +14,13 @@
     <Grid RowDefinitions="*">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" MinWidth="4"/>
-            <ColumnDefinition Width="4"/>
             <ColumnDefinition Width="*" MinWidth="100"/>
         </Grid.ColumnDefinitions>
         <Border Grid.Column="0" MinWidth="4" Classes="RightPanel">
             <panels:JumpGraphView x:Name="JumpGraph"/>
         </Border>
 
-        <GridSplitter Grid.Column="1"
-                      ResizeDirection="Columns"
-                      Background="Transparent"/>
-
-        <Border Grid.Row="0" Grid.Column="2" MinWidth="100">
+        <Border Grid.Column="1" MinWidth="100">
             <ListBox
                 x:Name="DisassemblyList"
                      AttachedToVisualTree="OnDisassemblyListAttached"
@@ -200,5 +195,11 @@
                 </ListBox.DataTemplates>
             </ListBox>
         </Border>
+        
+        <GridSplitter Grid.Column="1"
+                      HorizontalAlignment="Left"
+                      Width="4"
+                      Background="Transparent"
+                      ResizeDirection="Columns"/>
     </Grid>
 </UserControl>

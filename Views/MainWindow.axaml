@@ -246,14 +246,6 @@
                             </Grid>
                         </Border>
 
-                        <!-- Splitter 1 -->
-                        <GridSplitter Grid.Column="0"
-                                      Width="4"
-                                      HorizontalAlignment="Right"
-                                      Background="Transparent"
-                                      ResizeDirection="Columns"
-                                      IsVisible="{Binding IsFunctionsOpen}"/>
-
                         <!-- Center: WelcomeView (no file) OR Disassembly|Decompiler (file) (Col 1) -->
                         <views:WelcomeView Grid.Column="1"
                                            IsVisible="{Binding IsWelcomeOpen}"/>
@@ -270,14 +262,7 @@
                                     IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DisassemblyView x:Name="DisassemblyView"/>
                             </Border>
-
-                            <GridSplitter Grid.Column="0"
-                                          Width="4"
-                                          HorizontalAlignment="Right"
-                                          Background="Transparent"
-                                          ResizeDirection="Columns"
-                                          IsVisible="{Binding IsWorkSpaceOpen}"/>
-
+                            
                             <Border Grid.Column="1"
                                     MinWidth="100"
                                     BorderBrush="{StaticResource BorderSubtle}"
@@ -285,7 +270,23 @@
                                     IsVisible="{Binding IsWorkSpaceOpen}">
                                 <panels:DecompilerView x:Name="DecompilerView"/>
                             </Border>
+
+                            <GridSplitter Grid.Column="1"
+                                          Width="4"
+                                          HorizontalAlignment="Left"
+                                          Background="Transparent"
+                                          ResizeDirection="Columns"
+                                          IsVisible="{Binding IsWorkSpaceOpen}"/>
+
                         </Grid>
+                        
+                        <!-- Splitter 1 -->
+                        <GridSplitter Grid.Column="1"
+                                      Width="4"
+                                      HorizontalAlignment="Left"
+                                      Background="Transparent"
+                                      ResizeDirection="Columns"
+                                      IsVisible="{Binding IsFunctionsOpen}"/>
 
                         <!-- Agent Panel (Col 2) -->
                         <Border Grid.Column="2"
@@ -295,7 +296,7 @@
                                 IsVisible="{Binding IsAgentOpen}">
                             <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
                         </Border>
-
+                        
                         <!-- Splitter 2 -->
                         <GridSplitter Grid.Column="2"
                                       Width="4"
