@@ -7,8 +7,10 @@
         mc:Ignorable="d"
         x:Class="RevZ.Views.SettingsWindow"
         x:DataType="views:SettingsWindow"
-        Width="500"
-        Height="450"
+        Width="560"
+        SizeToContent="Height"
+        MinWidth="480"
+        MinHeight="400"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="Full"
         ExtendClientAreaToDecorationsHint="True"
@@ -94,41 +96,39 @@
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Margin="5,0,0,8"/>
-                                <Border Background="{StaticResource SurfaceSelected}"
-                                        CornerRadius="5"
-                                        Padding="8,7">
-                                    <TextBlock Text="Appearance"
-                                               Foreground="{StaticResource TextPrimary}"
-                                               FontSize="12"/>
-                                </Border>
-                                <Border Padding="8,7">
-                                    <TextBlock Text="AI &amp; MCP"
-                                               Foreground="{StaticResource TextSecondary}"
-                                               FontSize="12"/>
-                                </Border>
+                                <Button x:Name="NavAppearance"
+                                        Classes="NavItem Selected"
+                                        Content="Appearance"
+                                        Click="NavAppearance_OnClick"/>
+                                <Button x:Name="NavAi"
+                                        Classes="NavItem"
+                                        Content="AI &amp; MCP"
+                                        Click="NavAi_OnClick"/>
                             </StackPanel>
                         </Border>
 
-                        <ScrollViewer Grid.Column="1"
+                        <ScrollViewer x:Name="ContentScroll"
+                                      Grid.Column="1"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto"
-                                      HorizontalContentAlignment="Stretch"
-                                      VerticalContentAlignment="Top"
-                                      Padding="24,20,24,24">
-                            <StackPanel Spacing="18"
-                                        HorizontalAlignment="Stretch">
-                                <StackPanel Spacing="4">
+                                      ScrollChanged="ContentScroll_OnScrollChanged">
+                            <Grid x:Name="ContentGrid" 
+                                  Margin="24,20,28,24"
+                                  RowDefinitions="Auto,Auto,Auto,Auto"
+                                  RowSpacing="18">
+                                <StackPanel x:Name="AppearanceSection"
+                                            Grid.Row="0" Spacing="4">
                                     <TextBlock Text="Appearance"
                                                Foreground="{StaticResource TextPrimary}"
                                                FontSize="20"
-                                               FontWeight="SemiBold"/>
+                                               FontWeight="SemiBold" />
                                     <TextBlock Text="Customize the colors used by the RevZ interface and decompiler."
                                                Foreground="{StaticResource TextSecondary}"
                                                FontSize="12"
-                                               TextWrapping="Wrap"/>
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
-
-                                <Border Background="{StaticResource SurfaceElevated}"
+                                <Border Grid.Row="1"
+                                        Background="{StaticResource SurfaceElevated}"
                                         BorderBrush="{StaticResource BorderSubtle}"
                                         BorderThickness="1"
                                         CornerRadius="7"
@@ -137,41 +137,47 @@
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Interface theme"
                                                        Foreground="{StaticResource TextPrimary}"
-                                                       FontSize="13"/>
+                                                       FontSize="13" />
                                             <TextBlock Text="Controls the application palette and surfaces."
                                                        Foreground="{StaticResource TextMuted}"
-                                                       FontSize="11"/>
-                                            <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
-                                                                  SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
-                                                                  Margin="0,6,0,0"/>
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap" />
+                                            <Border Classes="SettingsField" Margin="0,6,0,0">
+                                                <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
+                                                                      SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"/>
+                                            </Border>
                                         </StackPanel>
-
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Decompiler theme"
                                                        Foreground="{StaticResource TextPrimary}"
-                                                       FontSize="13"/>
+                                                       FontSize="13" />
                                             <TextBlock Text="Controls syntax highlighting in decompiled code."
                                                        Foreground="{StaticResource TextMuted}"
-                                                       FontSize="11"/>
-                                            <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
-                                                                  SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
-                                                                  Margin="0,6,0,0"/>
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap" />
+                                            <Border Classes="SettingsField" Margin="0,6,0,0">
+                                                <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
+                                                                      SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"/>
+                                            </Border>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-
-                                <StackPanel Spacing="4">
+                                <StackPanel x:Name="AiSection"
+                                            Grid.Row="2" Spacing="4">
                                     <TextBlock Text="AI &amp; MCP"
                                                Foreground="{StaticResource TextPrimary}"
                                                FontSize="16"
-                                               FontWeight="SemiBold"/>
-                                    <TextBlock Text="AI provider and MCP connection settings are managed through OpenCode."
-                                               Foreground="{StaticResource TextSecondary}"
-                                               FontSize="12"
-                                               TextWrapping="Wrap"/>
+                                               FontWeight="SemiBold" />
+                                    <TextBlock
+                                        Text="AI provider and MCP connection settings are managed through OpenCode."
+                                        Foreground="{StaticResource TextSecondary}"
+                                        FontSize="12"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
-
-                                <Border Background="{StaticResource SurfaceElevated}"
+                                <Border Grid.Row="3"
+                                        Background="{StaticResource SurfaceElevated}"
                                         BorderBrush="{StaticResource BorderSubtle}"
                                         BorderThickness="1"
                                         CornerRadius="7"
@@ -180,23 +186,23 @@
                                         <TextBlock Text="RevZ MCP server"
                                                    Foreground="{StaticResource TextPrimary}"
                                                    FontSize="13"
-                                                   FontWeight="SemiBold"/>
-                                        <TextBlock Text="Allow OpenCode to inspect and modify the currently loaded binary through RevZ tools."
-                                                   Foreground="{StaticResource TextMuted}"
-                                                   FontSize="11"
-                                                   TextWrapping="Wrap"/>
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock
+                                            Text="Allow OpenCode to inspect and modify the currently loaded binary through RevZ tools."
+                                            Foreground="{StaticResource TextMuted}"
+                                            FontSize="11"
+                                            TextWrapping="Wrap" />
                                         <Button Content="Add RevZ MCP to OpenCode"
-                                                HorizontalAlignment="Left"
-                                                Classes="Compact"
-                                                Width="230"
-                                                Click="AddMcp_OnClick"/>
+                                                Classes="SettingsAction"
+                                                Click="AddMcp_OnClick" />
                                         <TextBlock x:Name="McpStatus"
                                                    Foreground="{StaticResource TextSecondary}"
                                                    FontSize="11"
-                                                   TextWrapping="Wrap"/>
+                                                   TextWrapping="Wrap"
+                                                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     </StackPanel>
                                 </Border>
-                            </StackPanel>
+                            </Grid>
                         </ScrollViewer>
                     </Grid>
                 </Grid>

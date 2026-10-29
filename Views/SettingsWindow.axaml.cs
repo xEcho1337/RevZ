@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RevZ.Core.AI.MCP;
 using RevZ.Theme;
@@ -51,11 +51,66 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
     {
         InitializeComponent();
         DataContext = this;
-
-        if (!IsMac)
+        ConfigureWindow();
+        
+        Opened += (_, _) => Dispatcher.UIThread.Post(() => ContentScroll.Offset = default, DispatcherPriority.Loaded);
+    }
+    
+    private void ConfigureWindow()
+    {
+        if (IsMac)
+        {
+            WindowDecorations = WindowDecorations.Full;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 32;
+        }
+        else if (OperatingSystem.IsWindows())
+        {
             WindowDecorations = WindowDecorations.BorderOnly;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 0;
+        }
+        else
+        {
+            WindowDecorations = WindowDecorations.BorderOnly;
+            ExtendClientAreaToDecorationsHint = false;
+        }
     }
 
+    private void NavAppearance_OnClick(object? sender, RoutedEventArgs e) => ScrollToSection(AppearanceSection, NavAppearance);
+    private void NavAi_OnClick(object? sender, RoutedEventArgs e) => ScrollToSection(AiSection, NavAi);
+
+    private void ScrollToSection(Control section, Button navButton)
+    {
+        var position = section.TranslatePoint(new Point(0, 0), ContentGrid);
+        if (position is null) return;
+
+        var maxOffset = Math.Max(0, ContentScroll.Extent.Height - ContentScroll.Viewport.Height);
+        var target = Math.Clamp(position.Value.Y, 0, maxOffset);
+
+        ContentScroll.Offset = new Vector(ContentScroll.Offset.X, target);
+        SetSelectedNav(navButton);
+    }
+
+    private void ContentScroll_OnScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        var scrollable = ContentScroll.Extent.Height - ContentScroll.Viewport.Height;
+        if (scrollable <= 1) return; 
+
+        var aiTop = AiSection.TranslatePoint(new Point(0, 0), ContentScroll)?.Y ?? double.MaxValue;
+        var atBottom = ContentScroll.Offset.Y >= scrollable - 1;
+
+        SetSelectedNav(aiTop <= ContentScroll.Viewport.Height / 3 || atBottom
+            ? NavAi
+            : NavAppearance);
+    }
+
+    private void SetSelectedNav(Button selected)
+    {
+        NavAppearance.Classes.Set("Selected", selected == NavAppearance);
+        NavAi.Classes.Set("Selected", selected == NavAi);
+    }
+    
     private async void AddMcp_OnClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button)
