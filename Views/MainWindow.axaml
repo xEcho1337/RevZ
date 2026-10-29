@@ -26,6 +26,7 @@
                     <NativeMenuItem Header="Open…" Click="FileOpen_OnClick" Gesture="Meta+O" />
                     <NativeMenuItem Header="Save…" Click="FileSaveAs_OnClick" Gesture="Meta+S" />
                     <NativeMenuItem Header="Export C…" Click="FileSaveAs_OnClick" Gesture="Meta+E" />
+                    <NativeMenuItem Header="Settings" Click="AppSettings_OnClick" Gesture="Meta+I" />
                 </NativeMenu>
             </NativeMenuItem>
             <NativeMenuItem Header="Edit" IsEnabled="true">
@@ -84,6 +85,10 @@
                                           InputGesture="Ctrl+E"
                                           HotKey="Ctrl+E"
                                           Click="FallbackFileSaveAs_OnClick"/>
+                                <MenuItem Header="Settings"
+                                          InputGesture="Ctrl+I"
+                                          HotKey="Ctrl+I"
+                                          Click="FallbackAppSettings_OnClick"/>
                             </MenuItem>
                             <MenuItem Header="Edit">
                                 <MenuItem Header="Undo"

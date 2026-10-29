@@ -532,7 +532,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         FileOpen_OnClick(sender, e);
     }
+    
+    private void AppSettings_OnClick(object? sender, System.EventArgs args) => new SettingsWindow().Show();
 
+    private void FallbackAppSettings_OnClick(object? sender, RoutedEventArgs e)
+    {
+        AppSettings_OnClick(sender, e);
+    }
+    
     private void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
         throw new NotImplementedException();
