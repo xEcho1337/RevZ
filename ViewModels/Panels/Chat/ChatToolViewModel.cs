@@ -32,6 +32,7 @@ public class ChatToolViewModel : Tool
         IsOpen = false;
 
         _currentSession = new ChatSessionViewModel(aiClient) { IsCurrent = true };
+        _currentSession.AddQuestionDemo();
         Sessions.Add(_currentSession);
         _availableModels = _currentSession.Models.ToArray();
         NewChatCommand = new RelayCommand(() => NewChat());

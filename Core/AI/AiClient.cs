@@ -42,6 +42,9 @@ public sealed class AiClient
     /// <summary>Callback used to approve tools that mutate the reverse engineered program.</summary>
     public Func<AiToolCall, Task<bool>>? ToolApprovalRequested { get; set; }
 
+    /// <summary>Callback used to answer interactive questions requested by an agent.</summary>
+    public Func<AiQuestionRequest, Task<IReadOnlyDictionary<string, object?>?>>? QuestionRequested { get; set; }
+
     /// <summary>Creates an independent chat client with the same provider configuration.</summary>
     public AiClient CreateChatClient()
     {
@@ -49,7 +52,8 @@ public sealed class AiClient
         {
             Model = Model,
             IsEnabled = IsEnabled,
-            ToolApprovalRequested = ToolApprovalRequested
+            ToolApprovalRequested = ToolApprovalRequested,
+            QuestionRequested = QuestionRequested
         };
         return client;
     }
@@ -78,6 +82,8 @@ public sealed class AiClient
         TrimHistory(messages);
 
         var (provider, model) = ResolveProvider(Model);
+        if (provider is Providers.OpenCodeAdapter openCode)
+            openCode.QuestionRequested = QuestionRequested;
         while (true)
         {
             var result = await provider.CompleteAsync(

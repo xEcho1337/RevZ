@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -40,6 +41,7 @@ public partial class ChatSessionViewModel : ObservableObject
     };
     private bool _isProcessing;
     private CancellationTokenSource? _responseCancellation;
+    private QuestionChatMessage? _pendingQuestion;
 
     public bool IsProcessing
     {
@@ -63,6 +65,7 @@ public partial class ChatSessionViewModel : ObservableObject
     {
         Client = ai;
         Client.ActivityReported += OnAiActivity;
+        Client.QuestionRequested = ShowQuestionsAsync;
         Messages.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasMessages));
@@ -75,7 +78,41 @@ public partial class ChatSessionViewModel : ObservableObject
         SendCommand.NotifyCanExecuteChanged();
     }
 
-    public void Stop() => _responseCancellation?.Cancel();
+    private async Task<IReadOnlyDictionary<string, object?>?> ShowQuestionsAsync(AiQuestionRequest request)
+    {
+        var completion = new TaskCompletionSource<IReadOnlyDictionary<string, object?>?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            Messages.Remove(_thinkingMessage);
+            var question = new QuestionChatMessage(request, completion, CancelResponse);
+            _pendingQuestion = question;
+            Messages.Add(question);
+        });
+
+        try
+        {
+            return await completion.Task;
+        }
+        finally
+        {
+            if (_pendingQuestion?.Completion == completion)
+                _pendingQuestion = null;
+        }
+    }
+
+    public void Stop()
+    {
+        _pendingQuestion?.Cancel();
+        CancelResponse();
+    }
+
+    public void AddQuestionDemo()
+    {
+        Messages.Add(QuestionChatMessage.CreateDemo());
+    }
+
+    private void CancelResponse() => _responseCancellation?.Cancel();
 
     private void OnAiActivity(AiActivity activity)
     {
@@ -134,7 +171,9 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             // Build conversation from existing messages (exclude placeholder)
             var convo = Messages
-                .Where(m => m is not ToolCallChatMessage && m is not ThinkChatMessage)
+                .Where(m => m is not ToolCallChatMessage
+                            && m is not ThinkChatMessage
+                            && m is not QuestionChatMessage)
                 .Select(m => (role: m is UserChatMessage ? "user" : "assistant", content: m.Text))
                 .ToList();
 
@@ -196,6 +235,258 @@ public sealed class UserChatMessage : ChatMessage;
 public sealed class ThinkChatMessage : ChatMessage;
 
 public sealed class AssistantChatMessage : ChatMessage;
+
+public sealed class QuestionChatMessage : ChatMessage
+{
+    private readonly TaskCompletionSource<IReadOnlyDictionary<string, object?>?> _completion;
+    private readonly Action _cancelExecution;
+
+    public QuestionChatMessage(
+        AiQuestionRequest request,
+        TaskCompletionSource<IReadOnlyDictionary<string, object?>?> completion,
+        Action cancelExecution)
+    {
+        Title = request.Title;
+        Questions = new ObservableCollection<QuestionPromptViewModel>(
+            request.Questions.Select(question => new QuestionPromptViewModel(question)));
+        _completion = completion;
+        _cancelExecution = cancelExecution;
+        foreach (var question in Questions)
+            question.Changed += OnQuestionChanged;
+        SubmitCommand = new RelayCommand(Submit, () => !IsAnswered && Questions.All(question => question.IsValid));
+        CancelCommand = new RelayCommand(Cancel, () => !IsAnswered);
+    }
+
+    public static QuestionChatMessage CreateDemo()
+    {
+        var request = new AiQuestionRequest(
+            "Question demo",
+            [
+                new AiQuestion(
+                    "approach",
+                    "Approach",
+                    "Which direction should we take for this analysis?",
+                    null,
+                    "string",
+                    [
+                        new AiQuestionOption("quick", "Quick pass", "Scan the important signals first"),
+                        new AiQuestionOption("deep", "Deep dive", "Inspect every relevant detail")
+                    ],
+                    true,
+                    false,
+                    true,
+                    null,
+                    null),
+                new AiQuestion(
+                    "views",
+                    "Views",
+                    "Which views should be opened?",
+                    null,
+                    "multiselect",
+                    [
+                        new AiQuestionOption("decompiler", "Decompiler", "High-level reconstructed code"),
+                        new AiQuestionOption("assembly", "Assembly", "The original instructions"),
+                        new AiQuestionOption("strings", "Strings", "Text embedded in the binary")
+                    ],
+                    false,
+                    true,
+                    true,
+                    null,
+                    null),
+                new AiQuestion(
+                    "constraint",
+                    "Constraint",
+                    "Is there anything the agent should keep in mind?",
+                    null,
+                    "string",
+                    [],
+                    false,
+                    false,
+                    true,
+                    null,
+                    "Optional context")
+            ]);
+        var completion = new TaskCompletionSource<IReadOnlyDictionary<string, object?>?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        return new QuestionChatMessage(request, completion, static () => { });
+    }
+
+    public string Title { get; }
+    public ObservableCollection<QuestionPromptViewModel> Questions { get; }
+    public IRelayCommand SubmitCommand { get; }
+    public IRelayCommand CancelCommand { get; }
+    public TaskCompletionSource<IReadOnlyDictionary<string, object?>?> Completion => _completion;
+
+    public bool IsAnswered
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public string AnswerSummary { get; private set; } = string.Empty;
+
+    private void OnQuestionChanged()
+    {
+        SubmitCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(AnswerSummary));
+    }
+
+    private void Submit()
+    {
+        if (IsAnswered || Questions.Any(question => !question.IsValid))
+            return;
+
+        var answers = Questions
+            .Where(question => question.Value is not null)
+            .ToDictionary(question => question.Key, question => question.Value, StringComparer.Ordinal);
+        AnswerSummary = string.Join(" · ", Questions
+            .Select(question => question.DisplayValue)
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+        IsAnswered = true;
+        _completion.TrySetResult(answers);
+        SubmitCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(AnswerSummary));
+    }
+
+    public void Cancel()
+    {
+        if (IsAnswered)
+            return;
+
+        IsAnswered = true;
+        AnswerSummary = "Cancelled";
+        _cancelExecution();
+        _completion.TrySetResult(null);
+        SubmitCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(AnswerSummary));
+    }
+}
+
+public sealed class QuestionPromptViewModel : ObservableObject
+{
+    private readonly AiQuestion _question;
+    private AiQuestionOption? _selectedOption;
+    private string _customAnswer = string.Empty;
+
+    public QuestionPromptViewModel(AiQuestion question)
+    {
+        _question = question;
+        Options = new ObservableCollection<QuestionOptionViewModel>(
+            question.Options.Select(option => new QuestionOptionViewModel(option, $"question_{question.Key}")));
+        foreach (var option in Options)
+            option.Changed += OnOptionChanged;
+    }
+
+    public event Action? Changed;
+    public string Key => _question.Key;
+    public string Header => _question.Header;
+    public string Question => _question.Question;
+    public bool IsMultiple => _question.Multiple;
+    public bool IsRequired => _question.Required;
+    public bool ShowOptions => Options.Count > 0;
+    public bool ShowSingleOptions => ShowOptions && !IsMultiple;
+    public bool ShowCustomOption => _question.Custom && Options.Count > 0;
+    public bool ShowStandaloneInput => Options.Count == 0;
+    public bool ShowCustomRadio => _question.Custom && Options.Count > 0 && !IsMultiple;
+    public bool ShowCustomCheckBox => _question.Custom && Options.Count > 0 && IsMultiple;
+    public string CustomGroupName => $"question_{_question.Key}";
+    public string? Placeholder => _question.Placeholder;
+    public ObservableCollection<QuestionOptionViewModel> Options { get; }
+
+    public bool IsCustomSelected
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+                Changed?.Invoke();
+        }
+    }
+
+    public AiQuestionOption? SelectedOption
+    {
+        get => _selectedOption;
+        set
+        {
+            if (SetProperty(ref _selectedOption, value))
+                Changed?.Invoke();
+        }
+    }
+
+    public string CustomAnswer
+    {
+        get => _customAnswer;
+        set
+        {
+            if (SetProperty(ref _customAnswer, value))
+            {
+                if (Options.Count > 0 && !IsCustomSelected && !string.IsNullOrWhiteSpace(value))
+                    IsCustomSelected = true;
+                Changed?.Invoke();
+            }
+        }
+    }
+
+    public bool IsValid => !_question.Required || Value is not null;
+
+    public object? Value
+    {
+        get
+        {
+            if (IsMultiple)
+            {
+                var values = Options.Where(option => option.IsSelected).Select(option => option.Value).ToList();
+                if ((Options.Count == 0 || IsCustomSelected) && !string.IsNullOrWhiteSpace(CustomAnswer))
+                    values.Add(CustomAnswer.Trim());
+                return values.Count == 0 ? null : values.ToArray();
+            }
+
+            if ((Options.Count == 0 || IsCustomSelected) && !string.IsNullOrWhiteSpace(CustomAnswer))
+                return CustomAnswer.Trim();
+            return Options.FirstOrDefault(option => option.IsSelected)?.Value;
+        }
+    }
+
+    public string DisplayValue => Value switch
+    {
+        string[] values => string.Join(", ", values),
+        _ => Value?.ToString() ?? string.Empty
+    };
+
+    private void OnOptionChanged() => Changed?.Invoke();
+}
+
+public sealed class QuestionOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public QuestionOptionViewModel(AiQuestionOption option, string groupName)
+    {
+        Value = option.Value;
+        Label = option.Label;
+        Description = option.Description;
+        GroupName = groupName;
+    }
+
+    public event Action? Changed;
+    public string Value { get; }
+    public string Label { get; }
+    public string? Description { get; }
+    public string GroupName { get; }
+    public string Display => string.IsNullOrWhiteSpace(Description) ? Label : $"{Label} — {Description}";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value))
+                Changed?.Invoke();
+        }
+    }
+}
 
 public sealed class ToolCallChatMessage : ChatMessage
 {

@@ -20,6 +20,9 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
     private readonly string _sessionAffinity = Guid.NewGuid().ToString("N");
     private string? _remoteSessionId;
 
+    /// <summary>Called when OpenCode exposes a pending interactive form.</summary>
+    public Func<AiQuestionRequest, Task<IReadOnlyDictionary<string, object?>?>>? QuestionRequested { get; set; }
+
     public OpenCodeAdapter(AiProviderDefinition definition) : base(definition)
     {
         _localServer = new Uri(definition.BaseUrl).AbsolutePath.TrimEnd('/').EndsWith("/api", StringComparison.OrdinalIgnoreCase);
@@ -184,6 +187,7 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
         var lastActivity = DateTime.UtcNow;
         string? latestText = null;
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        var handledForms = new HashSet<string>(StringComparer.Ordinal);
         while (true)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
@@ -193,6 +197,42 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
             var succeeded = false;
             var assistantCompleted = false;
             var toolWasRequested = false;
+
+            // OpenCode's question tool is represented by a pending session form.
+            // Forms are polled alongside messages so the agent remains paused while
+            // the user chooses an answer in RevZ.
+            var forms = await GetJsonAsync<OpenCodeFormListResponse>($"session/{_remoteSessionId}/form", cancellationToken);
+            foreach (var form in forms.Data)
+            {
+                pending = true;
+                if (!handledForms.Add(form.Id))
+                    continue;
+
+                if (QuestionRequested is null)
+                    throw new InvalidOperationException("OpenCode requested user input, but the chat UI is unavailable.");
+
+                var request = ToQuestionRequest(form);
+                var answers = await QuestionRequested(request);
+                if (answers is null)
+                {
+                    // Always settle the server-side form before propagating a local
+                    // cancellation; otherwise the next run can inherit a stale form.
+                    using var cancelResponse = await Http.DeleteAsync(
+                        $"session/{_remoteSessionId}/form/{Uri.EscapeDataString(form.Id)}",
+                        CancellationToken.None);
+                    await ReadPayloadAsync(cancelResponse);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                else
+                {
+                    using var replyResponse = await Http.PostAsJsonAsync(
+                        $"session/{_remoteSessionId}/form/{Uri.EscapeDataString(form.Id)}/reply",
+                        new { answer = answers }, JsonOptions, cancellationToken);
+                    await ReadPayloadAsync(replyResponse);
+                }
+                lastActivity = DateTime.UtcNow;
+            }
+
             foreach (var item in payload.Data)
             {
                 if (promptCreatedAt > 0 && item.Time.Created > 0 && item.Time.Created < promptCreatedAt)
@@ -256,6 +296,33 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
             if (DateTime.UtcNow - lastActivity >= TimeSpan.FromSeconds(120))
                 throw new TimeoutException("OpenCode did not produce new activity for 120 seconds.");
         }
+    }
+
+    private static AiQuestionRequest ToQuestionRequest(OpenCodeFormDto form)
+    {
+        var questions = form.Fields
+            .Where(field => !field.Hidden)
+            .Select((field, index) => new AiQuestion(
+                string.IsNullOrWhiteSpace(field.Key) ? $"question_{index}" : field.Key,
+                string.IsNullOrWhiteSpace(field.Title) ? field.Key : field.Title!,
+                string.IsNullOrWhiteSpace(field.Description) ? field.Title ?? field.Key : field.Description!,
+                null,
+                field.Type,
+                field.Options.Select(option => new AiQuestionOption(
+                    string.IsNullOrWhiteSpace(option.Value) ? option.Label : option.Value,
+                    string.IsNullOrWhiteSpace(option.Label) ? option.Value : option.Label,
+                    option.Description)).ToArray(),
+                field.Required,
+                string.Equals(field.Type, "multiselect", StringComparison.OrdinalIgnoreCase),
+                field.Custom,
+                field.Default.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                    ? null
+                    : field.Default.ValueKind == JsonValueKind.String
+                        ? field.Default.GetString()
+                        : field.Default.GetRawText(),
+                field.Placeholder))
+            .ToArray();
+        return new AiQuestionRequest(string.IsNullOrWhiteSpace(form.Title) ? "Answer questions" : form.Title, questions);
     }
 
     private async Task EnsureRevbroMcpAsync(CancellationToken cancellationToken)

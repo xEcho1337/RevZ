@@ -90,6 +90,42 @@ internal sealed class OpenCodeMessageResponse
     public List<OpenCodeEventDto> Data { get; init; } = [];
 }
 
+internal sealed class OpenCodeFormListResponse
+{
+    public List<OpenCodeFormDto> Data { get; init; } = [];
+}
+
+internal sealed class OpenCodeFormDto
+{
+    public string Id { get; init; } = string.Empty;
+    public string SessionID { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public List<OpenCodeFormFieldDto> Fields { get; init; } = [];
+}
+
+internal sealed class OpenCodeFormFieldDto
+{
+    public string Key { get; init; } = string.Empty;
+    public string Type { get; init; } = "string";
+    public string? Title { get; init; }
+    public string? Description { get; init; }
+    public bool Required { get; init; }
+    public bool Hidden { get; init; }
+    public bool Custom { get; init; }
+    public string? Placeholder { get; init; }
+    public JsonElement Default { get; init; }
+    public List<OpenCodeFormOptionDto> Options { get; init; } = [];
+    public int? MinItems { get; init; }
+    public int? MaxItems { get; init; }
+}
+
+internal sealed class OpenCodeFormOptionDto
+{
+    public string Value { get; init; } = string.Empty;
+    public string Label { get; init; } = string.Empty;
+    public string? Description { get; init; }
+}
+
 internal sealed class OpenCodePromptResponse
 {
     public OpenCodePromptDto Data { get; init; } = new();
