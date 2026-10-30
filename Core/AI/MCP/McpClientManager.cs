@@ -21,13 +21,20 @@ public sealed class McpClientManager
 
         var actualPath = path;
 
-        if (envConfig != null) actualPath = envConfig;
+        if (!string.IsNullOrWhiteSpace(envConfig)) actualPath = envConfig;
         else if (File.Exists(altPath)) actualPath = altPath;
-        
+
         try
         {
             var config = File.Exists(actualPath) ? File.ReadAllText(actualPath) : "{}";
-            var root = JsonNode.Parse(config) as JsonObject ?? new JsonObject();
+            var root = JsonNode.Parse(
+                config,
+                nodeOptions: null,
+                documentOptions: new JsonDocumentOptions
+                {
+                    CommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true
+                }) as JsonObject ?? new JsonObject();
             var mcp = root["mcp"] as JsonObject ?? new JsonObject();
             var servers = mcp["servers"] as JsonObject ?? new JsonObject();
 
@@ -43,12 +50,20 @@ public sealed class McpClientManager
             mcp.Remove("revbro");
             root["mcp"] = mcp;
 
-            File.WriteAllText(actualPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+            var directory = Path.GetDirectoryName(actualPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+
+            var temporaryPath = actualPath + ".tmp";
+            File.WriteAllText(temporaryPath,
+                root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+            File.Move(temporaryPath, actualPath, overwrite: true);
             ReloadOpenCode();
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            Console.Error.WriteLine($"Unable to configure OpenCode MCP: {exception.Message}");
             return false;
         }
     }

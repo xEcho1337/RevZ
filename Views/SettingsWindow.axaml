@@ -162,6 +162,19 @@
                                                                       VerticalAlignment="Center"/>
                                             </Border>
                                         </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Wrap decompiled text"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       FontSize="13" />
+                                            <TextBlock Text="Wrap long source lines to fit the editor width."
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap" />
+                                            <CheckBox Content="Enable text wrapping"
+                                                      IsChecked="{Binding DecompilerTextWrapping, Mode=TwoWay}"
+                                                      Foreground="{StaticResource TextPrimary}"
+                                                      HorizontalAlignment="Left" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                                 <StackPanel x:Name="AiSection"

@@ -59,6 +59,19 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         }
     }
 
+    public bool TextWrapping
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (_editor is not null)
+                _editor.WordWrap = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextWrapping)));
+        }
+    }
+
     public TabData? SelectedTab
     {
         get;
@@ -293,6 +306,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return;
 
         _editor = editor;
+        editor.WordWrap = TextWrapping;
         if (_editorConfigured)
             return;
 

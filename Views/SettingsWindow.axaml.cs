@@ -15,6 +15,8 @@ namespace RevZ.Views;
 
 public partial class SettingsWindow : Window, INotifyPropertyChanged
 {
+    private readonly Action<bool>? _textWrappingChanged;
+
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 
     public string TitleBarText { get; set; } = "RevZ — Settings";
@@ -45,10 +47,29 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
         }
     } = ThemeManager.SyntaxTheme;
 
+    public bool DecompilerTextWrapping
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _textWrappingChanged?.Invoke(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DecompilerTextWrapping)));
+        }
+    }
+
     public new event PropertyChangedEventHandler? PropertyChanged;
 
     public SettingsWindow()
+        : this(false, null)
     {
+    }
+
+    public SettingsWindow(bool decompilerTextWrapping, Action<bool>? textWrappingChanged)
+    {
+        DecompilerTextWrapping = decompilerTextWrapping;
+        _textWrappingChanged = textWrappingChanged;
         InitializeComponent();
         DataContext = this;
         ConfigureWindow();

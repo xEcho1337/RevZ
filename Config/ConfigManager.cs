@@ -59,4 +59,5 @@ public sealed class CurrentConfig
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
     public bool EarlyReturnStyle { get; set; }
+    public bool DecompilerTextWrapping { get; set; }
 }

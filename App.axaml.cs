@@ -20,7 +20,18 @@ public class App : Application
     }
 
     private void AppSettings_OnClick(object? sender, System.EventArgs args)
-        => new SettingsWindow().Show();
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+            {
+                MainWindow: MainWindow mainWindow
+            })
+        {
+            new SettingsWindow(mainWindow.TextWrapping, value => mainWindow.TextWrapping = value).Show();
+            return;
+        }
+
+        new SettingsWindow().Show();
+    }
 
     public override void Initialize()
     {

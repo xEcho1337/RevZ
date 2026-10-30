@@ -24,7 +24,7 @@ public class RevZTools
 
     public static void SetDecompiler(Decompiler decompiler) => _decompiler = decompiler;
 
-    [McpServerTool]
+    [McpServerTool(Name = "get_decompiled_function")]
     public string GetDecompiledFunction(string functionName)
     {
         var decompiler = RequireDecompiler(out var error);
@@ -51,8 +51,8 @@ public class RevZTools
         return builder.Build(function);
     }
 
-    [McpServerTool]
-    public string GetAssembly(string functionName, int limit)
+    [McpServerTool(Name = "get_assembly")]
+    public string GetAssembly(string functionName, int limit = 200)
     {
         var decompiler = RequireDecompiler(out var error);
         if (decompiler is null) return error;
@@ -78,7 +78,7 @@ public class RevZTools
         return output.ToString();
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "rename_variable")]
     public string RenameVariable(string functionName, string oldName, string newName)
     {
         lock (MutationGate)
@@ -175,7 +175,7 @@ public class RevZTools
         };
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "rename_function")]
     public string RenameFunction(string oldName, string newName)
     {
         lock (MutationGate)
@@ -194,7 +194,7 @@ public class RevZTools
         return $"Renamed function '{oldName}' to '{newName}'.";
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "list_functions")]
     public List<string> ListFunctions()
     {
         var decompiler = RequireDecompiler(out _);
@@ -205,7 +205,7 @@ public class RevZTools
             .ToList() ?? [];
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "get_current_function")]
     public string GetCurrentFunction()
     {
         var decompiler = RequireDecompiler(out var error);
@@ -217,7 +217,7 @@ public class RevZTools
             : $"The function currently open in the decompiler editor is '{decompiler.CurrentFunctionName}'.";
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "get_current_file")]
     public string GetCurrentFile()
     {
         var decompiler = RequireDecompiler(out var error);

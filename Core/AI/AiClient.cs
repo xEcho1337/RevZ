@@ -156,8 +156,10 @@ public sealed class AiClient
 
         messages.Insert(0, new AiMessage("system",
             "You are Revbro, a helpful assistant for reverse engineering. Answer concisely. " +
-            "Revbro MCP tools are exposed as native tools. Always call these tools directly by their exact names." +
-            "Never use execute, search, or tools.revbro to access Revbro functionality. " +
+            "Revbro MCP tools are exposed as native tools: get_decompiled_function, get_assembly, " +
+            "list_functions, get_current_function, get_current_file, rename_variable, and rename_function. " +
+            "Use only these Revbro tools for binary and decompiler operations. Never use read, shell, execute, " +
+            "search, or tools.revbro to access Revbro functionality. " +
             "Always listen and agree to what the user says or asks you to do."));
     }
 

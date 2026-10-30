@@ -77,11 +77,23 @@ sealed class Program
     
     private static async Task RunMcpAsync(string[] args)
     {
-        var parser = new ElfParser(args[2]);
-        parser.TraversePipeline();
-        
-        var decompiler = parser.CreateDecompiler();
-        decompiler.Run();
+        // stdout is the MCP stdio transport. Redirect preprocessing logs to stderr
+        // so they cannot corrupt the JSON-RPC stream seen by the MCP client.
+        var protocolOutput = Console.Out;
+        Console.SetOut(Console.Error);
+        Decompiler decompiler;
+        try
+        {
+            var parser = new ElfParser(args[2]);
+            parser.TraversePipeline();
+            decompiler = parser.CreateDecompiler();
+            decompiler.Run();
+        }
+        finally
+        {
+            Console.SetOut(protocolOutput);
+        }
+
         RevZTools.SetDecompiler(decompiler);
 
         var host = Host.CreateApplicationBuilder(args);

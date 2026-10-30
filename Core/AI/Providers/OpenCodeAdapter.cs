@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -146,6 +147,11 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
         Action<AiActivity>? activityReported,
         CancellationToken cancellationToken)
     {
+        // OpenCode exposes its own filesystem and shell tools even when the RevZ
+        // MCP server is unavailable. Do not let a stale MCP configuration silently
+        // turn this into a different agent: wait for RevZ to be connected first.
+        await EnsureRevbroMcpAsync(cancellationToken);
+
         var (providerId, modelId) = SplitModel(model, "opencode");
         if (string.IsNullOrWhiteSpace(_remoteSessionId))
         {
@@ -250,6 +256,58 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
             if (DateTime.UtcNow - lastActivity >= TimeSpan.FromSeconds(120))
                 throw new TimeoutException("OpenCode did not produce new activity for 120 seconds.");
         }
+    }
+
+    private async Task EnsureRevbroMcpAsync(CancellationToken cancellationToken)
+    {
+        string? lastStatus = null;
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            try
+            {
+                var payload = await GetJsonAsync<JsonElement>("mcp", cancellationToken);
+                if (payload.TryGetProperty("data", out var servers)
+                    && servers.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var server in servers.EnumerateArray())
+                    {
+                        if (!server.TryGetProperty("name", out var name)
+                            || !string.Equals(name.GetString(), "revbro", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        if (server.TryGetProperty("status", out var status)
+                            && status.ValueKind == JsonValueKind.Object)
+                        {
+                            var state = status.TryGetProperty("status", out var stateValue)
+                                ? stateValue.GetString()
+                                : null;
+                            var error = status.TryGetProperty("error", out var errorValue)
+                                ? errorValue.GetString()
+                                : null;
+                            lastStatus = string.IsNullOrWhiteSpace(error)
+                                ? state
+                                : $"{state}: {error}";
+                            if (string.Equals(state, "connected", StringComparison.OrdinalIgnoreCase))
+                                return;
+                        }
+                    }
+                }
+            }
+            catch (InvalidOperationException exception)
+            {
+                lastStatus = exception.Message;
+            }
+            catch (HttpRequestException exception)
+            {
+                lastStatus = exception.Message;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+
+        throw new InvalidOperationException(
+            "RevZ MCP is not connected to OpenCode. " +
+            (string.IsNullOrWhiteSpace(lastStatus) ? "Check the MCP server configuration." : lastStatus));
     }
 
     private static bool IsToolPart(OpenCodePartDto part) =>

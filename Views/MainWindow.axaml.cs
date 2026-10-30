@@ -89,6 +89,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    public bool TextWrapping
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
+                view.TextWrapping = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextWrapping)));
+            SaveConfiguration();
+        }
+    }
+
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
 
@@ -223,6 +237,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _configuration = ConfigManager.Load();
         LoadThemes();
         InvertConditionals = _configuration.EarlyReturnStyle;
+        TextWrapping = _configuration.DecompilerTextWrapping;
         IsFunctionsOpen = _configuration.FunctionsPanelOpen;
         IsAgentOpen = _configuration.AIPanelOpen;
         _configurationReady = true;
@@ -235,7 +250,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             WindowDecorations = WindowDecorations.BorderOnly;
 
         DataContext = this;
-        _ = PrintAvailableModelsAsync();
+        _ = InitializeAiAsync();
         RecentFiles.CollectionChanged += (_, _) =>
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
@@ -243,6 +258,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
+    }
+
+    private async Task InitializeAiAsync()
+    {
+        try
+        {
+            var endpoint = await McpHttpServer.StartAsync();
+            var configured = await new McpClientManager().ConnectRevbroHttpAsync(endpoint);
+            if (!configured)
+                Console.Error.WriteLine("RevZ MCP could not be configured in OpenCode.");
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"RevZ MCP startup failed: {exception.Message}");
+        }
+
+        // Model discovery runs after MCP setup so the first OpenCode session cannot
+        // be created while the RevZ server is still missing from OpenCode's config.
+        await PrintAvailableModelsAsync();
     }
 
     protected override void OnOpened(EventArgs e)
@@ -458,6 +492,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _configuration.AIPanelOpen = IsAgentOpen;
         _configuration.FunctionsPanelOpen = IsFunctionsOpen;
         _configuration.EarlyReturnStyle = InvertConditionals;
+        _configuration.DecompilerTextWrapping = TextWrapping;
         ConfigManager.Save(_configuration);
     }
 
@@ -533,7 +568,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         FileOpen_OnClick(sender, e);
     }
     
-    private void AppSettings_OnClick(object? sender, System.EventArgs args) => new SettingsWindow().Show();
+    private void AppSettings_OnClick(object? sender, System.EventArgs args)
+        => new SettingsWindow(TextWrapping, value => TextWrapping = value).Show();
 
     private void FallbackAppSettings_OnClick(object? sender, RoutedEventArgs e)
     {
