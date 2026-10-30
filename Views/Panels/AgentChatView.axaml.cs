@@ -18,6 +18,7 @@ public partial class AgentChatView : UserControl
 {
     private readonly HashSet<Control> _loadingIcons = [];
     private readonly DispatcherTimer _loadingTimer;
+    private DateTime _lastEscapeAt;
 
     public AgentChatView()
     {
@@ -107,6 +108,9 @@ public partial class AgentChatView : UserControl
         // Consume plain Enter before the TextBox can insert a line break.
         e.Handled = true;
 
+        if (DataContext is ChatToolViewModel vm && vm.ViewModel.IsProcessing)
+            return;
+
         SendMessage();
     }
 
@@ -186,6 +190,12 @@ public partial class AgentChatView : UserControl
         if (vm is null)
             return;
         
+        if (vm.ViewModel.IsProcessing)
+        {
+            vm.ViewModel.StopCommand.Execute(null);
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(vm.ViewModel.InputText))
             vm.ViewModel.SendCommand.Execute(null);
     }
@@ -227,6 +237,29 @@ public partial class AgentChatView : UserControl
     
     private void OnChatKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape)
+        {
+            if (DataContext is ChatToolViewModel chat && chat.ViewModel.IsProcessing)
+            {
+                var now = DateTime.UtcNow;
+                if (now - _lastEscapeAt <= TimeSpan.FromMilliseconds(700))
+                {
+                    chat.ViewModel.StopCommand.Execute(null);
+                    _lastEscapeAt = default;
+                }
+                else
+                {
+                    _lastEscapeAt = now;
+                }
+
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        _lastEscapeAt = default;
+
         if (e.Key == Key.Tab)
         {
             if (e.KeyModifiers == KeyModifiers.Control)

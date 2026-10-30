@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +27,7 @@ public partial class ChatSessionViewModel : ObservableObject
 
     public ObservableCollection<ChatMessage> Messages { get; } = [];
     public IRelayCommand SendCommand { get; }
+    public IRelayCommand StopCommand { get; }
     public ObservableCollection<string> Models { get; } = [];
     public AiClient Client { get; }
     public bool HasMessages => Messages.Count > 0;
@@ -36,7 +38,21 @@ public partial class ChatSessionViewModel : ObservableObject
         Text = "Thinking",
         Timestamp = DateTime.Now
     };
-    private bool _waitingForResponse;
+    private bool _isProcessing;
+    private CancellationTokenSource? _responseCancellation;
+
+    public bool IsProcessing
+    {
+        get => _isProcessing;
+        private set
+        {
+            if (!SetProperty(ref _isProcessing, value))
+                return;
+
+            SendCommand.NotifyCanExecuteChanged();
+            StopCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     [ObservableProperty]
     private string _inputText = string.Empty;
@@ -53,15 +69,19 @@ public partial class ChatSessionViewModel : ObservableObject
             OnPropertyChanged(nameof(NoMessagesShown));
             OnPropertyChanged(nameof(Title));
         };
-        SendCommand = new RelayCommand(() => _ = SendAsync(), () => !string.IsNullOrWhiteSpace(InputText));
+        SendCommand = new RelayCommand(() => _ = SendAsync(),
+            () => !IsProcessing && !string.IsNullOrWhiteSpace(InputText));
+        StopCommand = new RelayCommand(Stop, () => IsProcessing);
         SendCommand.NotifyCanExecuteChanged();
     }
+
+    public void Stop() => _responseCancellation?.Cancel();
 
     private void OnAiActivity(AiActivity activity)
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_waitingForResponse) 
+            if (!IsProcessing)
                 return;
             
             var existing = Messages.LastOrDefault(message => message is ToolCallChatMessage tool
@@ -91,7 +111,7 @@ public partial class ChatSessionViewModel : ObservableObject
     private async Task SendAsync()
     {
         var text = InputText.Trim();
-        if (string.IsNullOrWhiteSpace(text) || _waitingForResponse) return;
+        if (string.IsNullOrWhiteSpace(text) || IsProcessing) return;
 
         // add user message to UI
         Messages.Add(new UserChatMessage { Text = text, Timestamp = DateTime.Now });
@@ -106,21 +126,27 @@ public partial class ChatSessionViewModel : ObservableObject
         // show placeholder
         Messages.Add(_thinkingMessage);
         
+        using var cancellation = new CancellationTokenSource();
+        _responseCancellation = cancellation;
+        IsProcessing = true;
+
         try
         {
-            _waitingForResponse = true;
-
             // Build conversation from existing messages (exclude placeholder)
             var convo = Messages
                 .Where(m => m is not ToolCallChatMessage && m is not ThinkChatMessage)
                 .Select(m => (role: m is UserChatMessage ? "user" : "assistant", content: m.Text))
                 .ToList();
 
-            var response = await Client.Chat(convo);
+            var response = await Client.Chat(convo, cancellation.Token);
 
             // remove Thinking... placeholder
             Messages.Remove(_thinkingMessage);
             Messages.Add(new AssistantChatMessage { Text = response, Timestamp = DateTime.Now });
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            Messages.Remove(_thinkingMessage);
         }
         catch (Exception ex)
         {
@@ -130,7 +156,9 @@ public partial class ChatSessionViewModel : ObservableObject
         }
         finally
         {
-            _waitingForResponse = false;
+            if (ReferenceEquals(_responseCancellation, cancellation))
+                _responseCancellation = null;
+            IsProcessing = false;
         }
     }
 

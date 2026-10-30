@@ -93,19 +93,22 @@ public sealed class AiClient
             messages.Add(result.AssistantMessage);
             foreach (var call in result.ToolCalls)
             {
-                var output = await ExecuteToolAsync(call);
+                cancellationToken.ThrowIfCancellationRequested();
+                var output = await ExecuteToolAsync(call, cancellationToken);
                 messages.Add(new AiMessage("tool", output, ToolCallId: call.Id));
             }
         }
     }
 
-    private async Task<string> ExecuteToolAsync(AiToolCall call)
+    private async Task<string> ExecuteToolAsync(AiToolCall call, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (RevZToolRegistry.RequiresApproval(call.Name)
             && ToolApprovalRequested is not null
             && !await ToolApprovalRequested(call))
             return "Tool execution was denied by the user.";
 
+        cancellationToken.ThrowIfCancellationRequested();
         return await Tools.ExecuteAsync(call);
     }
 
