@@ -578,7 +578,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     
     private void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
-        throw new NotImplementedException();
     }
 
     private void FallbackFileSaveAs_OnClick(object? sender, RoutedEventArgs e)
