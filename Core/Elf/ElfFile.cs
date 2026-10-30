@@ -142,7 +142,11 @@ public class ElfFile
     public List<AsmInstruction> Instructions { get; } = [];
 
 
-    public ElfFunction[] Functions { get => field ??= GetFunctions(); }
+    private ElfFunction[]? _functions;
+    public ElfFunction[] Functions => _functions ??= GetFunctions();
+
+    /// <summary>Replaces the lazily discovered function list with inferred functions.</summary>
+    public void SetFunctions(ElfFunction[] functions) => _functions = functions;
 
     /// <summary>
     /// Searches for a section with the requested name

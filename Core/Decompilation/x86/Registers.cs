@@ -44,6 +44,9 @@ public static class Registers
     // Aliases address the same storage, so they share the dictionary key.
     public static Register GetRegister(CapstoneX86Register reg)
     {
+        if (TryGetVectorRegister(reg, out var vectorRegister))
+            return vectorRegister;
+
         return reg.Id switch
         {
             X86RegisterId.X86_REG_RAX => RAX,
@@ -104,7 +107,10 @@ public static class Registers
             X86RegisterId.X86_REG_R14W => R13 with { Size = 2 },
             X86RegisterId.X86_REG_R15W => R15 with { Size = 2 },
 
-            // TODO: AH, BH, CH, DH (shift and then return)
+            X86RegisterId.X86_REG_AH => RAX with { Size = 1 },
+            X86RegisterId.X86_REG_BH => RBX with { Size = 1 },
+            X86RegisterId.X86_REG_CH => RCX with { Size = 1 },
+            X86RegisterId.X86_REG_DH => RDX with { Size = 1 },
 
             X86RegisterId.X86_REG_AL => RAX with { Size = 1 },
             X86RegisterId.X86_REG_BL => RBX with { Size = 1 },
@@ -124,12 +130,15 @@ public static class Registers
             X86RegisterId.X86_REG_R14B => R13 with { Size = 1 },
             X86RegisterId.X86_REG_R15B => R15 with { Size = 1 },
 
-            _ => throw new NotImplementedException(reg.Id.ToString()),
+            _ => new Register(NormalizeRegisterName(reg), 8, false),
         };
     }
 
     public static (string, byte) GetRegisterInfo(CapstoneX86Register reg)
     {
+        if (TryGetVectorRegister(reg, out var vectorRegister))
+            return (vectorRegister.Name, vectorRegister.Size);
+
         return reg.Id switch
         {
             X86RegisterId.X86_REG_RIP => ("rip", 8),
@@ -215,7 +224,41 @@ public static class Registers
             X86RegisterId.X86_REG_FS => ("fs", 2),
             X86RegisterId.X86_REG_GS => ("gs", 2),
 
-            _ => throw new NotImplementedException(reg.Id.ToString()),
+            _ => (NormalizeRegisterName(reg), 8),
         };
+    }
+
+    private static string NormalizeRegisterName(CapstoneX86Register reg)
+    {
+        const string prefix = "X86_REG_";
+        var name = reg.Id.ToString();
+        return name.StartsWith(prefix, StringComparison.Ordinal)
+            ? name[prefix.Length..].ToLowerInvariant()
+            : name.ToLowerInvariant();
+    }
+
+    private static bool TryGetVectorRegister(CapstoneX86Register reg, out Register register)
+    {
+        var name = reg.Id.ToString();
+        if (name.StartsWith("X86_REG_XMM", StringComparison.Ordinal))
+        {
+            register = new Register(name[8..].ToLowerInvariant(), 16, false);
+            return true;
+        }
+
+        if (name.StartsWith("X86_REG_YMM", StringComparison.Ordinal))
+        {
+            register = new Register(name[8..].ToLowerInvariant(), 32, false);
+            return true;
+        }
+
+        if (name.StartsWith("X86_REG_ZMM", StringComparison.Ordinal))
+        {
+            register = new Register(name[8..].ToLowerInvariant(), 64, false);
+            return true;
+        }
+
+        register = default;
+        return false;
     }
 }

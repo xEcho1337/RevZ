@@ -287,6 +287,14 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (sender is not Border { DataContext: TabData tab })
             return;
 
+        if (e is PointerPressedEventArgs pointer
+            && pointer.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonPressed)
+        {
+            CloseTab(tab);
+            e.Handled = true;
+            return;
+        }
+
         SelectedTab = tab;
     }
 

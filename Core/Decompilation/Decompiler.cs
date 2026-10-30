@@ -78,6 +78,7 @@ public class Decompiler(ElfFile file)
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
+                    EnsureFunctionsForStrippedBinary(disassembler);
                     var functions = File.Functions.OrderBy(f => f.Address).ToArray();
                     var disassemblyTimer = Stopwatch.StartNew();
                     Console.WriteLine($"[Decompiler] Disassembly + IR: {functions.Length} functions");
@@ -125,6 +126,65 @@ public class Decompiler(ElfFile file)
         _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr)).Build();
         Console.WriteLine($"[Decompiler] AST completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[Decompiler] Completed in {total.Elapsed.TotalSeconds:F3}s");
+    }
+
+    private void EnsureFunctionsForStrippedBinary(dynamic disassembler)
+    {
+        const ulong executable = 0x4;
+        var hasDefinedFunctions = File.Symbols.Any(symbol =>
+            !string.IsNullOrWhiteSpace(symbol.Name)
+            && symbol.Type == ElfSymbolType.Function
+            && symbol.Entry.Section < File.SectionHeaders.Count
+            && (File.SectionHeaders[symbol.Entry.Section].Flags & executable) != 0);
+
+        if (hasDefinedFunctions || File.Architecture is not (ElfArch.x86 or ElfArch.x64))
+            return;
+
+        var inferred = new List<(ulong Address, int SectionIndex)>();
+
+        foreach (var (section, sectionIndex) in File.Sections.Select((section, index) => (section, index)))
+        {
+            if ((section.Header.Flags & executable) == 0 || section.Data.Length == 0)
+                continue;
+
+            var instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
+            foreach (var instruction in instructions)
+            {
+                if (!string.Equals(instruction.Mnemonic, "call", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                foreach (var operand in instruction.Details.Operands)
+                {
+                    if (operand.Type != X86OperandType.Immediate)
+                        continue;
+
+                    var address = (ulong)operand.Immediate;
+                    if (address >= section.Header.Address
+                        && address < section.Header.Address + (ulong)section.Data.Length)
+                        inferred.Add((address, sectionIndex));
+                }
+            }
+        }
+
+        var functions = inferred
+            .Distinct()
+            .GroupBy(item => item.SectionIndex)
+            .SelectMany(group =>
+            {
+                var section = File.Sections[group.Key];
+                var addresses = group.Select(item => item.Address).OrderBy(address => address).ToArray();
+                return addresses.Select((address, index) =>
+                {
+                    var end = index + 1 < addresses.Length
+                        ? addresses[index + 1]
+                        : section.Header.Address + (ulong)section.Data.Length;
+                    return new ElfFunction($"func0x{address:X}", address, group.Key, end - address);
+                });
+            })
+            .OrderBy(function => function.Address)
+            .ToArray();
+
+        File.SetFunctions(functions);
     }
 
     private void ResolveDataReferences()

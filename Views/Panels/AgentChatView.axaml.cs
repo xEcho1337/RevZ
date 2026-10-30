@@ -122,6 +122,14 @@ public partial class AgentChatView : UserControl
             || sender is not Control { Tag: ChatSessionViewModel session })
             return;
 
+        if (e is PointerPressedEventArgs pointer
+            && pointer.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonPressed)
+        {
+            vm.CloseSession(session);
+            e.Handled = true;
+            return;
+        }
+
         vm.SelectSession(session);
     }
 
