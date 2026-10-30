@@ -12,7 +12,7 @@ namespace RevZ.Views.Panels;
 
 public sealed record ModelOption(string Value, string DisplayText, string IconPath);
 
-public partial class ModelSelector : UserControl
+public partial class ModelSelector : OptionSelector
 {
     private bool _isRefreshing;
     private INotifyCollectionChanged? _itemsSubscription;
@@ -29,23 +29,6 @@ public partial class ModelSelector : UserControl
         ["xai"] = "/Assets/Icons/providers/xai.svg",
         ["qwen"] = "/Assets/Icons/providers/qwen.svg"
     };
-    public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
-        AvaloniaProperty.Register<ModelSelector, IEnumerable?>(nameof(ItemsSource));
-    public static readonly StyledProperty<object?> SelectedItemProperty =
-        AvaloniaProperty.Register<ModelSelector, object?>(nameof(SelectedItem), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
-
-    public IEnumerable? ItemsSource
-    {
-        get => GetValue(ItemsSourceProperty);
-        set => SetValue(ItemsSourceProperty, value);
-    }
-
-    public object? SelectedItem
-    {
-        get => GetValue(SelectedItemProperty);
-        set => SetValue(SelectedItemProperty, value);
-    }
-
     public ModelSelector()
     {
         InitializeComponent();

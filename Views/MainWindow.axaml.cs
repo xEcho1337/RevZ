@@ -42,9 +42,21 @@ public enum ThemeMenuKind
     Syntax
 }
 
-public sealed class TreeNode
+public sealed class TreeNode : INotifyPropertyChanged
 {
-    public required string Name { get; set; }
+    private string _name = string.Empty;
+    private object? _payload;
+
+    public required string Name
+    {
+        get => _name;
+        set
+        {
+            if (_name == value) return;
+            _name = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+        }
+    }
     public required NodeKind Kind { get; init; }
 
     public string IconPath =>
@@ -57,7 +69,18 @@ public sealed class TreeNode
         };
 
     public ObservableCollection<TreeNode> Children { get; } = [];
-    public object? Payload { get; set; }
+    public object? Payload
+    {
+        get => _payload;
+        set
+        {
+            if (ReferenceEquals(_payload, value)) return;
+            _payload = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Payload)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 public partial class MainWindow : Window, INotifyPropertyChanged
@@ -66,7 +89,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private NativeMenu? _syntaxThemeMenu;
     private MenuItem? _fallbackUiThemeMenu;
     private MenuItem? _fallbackSyntaxThemeMenu;
-    private CurrentConfig _configuration = new();
     private bool _configurationReady;
 
     public ChatToolViewModel ChatViewModel { get; } =
@@ -234,12 +256,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
-        _configuration = ConfigManager.Load();
         LoadThemes();
-        InvertConditionals = _configuration.EarlyReturnStyle;
-        TextWrapping = _configuration.DecompilerTextWrapping;
-        IsFunctionsOpen = _configuration.FunctionsPanelOpen;
-        IsAgentOpen = _configuration.AIPanelOpen;
+        
+        InvertConditionals = ConfigManager.CurrentConfig.EarlyReturnStyle;
+        TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
+        IsFunctionsOpen = ConfigManager.CurrentConfig.FunctionsPanelOpen;
+        IsAgentOpen = ConfigManager.CurrentConfig.AIPanelOpen;
         _configurationReady = true;
         ThemeManager.ThemeChanged += SaveConfiguration;
         InitializeThemeMenu();
@@ -420,8 +442,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Themes.ReplaceAll(themes);
 
-        var uiTheme = themes.FirstOrDefault(theme => theme.Id == _configuration.UITheme) ?? themes.First();
-        var syntaxTheme = themes.FirstOrDefault(theme => theme.Id == _configuration.DecompilerTheme) ?? themes.First();
+        var uiTheme = themes.FirstOrDefault(theme => theme.Id == ConfigManager.CurrentConfig.UITheme) ?? themes.First();
+        var syntaxTheme = themes.FirstOrDefault(theme => theme.Id == ConfigManager.CurrentConfig.DecompilerTheme) ?? themes.First();
         ThemeManager.Initialize(uiTheme, syntaxTheme);
     }
 
@@ -487,13 +509,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!_configurationReady)
             return;
 
-        _configuration.UITheme = ThemeManager.UiTheme.Id;
-        _configuration.DecompilerTheme = ThemeManager.SyntaxTheme.Id;
-        _configuration.AIPanelOpen = IsAgentOpen;
-        _configuration.FunctionsPanelOpen = IsFunctionsOpen;
-        _configuration.EarlyReturnStyle = InvertConditionals;
-        _configuration.DecompilerTextWrapping = TextWrapping;
-        ConfigManager.Save(_configuration);
+        ConfigManager.CurrentConfig.UITheme = ThemeManager.UiTheme.Id;
+        ConfigManager.CurrentConfig.DecompilerTheme = ThemeManager.SyntaxTheme.Id;
+        ConfigManager.CurrentConfig.AIPanelOpen = IsAgentOpen;
+        ConfigManager.CurrentConfig.FunctionsPanelOpen = IsFunctionsOpen;
+        ConfigManager.CurrentConfig.EarlyReturnStyle = InvertConditionals;
+        ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
+        ConfigManager.Save(ConfigManager.CurrentConfig);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -569,7 +591,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
     
     private void AppSettings_OnClick(object? sender, System.EventArgs args)
-        => new SettingsWindow(TextWrapping, value => TextWrapping = value).Show();
+        => new SettingsWindow(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming).Show();
+
+    private void UpdateFunctionNaming()
+    {
+        if (_decompiler is null)
+            return;
+
+        foreach (var (oldName, newName) in _decompiler.ApplyFunctionNaming(ConfigManager.CurrentConfig.FunctionNaming))
+        {
+            DecompilerView.RenameFunction(oldName, newName);
+            RenameFunctionTreeNode(oldName, newName);
+        }
+
+        DisassemblyView.SetItems(BuildDisassemblyEntries(_decompiler));
+    }
 
     private void FallbackAppSettings_OnClick(object? sender, RoutedEventArgs e)
     {

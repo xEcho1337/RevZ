@@ -56,40 +56,40 @@
         <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
     </Style>
 
-    <Style Selector="TextBox.chatInput">
+    <Style Selector="TextBox.chat-input">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <Style Selector="TextBox.chatInput:pointerover,
-                   TextBox.chatInput:focus,
-                   TextBox.chatInput:focus-visible,
-                   TextBox.chatInput:pressed">
+    <Style Selector="TextBox.chat-input:pointerover,
+                   TextBox.chat-input:focus,
+                   TextBox.chat-input:focus-visible,
+                   TextBox.chat-input:pressed">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <Style Selector="TextBox.chatInput /template/ TextPresenter,
-                   TextBox.chatInput:pointerover /template/ TextPresenter,
-                   TextBox.chatInput:focus /template/ TextPresenter,
-                   TextBox.chatInput:pressed /template/ TextPresenter">
+    <Style Selector="TextBox.chat-input /template/ TextPresenter,
+                   TextBox.chat-input:pointerover /template/ TextPresenter,
+                   TextBox.chat-input:focus /template/ TextPresenter,
+                   TextBox.chat-input:pressed /template/ TextPresenter">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
 
-    <Style Selector="TextBox.chatInput /template/ Border#PART_BorderElement,
-                   TextBox.chatInput:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.chatInput:focus /template/ Border#PART_BorderElement,
-                   TextBox.chatInput:focus-visible /template/ Border#PART_BorderElement,
-                   TextBox.chatInput:pressed /template/ Border#PART_BorderElement">
+    <Style Selector="TextBox.chat-input /template/ Border#PART_BorderElement,
+                   TextBox.chat-input:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.chat-input:focus /template/ Border#PART_BorderElement,
+                   TextBox.chat-input:focus-visible /template/ Border#PART_BorderElement,
+                   TextBox.chat-input:pressed /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
 
-    <Style Selector="Button.CloseTabButton">
+    <Style Selector="Button.close-tab-button">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource TextTertiary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="FontSize" Value="14"/>
@@ -97,17 +97,17 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
-    <Style Selector="Button.CloseTabButton:pointerover">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="Background" Value="{StaticResource SurfaceCloseHover}"/>
+    <Style Selector="Button.close-tab-button:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceCloseHover}"/>
     </Style>
 
-    <Style Selector="Button.CloseTabButton:pointerover Path">
-        <Setter Property="Stroke" Value="{StaticResource TextPrimary}"/>
+    <Style Selector="Button.close-tab-button:pointerover Path">
+        <Setter Property="Stroke" Value="{DynamicResource TextPrimary}"/>
     </Style>
 
-    <Style Selector="Border.tabItem">
-        <Setter Property="BorderBrush" Value="{StaticResource TabBorder}"/>
+    <Style Selector="Border.tab-item">
+        <Setter Property="BorderBrush" Value="{DynamicResource TabBorder}"/>
         <Setter Property="BorderThickness" Value="1,1,1,0"/>
         <Setter Property="Margin" Value="-1"/>
         <Setter Property="Height" Value="32"/>
@@ -116,11 +116,11 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
-    <Style Selector="Button.tabClose">
+    <Style Selector="Button.tab-close">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource TextTertiary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Width" Value="18"/>
         <Setter Property="Height" Value="18"/>
@@ -128,28 +128,28 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
-    <Style Selector="Button.tabClose:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceCloseHover}"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+    <Style Selector="Button.tab-close:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceCloseHover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
 
-    <Style Selector="Button.tabClose:pointerover Path">
-        <Setter Property="Stroke" Value="{StaticResource TextPrimary}"/>
+    <Style Selector="Button.tab-close:pointerover Path">
+        <Setter Property="Stroke" Value="{DynamicResource TextPrimary}"/>
     </Style>
 
-    <Style Selector="Border.TopPanel">
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector="Border.top-panel">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
 
-    <Style Selector="Border.BottomPanel">
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector="Border.bottom-panel">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
 
-    <Style Selector="Button.TitleButton">
+    <Style Selector="Button.title-button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Margin" Value="0" />
@@ -159,9 +159,9 @@
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button.ToolButton">
+    <Style Selector="Button.tool-button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Margin" Value="0" />
@@ -169,16 +169,16 @@
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu">
+    <Style Selector="Menu.fallback-menu">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Height" Value="32" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem">
+    <Style Selector="Menu.fallback-menu MenuItem">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Cursor" Value="Hand" />
@@ -186,40 +186,40 @@
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu > MenuItem">
+    <Style Selector="Menu.fallback-menu > MenuItem">
         <Setter Property="Margin" Value="2,2" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
+    <Style Selector="Menu.fallback-menu MenuItem:selected /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem:pressed /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{StaticResource SurfaceSelected}" />
+    <Style Selector="Menu.fallback-menu MenuItem:pressed /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource SurfaceSelected}" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Menu.fallback-menu MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ TextBlock#PART_InputGestureText">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+    <Style Selector="Menu.fallback-menu MenuItem:selected /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem:selected /template/ Path#PART_ChevronPath">
-        <Setter Property="Fill" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Menu.fallback-menu MenuItem:selected /template/ Path#PART_ChevronPath">
+        <Setter Property="Fill" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Menu.FallbackMenu MenuItem /template/ Popup#PART_Popup Border">
-        <Setter Property="Background" Value="{StaticResource Secondary}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector="Menu.fallback-menu MenuItem /template/ Popup#PART_Popup Border">
+        <Setter Property="Background" Value="{DynamicResource Secondary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
     </Style>
 
-    <Style Selector="Button.SmallButton">
+    <Style Selector="Button.small-button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Margin" Value="5,0" />
@@ -228,12 +228,12 @@
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
-    <Style Selector="Button.SmallButton:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
+    <Style Selector="Button.small-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
     </Style>
 
-    <Style Selector="Button.CloseButton:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource Danger}" />
+    <Style Selector="Button.close-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Danger}" />
     </Style>
 
     <Style Selector="TreeView">
@@ -245,45 +245,45 @@
 
     <Style Selector="TreeViewItem">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="Padding" Value="0" />
     </Style>
 
     <Style Selector="TreeViewItem:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
     </Style>
 
     <Style Selector="TreeViewItem:selected">
-        <Setter Property="Background" Value="{StaticResource SurfaceSelected}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceSelected}" />
     </Style>
 
-    <Style Selector="Border.RightPanel">
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector="Border.right-panel">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="0,0,1,0" />
     </Style>
 
-    <Style Selector="ComboBox.modelSelector">
+    <Style Selector="ComboBox.model-selector">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="6,0" />
         <Setter Property="FontSize" Value="11" />
-        <Setter Property="Foreground" Value="{StaticResource TextTertiary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
         <Setter Property="Height" Value="24" />
         <Setter Property="MinHeight" Value="24" />
     </Style>
 
-    <Style Selector="ComboBox.modelSelector:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
-        <Setter Property="Foreground" Value="{StaticResource TextModel}" />
+    <Style Selector="ComboBox.model-selector:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextModel}" />
     </Style>
 
-    <Style Selector="ComboBox.modelSelector:pointerover /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
+    <Style Selector="ComboBox.model-selector:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.cancelButton">
+    <Style Selector="Button.cancel-button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -297,13 +297,13 @@
         <Setter Property="Cursor" Value="Hand" />
     </Style>
     
-    <Style Selector="Button.cancelButton:pointerover">
+    <Style Selector="Button.cancel-button:pointerover">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.sendButton">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Style Selector="Button.send-button">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Margin" Value="4" />
@@ -316,53 +316,53 @@
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button.sendButton:pointerover">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Style Selector="Button.send-button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.sendButton:pressed">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Style Selector="Button.send-button:pressed">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.sendButton:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Style Selector="Button.send-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.sendButton:pressed /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+    <Style Selector="Button.send-button:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.toolCard">
+    <Style Selector="Button.tool-card">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Foreground" Value="{StaticResource TextTool}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTool}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
 
-    <Style Selector="Button.toolCard:pointerover">
+    <Style Selector="Button.tool-card:pointerover">
         <Setter Property="Background" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.chatAction">
+    <Style Selector="Button.chat-action">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="4,4" />
-        <Setter Property="Foreground" Value="{StaticResource TextTertiary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button.chatAction:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.chat-action:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.copyButton">
+    <Style Selector="Button.copy-button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="5" />
@@ -371,80 +371,80 @@
         <Setter Property="Opacity" Value="0" />
     </Style>
 
-    <Style Selector="StackPanel.message:pointerover Button.copyButton">
+    <Style Selector="StackPanel.message:pointerover Button.copy-button">
         <Setter Property="Opacity" Value="0.7" />
     </Style>
 
-    <Style Selector="Button.copyButton:pointerover">
+    <Style Selector="Button.copy-button:pointerover">
         <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <Style Selector="Button.copyButton:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
+    <Style Selector="Button.copy-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
     </Style>
 
-    <Style Selector="Button.copyButton:pressed /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfacePressed}" />
+    <Style Selector="Button.copy-button:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
     </Style>
 
-    <Style Selector="Button.copyButton Viewbox.iconCheck">
+    <Style Selector="Button.copy-button Viewbox.icon-check">
         <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="Button.copyButton.copied Viewbox.iconCheck">
+    <Style Selector="Button.copy-button.copied Viewbox.icon-check">
         <Setter Property="IsVisible" Value="True" />
     </Style>
 
-    <Style Selector="Button.copyButton.copied Viewbox.iconCopy">
+    <Style Selector="Button.copy-button.copied Viewbox.icon-copy">
         <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="Button.copyButton.copied">
+    <Style Selector="Button.copy-button.copied">
         <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <Style Selector="Button.selectorButton">
+    <Style Selector="Button.selector-button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="6,0" />
         <Setter Property="Height" Value="24" />
         <Setter Property="MinWidth" Value="92" />
         <Setter Property="MaxWidth" Value="280" />
-        <Setter Property="Foreground" Value="{StaticResource TextTertiary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
 
-    <Style Selector="Button.selectorButton:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
-        <Setter Property="Foreground" Value="{StaticResource TextModel}" />
+    <Style Selector="Button.selector-button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextModel}" />
     </Style>
 
-    <Style Selector="ListBox.modelList">
-        <Setter Property="Background" Value="{StaticResource SurfaceModel}" />
-        <Setter Property="Foreground" Value="{StaticResource TextModel}" />
+    <Style Selector="ListBox.model-list">
+        <Setter Property="Background" Value="{DynamicResource SurfaceModel}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextModel}" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
 
-    <Style Selector="ListBox.modelList ListBoxItem">
-        <Setter Property="Background" Value="{StaticResource SurfaceModel}" />
+    <Style Selector="ListBox.model-list ListBoxItem">
+        <Setter Property="Background" Value="{DynamicResource SurfaceModel}" />
         <Setter Property="Padding" Value="6,4" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
-    <Style Selector="ListBox.modelList ListBoxItem:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
+    <Style Selector="ListBox.model-list ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="ListBox.modelList ListBoxItem:selected">
-        <Setter Property="Background" Value="{StaticResource SurfaceSelected}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="ListBox.model-list ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource SurfaceSelected}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="ListBox.modelList ListBoxItem:selected:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHoverStrong}" />
+    <Style Selector="ListBox.model-list ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
@@ -453,7 +453,7 @@
         <Setter Property="Width" Value="370" />
         <Setter Property="Height" Value="30" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Cursor" Value="Hand" />
@@ -461,13 +461,13 @@
     </Style>
 
     <Style Selector="Button.ide:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceControl}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.NavItem">
+    <Style Selector="Button.nav-item">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="8,7" />
@@ -477,25 +477,25 @@
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button.NavItem:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.NavItem:pressed /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfacePressed}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.nav-item:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.NavItem.Selected /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceSelected}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceSelected}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.SettingsAction">
-        <Setter Property="Background" Value="{StaticResource SurfaceControl}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector="Button.settings-action">
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="12,0" />
@@ -506,21 +506,21 @@
         <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button.SettingsAction:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.settings-action:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector="Button.SettingsAction:pressed /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SurfacePressed}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+    <Style Selector="Button.settings-action:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
-    <Style Selector=":is(ComboBox).SettingsAction, .SettingsAction ComboBox">
-        <Setter Property="Background" Value="{StaticResource SurfaceControl}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+    <Style Selector=":is(ComboBox).settings-action, .settings-action ComboBox">
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="12,0" />
@@ -532,26 +532,26 @@
     </Style>
 
     <Style
-        Selector=":is(ComboBox).SettingsAction:pointerover /template/ Border#Background,
-                         .SettingsAction ComboBox:pointerover /template/ Border#Background">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}" />
+        Selector=":is(ComboBox).settings-action:pointerover /template/ Border#Background,
+                         .settings-action ComboBox:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
     </Style>
 
     <Style
-        Selector=":is(ComboBox).SettingsAction:pressed /template/ Border#Background,
-                         .SettingsAction ComboBox:pressed /template/ Border#Background">
-        <Setter Property="Background" Value="{StaticResource SurfacePressed}" />
+        Selector=":is(ComboBox).settings-action:pressed /template/ Border#Background,
+                         .settings-action ComboBox:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
     </Style>
 
     <Style
-        Selector=":is(ComboBox).SettingsAction /template/ PathIcon#DropDownGlyph,
-                         .SettingsAction ComboBox /template/ PathIcon#DropDownGlyph">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+        Selector=":is(ComboBox).settings-action /template/ PathIcon#DropDownGlyph,
+                         .settings-action ComboBox /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     </Style>
-    <Style Selector="Border.SettingsField">
-        <Setter Property="Background" Value="{StaticResource SurfaceControl}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+    <Style Selector="Border.settings-field">
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="5"/>
         <Setter Property="Padding" Value="4,0"/>
@@ -561,7 +561,7 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
-    <Style Selector="Border.SettingsField:pointerover">
-        <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+    <Style Selector="Border.settings-field:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
     </Style>
 </Styles>

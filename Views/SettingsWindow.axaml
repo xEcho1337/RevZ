@@ -27,7 +27,7 @@
                     <Border x:Name="CustomTitleBar"
                             Grid.Row="0"
                             Background="Transparent"
-                            Classes="TopPanel"
+                            Classes="top-panel"
                             PointerPressed="Header_OnPointerPressed">
                         <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="0">
                             <Panel Grid.Column="0"
@@ -46,7 +46,7 @@
                                         Orientation="Horizontal"
                                     HorizontalAlignment="Right"
                                         IsVisible="{Binding !IsMac}">
-                                <Button Classes="TitleButton" Click="MinimizeWindow">
+                                <Button Classes="title-button" Click="MinimizeWindow">
                                     <Path Data="M 0,8 L 8,8"
                                           Width="10"
                                           Height="1"
@@ -56,7 +56,7 @@
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center"/>
                                 </Button>
-                                <Button Classes="TitleButton" Click="MaximizeWindow">
+                                <Button Classes="title-button" Click="MaximizeWindow">
 
                                     <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
                                           Width="10"
@@ -68,7 +68,7 @@
                                           VerticalAlignment="Center"/>
 
                                 </Button>
-                                <Button Classes="TitleButton CloseButton" Click="CloseWindow">
+                                <Button Classes="title-button close-button" Click="CloseWindow">
 
                                     <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
                                           Width="10"
@@ -97,11 +97,11 @@
                                            FontWeight="SemiBold"
                                            Margin="5,0,0,8"/>
                                 <Button x:Name="NavAppearance"
-                                        Classes="NavItem Selected"
+                                        Classes="nav-item selected"
                                         Content="Appearance"
                                         Click="NavAppearance_OnClick"/>
                                 <Button x:Name="NavAi"
-                                        Classes="NavItem"
+                                        Classes="nav-item"
                                         Content="AI &amp; MCP"
                                         Click="NavAi_OnClick"/>
                             </StackPanel>
@@ -142,11 +142,10 @@
                                                        Foreground="{StaticResource TextMuted}"
                                                        FontSize="11"
                                                        TextWrapping="Wrap" />
-                                            <Border Classes="SettingsField" Margin="0,6,0,0">
-                                                <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
-                                                                      SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
-                                                                      VerticalAlignment="Center"/>
-                                            </Border>
+                                            <panels:ThemeSelector Margin="0,6,0,0"
+                                                                  ItemsSource="{Binding AvailableThemes}"
+                                                                  SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
+                                                                  VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Decompiler theme"
@@ -156,11 +155,24 @@
                                                        Foreground="{StaticResource TextMuted}"
                                                        FontSize="11"
                                                        TextWrapping="Wrap" />
-                                            <Border Classes="SettingsField" Margin="0,6,0,0">
-                                                <panels:ThemeSelector ItemsSource="{Binding AvailableThemes}"
-                                                                      SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
-                                                                      VerticalAlignment="Center"/>
-                                            </Border>
+                                            <panels:ThemeSelector Margin="0,6,0,0"
+                                                                  ItemsSource="{Binding AvailableThemes}"
+                                                                  SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
+                                                                  VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Functions naming"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       FontSize="13" />
+                                            <TextBlock Text="Controls how functions in stripped files should be named."
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap" />
+                                            <panels:ThemeSelector Margin="0,6,0,0"
+                                                                  ItemsSource="{Binding AvailableNamings}"
+                                                                  Placeholder="Choose a function naming"
+                                                                  SelectedItem="{Binding SelectedNaming, Mode=TwoWay}"
+                                                                  VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Wrap decompiled text"
@@ -206,7 +218,7 @@
                                             FontSize="11"
                                             TextWrapping="Wrap" />
                                         <Button Content="Add RevZ MCP to OpenCode"
-                                                Classes="SettingsAction"
+                                                Classes="settings-action"
                                                 Click="AddMcp_OnClick" />
                                         <TextBlock x:Name="McpStatus"
                                                    Foreground="{StaticResource TextSecondary}"

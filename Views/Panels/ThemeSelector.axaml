@@ -1,10 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:theme="clr-namespace:RevZ.Theme"
              x:Class="RevZ.Views.Panels.ThemeSelector">
     <Grid>
         <Button Name="SelectorButton"
-                Classes="selectorButton"
+                Classes="selector-button"
                 Cursor="Hand"
                 HorizontalContentAlignment="Stretch"
                 Click="TogglePopup">
@@ -13,14 +12,9 @@
                            VerticalAlignment="Center"
                            Text="Choose a theme"
                            TextTrimming="CharacterEllipsis"/>
-                <Path Grid.Column="1"
-                      Data="M 0,0 L 4,4 L 8,0"
-                      Width="10"
-                      Height="5"
-                      Stroke="{StaticResource TextTertiary}"
-                      StrokeThickness="1.3"
-                      Stretch="Fill"
-                      VerticalAlignment="Center"/>
+                <Viewbox Grid.Column="1" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center">
+                    <Svg Path="/Assets/Icons/google/chevron-down.svg"/>
+                </Viewbox>
             </Grid>
         </Button>
         <Popup Name="ThemePopup"
@@ -34,16 +28,11 @@
                     Padding="6"
                     MinWidth="220">
                 <ListBox Name="ThemeList"
-                         Classes="modelList"
+                         Classes="model-list"
                          MaxHeight="260"
                          SelectionMode="Single"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          SelectionChanged="SelectTheme">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="theme:ThemeDefinition">
-                            <TextBlock Text="{Binding Name}"/>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
                 </ListBox>
             </Border>
         </Popup>

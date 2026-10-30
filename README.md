@@ -1,11 +1,11 @@
 # RevZ
 
-The modern x86_64 decompiler.
+Creating the modern, open-source, fast, x86_64 disassembler & decompiler.
 
 ## LLM providers
 
-RevZ currently supports only OpenCode, as it's the only provider that has been tested.
-When started, RevZ adds it's own MCP server inside OpenCode's configuration.
+RevZ currently supports only OpenCode, as it's the only provider that has been tested. To enable the MCP tools, open
+the settings menu and click on "Add RevZ MCP to OpenCode".
 
 ## Custom themes
 

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
+using RevZ.Config;
 using RevZ.Core.AST;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
@@ -45,6 +46,40 @@ public class Decompiler(ElfFile file)
 
         return true;
     }
+
+    public IReadOnlyList<(string OldName, string NewName)> ApplyFunctionNaming(string naming)
+    {
+        var changes = new List<(string OldName, string NewName)>();
+        var normalized = naming.ToLowerInvariant();
+
+        foreach (var function in File.Functions.ToArray())
+        {
+            if (!IsGeneratedFunctionName(function.Name))
+                continue;
+
+            var newName = GetGeneratedFunctionName(function.Address, normalized);
+            if (newName == function.Name)
+                continue;
+
+            if (RenameFunction(function.Name, newName, out _))
+                changes.Add((function.Name, newName));
+        }
+
+        return changes;
+    }
+
+    private static bool IsGeneratedFunctionName(string name)
+        => name.StartsWith("func0x", StringComparison.OrdinalIgnoreCase)
+           || name.StartsWith("FUN_", StringComparison.OrdinalIgnoreCase)
+           || name.StartsWith("sub_", StringComparison.OrdinalIgnoreCase);
+
+    private static string GetGeneratedFunctionName(ulong address, string naming)
+        => naming switch
+        {
+            "ghidra" => $"FUN_{address:X}",
+            "ida" => $"sub_{address:X}",
+            _ => $"func0x{address:X}"
+        };
 
     private Ast? _ast;
     public Ast Ast => _ast ?? throw new Exception("Before getting Ast Decompiler needs to be ran");
@@ -178,7 +213,11 @@ public class Decompiler(ElfFile file)
                     var end = index + 1 < addresses.Length
                         ? addresses[index + 1]
                         : section.Header.Address + (ulong)section.Data.Length;
-                    return new ElfFunction($"func0x{address:X}", address, group.Key, end - address);
+
+                    var funcName = GetGeneratedFunctionName(
+                        address,
+                        ConfigManager.CurrentConfig.FunctionNaming.ToLowerInvariant());
+                    return new ElfFunction(funcName, address, group.Key, end - address);
                 });
             })
             .OrderBy(function => function.Address)

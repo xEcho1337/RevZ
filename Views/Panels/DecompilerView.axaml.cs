@@ -339,8 +339,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         editor.TextArea.TextEntering += TextArea_TextEntering;
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
 
-        ThemeManager.ThemeChanged -= OnThemeChanged;
-        ThemeManager.ThemeChanged += OnThemeChanged;
+        ThemeManager.SyntaxThemeChanged -= OnThemeChanged;
+        ThemeManager.SyntaxThemeChanged += OnThemeChanged;
 
         _editorConfigured = true;
 
@@ -361,7 +361,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _editor.TextArea.TextEntering -= TextArea_TextEntering;
         _editor.TextArea.RemoveHandler(KeyDownEvent, TextArea_KeyDown);
 
-        ThemeManager.ThemeChanged -= OnThemeChanged;
+        ThemeManager.SyntaxThemeChanged -= OnThemeChanged;
 
         _editor = null;
     }

@@ -61,6 +61,8 @@ public static class ThemeManager
     public static ThemeDefinition SyntaxTheme { get; private set; } = DefaultTheme;
     public static ThemeDefinition Current => SyntaxTheme;
     public static event Action? ThemeChanged;
+    public static event Action? UiThemeChanged;
+    public static event Action? SyntaxThemeChanged;
 
     public static void Initialize(ThemeDefinition uiTheme, ThemeDefinition syntaxTheme)
     {
@@ -78,6 +80,7 @@ public static class ThemeManager
 
         UiTheme = theme;
         ApplyPalette(theme.Colors);
+        UiThemeChanged?.Invoke();
         ThemeChanged?.Invoke();
     }
 
@@ -89,6 +92,7 @@ public static class ThemeManager
 
         SyntaxTheme = theme;
         ApplySyntax(theme.Syntax);
+        SyntaxThemeChanged?.Invoke();
         ThemeChanged?.Invoke();
     }
 

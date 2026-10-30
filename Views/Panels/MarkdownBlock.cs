@@ -4,43 +4,34 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using RevZ.Theme;
 
 namespace RevZ.Views.Panels;
 
 public sealed class MarkdownBlock : SelectableTextBlock
 {
+    private string _markdown = string.Empty;
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        ThemeManager.ThemeChanged -= OnThemeChanged;
-        ThemeManager.ThemeChanged += OnThemeChanged;
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        ThemeManager.ThemeChanged -= OnThemeChanged;
-        base.OnDetachedFromVisualTree(e);
-    }
-    
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty)
-            Render(change.NewValue as string ?? string.Empty);
-    }
-
-    private void OnThemeChanged()
-    {
-        Render(Text ?? string.Empty);
+        {
+            _markdown = change.NewValue as string ?? string.Empty;
+            Render(_markdown);
+        }
     }
 
     private void Render(string markdown)
     {
-        Inlines?.Clear();
+        if (Inlines is null)
+        {
+            Text = markdown;
+            return;
+        }
+
+        Inlines.Clear();
         
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
         var inCodeBlock = false;
@@ -143,7 +134,10 @@ public sealed class MarkdownBlock : SelectableTextBlock
         {
             FontWeight = bold || heading ? FontWeight.Bold : FontWeight.Normal,
             FontSize = size > 0 ? size : 13,
-            Foreground = code ? UiBrushes.Get("CodeInline") : Foreground
+            // Resolve the brush explicitly when rebuilding inlines.  Keeping the
+            // inherited StyledProperty value here can leave assistant messages
+            // with a stale/empty brush after a theme resource update.
+            Foreground = code ? UiBrushes.Get("CodeInline") : UiBrushes.Get("TextPrimary")
         };
         Inlines?.Add(run);
     }

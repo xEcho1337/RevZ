@@ -62,7 +62,7 @@
                     <Border x:Name="CustomTitleBar"
                             Grid.Row="0"
                             Background="Transparent"
-                            Classes="TopPanel"
+                            Classes="top-panel"
                             PointerPressed="Header_OnPointerPressed">
                         <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="0">
                         <Panel Grid.Column="0"
@@ -70,7 +70,7 @@
                                HorizontalAlignment="Left"
                                IsVisible="{Binding IsMac}"/>
                         <Menu Grid.Column="0"
-                              Classes="FallbackMenu"
+                              Classes="fallback-menu"
                               IsVisible="{Binding !IsNativeMenuSupported}">
                             <MenuItem Header="File">
                                 <MenuItem Header="Open…"
@@ -125,7 +125,7 @@
                                     Orientation="Horizontal"
                                     HorizontalAlignment="Right"
                                     IsVisible="{Binding !IsMac}">
-                            <Button Classes="TitleButton" Click="MinimizeWindow">
+                            <Button Classes="title-button" Click="MinimizeWindow">
                                 <Path Data="M 0,8 L 8,8"
                                       Width="10"
                                       Height="1"
@@ -135,7 +135,7 @@
                                       HorizontalAlignment="Center"
                                       VerticalAlignment="Center"/>
                             </Button>
-                            <Button Classes="TitleButton" Click="MaximizeWindow">
+                            <Button Classes="title-button" Click="MaximizeWindow">
 
                                 <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
                                       Width="10"
@@ -147,7 +147,7 @@
                                       VerticalAlignment="Center"/>
 
                             </Button>
-                            <Button Classes="TitleButton CloseButton" Click="CloseWindow">
+                            <Button Classes="title-button close-button" Click="CloseWindow">
 
                                 <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
                                       Width="10"
@@ -165,7 +165,7 @@
     
                     <!-- Search Bar (only with file) -->
                     <Border Grid.Row="1"
-                        Classes="TopPanel"
+                        Classes="top-panel"
                         Height="40"
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
@@ -173,7 +173,7 @@
                             <TextBox Width="300"
                                      PlaceholderText="Search a symbol, string, address..."
                                      Cursor="Ibeam"
-                                     Classes="chatInput"
+                                     Classes="chat-input"
                                      PlaceholderForeground="WhiteSmoke"
                                      MaxLines="1">
                                 <TextBox.InnerLeftContent>
@@ -198,7 +198,7 @@
                         <!-- Functions Panel (Col 0) -->
                         <Border Grid.Column="0"
                                 IsVisible="{Binding IsFunctionsOpen}"
-                                Classes="RightPanel"
+                                Classes="right-panel"
                                 MinWidth="180">
                             
                             <Grid Background="{StaticResource Secondary}" ColumnDefinitions="*">
@@ -333,7 +333,7 @@
                     <Border x:Name="BottomToolsBar"
                             Grid.Row="3"
                             Background="Transparent"
-                            Classes="BottomPanel"
+                            Classes="bottom-panel"
                             PointerPressed="Header_OnPointerPressed">
                         
                         <Grid ColumnDefinitions="*,*">
@@ -341,7 +341,7 @@
                                         Orientation="Horizontal"
                                         VerticalAlignment="Center"
                                         Spacing="3">
-                                <Button Classes="SmallButton"
+                                <Button Classes="small-button"
                                         Click="ToggleFunctionsPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                                         <Svg Path="/Assets/Icons/google/braces.svg"/>
@@ -354,7 +354,7 @@
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Right"
                                         Spacing="3">
-                                <Button Classes="SmallButton"
+                                <Button Classes="small-button"
                                         Click="ToggleAgentPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                                         <Svg Path="/Assets/Icons/google/ai.svg"/>

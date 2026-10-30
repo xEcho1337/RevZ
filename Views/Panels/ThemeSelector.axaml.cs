@@ -1,34 +1,28 @@
-using System.Collections;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using RevZ.Theme;
 
 namespace RevZ.Views.Panels;
 
-public partial class ThemeSelector : UserControl
+public partial class ThemeSelector : OptionSelector
 {
-    public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
-        AvaloniaProperty.Register<ThemeSelector, IEnumerable?>(nameof(ItemsSource));
-    public static readonly StyledProperty<ThemeDefinition?> SelectedItemProperty =
-        AvaloniaProperty.Register<ThemeSelector, ThemeDefinition?>(nameof(SelectedItem), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
+    public static readonly StyledProperty<string> PlaceholderProperty =
+        AvaloniaProperty.Register<ThemeSelector, string>(nameof(Placeholder), "Choose a theme");
 
-    public IEnumerable? ItemsSource
+    public string Placeholder
     {
-        get => GetValue(ItemsSourceProperty);
-        set => SetValue(ItemsSourceProperty, value);
-    }
-
-    public ThemeDefinition? SelectedItem
-    {
-        get => GetValue(SelectedItemProperty);
-        set => SetValue(SelectedItemProperty, value);
+        get => GetValue(PlaceholderProperty);
+        set => SetValue(PlaceholderProperty, value);
     }
 
     public ThemeSelector()
     {
         InitializeComponent();
         ThemePopup.PlacementTarget = SelectorButton;
+        ThemeList.ItemTemplate = new FuncDataTemplate<object>((item, _) =>
+            new TextBlock { Text = GetDisplayText(item) });
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -36,8 +30,8 @@ public partial class ThemeSelector : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == ItemsSourceProperty)
             ThemeList.ItemsSource = ItemsSource;
-        else if (change.Property == SelectedItemProperty)
-            SelectedThemeText.Text = SelectedItem?.Name ?? "Choose a theme";
+        else if (change.Property == SelectedItemProperty || change.Property == PlaceholderProperty)
+            SelectedThemeText.Text = GetDisplayText(SelectedItem);
     }
 
     private void TogglePopup(object? sender, RoutedEventArgs e)
@@ -49,10 +43,13 @@ public partial class ThemeSelector : UserControl
 
     private void SelectTheme(object? sender, SelectionChangedEventArgs e)
     {
-        if (ThemeList.SelectedItem is not ThemeDefinition theme)
+        if (ThemeList.SelectedItem is null)
             return;
 
-        SelectedItem = theme;
+        SelectedItem = ThemeList.SelectedItem;
         ThemePopup.IsOpen = false;
     }
+
+    private string GetDisplayText(object? item)
+        => item is ThemeDefinition theme ? theme.Name : item?.ToString() ?? Placeholder;
 }

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RevZ.Config;
 using RevZ.Core.AI.MCP;
 using RevZ.Theme;
 
@@ -16,12 +17,14 @@ namespace RevZ.Views;
 public partial class SettingsWindow : Window, INotifyPropertyChanged
 {
     private readonly Action<bool>? _textWrappingChanged;
+    private readonly Action? _functionNamingChanged;
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
 
     public string TitleBarText { get; set; } = "RevZ — Settings";
 
     public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
+    public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
 
     public ThemeDefinition SelectedUiTheme
     {
@@ -47,6 +50,24 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
         }
     } = ThemeManager.SyntaxTheme;
 
+    public string SelectedNaming
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value)) return;
+            field = value;
+            ConfigManager.CurrentConfig.FunctionNaming = value;
+            _functionNamingChanged?.Invoke();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedNaming)));
+        }
+    } = ConfigManager.CurrentConfig.FunctionNaming.ToLowerInvariant() switch
+    {
+        "ghidra" => "Ghidra",
+        "ida" => "IDA",
+        _ => "RevZ"
+    };
+    
     public bool DecompilerTextWrapping
     {
         get;
@@ -67,9 +88,16 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
     }
 
     public SettingsWindow(bool decompilerTextWrapping, Action<bool>? textWrappingChanged)
+        : this(decompilerTextWrapping, textWrappingChanged, null)
+    {
+    }
+
+    public SettingsWindow(bool decompilerTextWrapping, Action<bool>? textWrappingChanged,
+        Action? functionNamingChanged)
     {
         DecompilerTextWrapping = decompilerTextWrapping;
         _textWrappingChanged = textWrappingChanged;
+        _functionNamingChanged = functionNamingChanged;
         InitializeComponent();
         DataContext = this;
         ConfigureWindow();
@@ -128,8 +156,8 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
 
     private void SetSelectedNav(Button selected)
     {
-        NavAppearance.Classes.Set("Selected", selected == NavAppearance);
-        NavAi.Classes.Set("Selected", selected == NavAi);
+        NavAppearance.Classes.Set("selected", selected == NavAppearance);
+        NavAi.Classes.Set("selected", selected == NavAi);
     }
     
     private async void AddMcp_OnClick(object? sender, RoutedEventArgs e)

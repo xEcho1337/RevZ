@@ -18,6 +18,8 @@ public static class ConfigManager
 
     public static string ConfigPath { get; } = Path.Combine(ConfigDirectory, "config.json");
 
+    public static CurrentConfig CurrentConfig { get; } = Load();
+    
     public static CurrentConfig Load()
     {
         try
@@ -56,6 +58,7 @@ public sealed class CurrentConfig
 {
     public string UITheme { get; set; } = "github-dark";
     public string DecompilerTheme { get; set; } = "github-dark";
+    public string FunctionNaming { get; set; } = "revz"; // accepted: ghidra, ida, revz
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
     public bool EarlyReturnStyle { get; set; }

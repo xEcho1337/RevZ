@@ -25,7 +25,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="panels:TabData">
                             <Border Name="TabBorder"
-                                    Classes="tabItem"
+                                    Classes="tab-item"
                                     Background="{Binding Background}"
                                     Cursor="Hand"
                                     PointerPressed="Tab_Click">
@@ -41,7 +41,7 @@
                                                MaxWidth="160"
                                                TextTrimming="CharacterEllipsis" />
 
-                                    <Button Classes="tabClose"
+                                    <Button Classes="tab-close"
                                             Margin="8,0,0,0"
                                             Tag="{Binding}"
                                             Click="CloseTab_Click">

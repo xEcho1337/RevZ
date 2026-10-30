@@ -5,7 +5,7 @@
              x:Class="RevZ.Views.Panels.DisassemblyView">
     
     <UserControl.Styles>
-        <Style Selector="Border.RightPanel">
+        <Style Selector="Border.right-panel">
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
         </Style>
@@ -16,7 +16,7 @@
             <ColumnDefinition Width="Auto" MinWidth="4"/>
             <ColumnDefinition Width="*" MinWidth="100"/>
         </Grid.ColumnDefinitions>
-        <Border Grid.Column="0" MinWidth="4" Classes="RightPanel">
+        <Border Grid.Column="0" MinWidth="4" Classes="right-panel">
             <panels:JumpGraphView x:Name="JumpGraph"/>
         </Border>
 

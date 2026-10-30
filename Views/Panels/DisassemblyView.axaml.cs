@@ -275,9 +275,9 @@ public partial class DisassemblyView : UserControl
 
         _jumpTargetIndices.Clear();
 
-        if (DisassemblyList.SelectedItems is { } selectedItems)
+        if (DisassemblyList.SelectedItems is { } SelectedItems)
         {
-            foreach (var item in selectedItems)
+            foreach (var item in SelectedItems)
             {
                 if (item is not InstructionEntry entry)
                     continue;

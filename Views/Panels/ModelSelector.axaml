@@ -3,7 +3,7 @@
              xmlns:local="using:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.ModelSelector">
     <Grid>
-        <Button Name="SelectorButton" Classes="selectorButton" Click="TogglePopup">
+        <Button Name="SelectorButton" Classes="selector-button" Click="TogglePopup">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
                 <Border Grid.Column="0" Background="{StaticResource TextModel}" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
                     <Svg Path="/Assets/Icons/opencode.svg" Width="12" Height="12"/>
@@ -15,14 +15,9 @@
                            Cursor="Hand"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"/>
-                <Path Data="M 0,0 L 4,4 L 8,0"
-                      Grid.Column="3"
-                      Width="10"
-                      Height="5"
-                      Stroke="{StaticResource TextTertiary}"
-                      StrokeThickness="1.3"
-                      Stretch="Fill"
-                      VerticalAlignment="Center"/>
+                <Viewbox Grid.Column="3" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center">
+                    <Svg Path="/Assets/Icons/google/chevron-down.svg"/>
+                </Viewbox>
             </Grid>
         </Button>
         <Popup Name="ModelPopup"
@@ -40,7 +35,7 @@
                 <StackPanel Spacing="5">
                     <TextBox Name="SearchBox" PlaceholderText="Filter models..." TextChanged="FilterModels" MinHeight="30"/>
                     <ListBox Name="ModelList"
-                             Classes="modelList"
+                             Classes="model-list"
                              Height="240"
                              MinHeight="32"
                              SelectionMode="Single"
