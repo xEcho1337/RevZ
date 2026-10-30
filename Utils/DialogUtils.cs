@@ -24,6 +24,6 @@ public static class DialogUtils
         var dialog = new ToolConfirmationWindow(title, message);
         var owner = (Application.Current?.ApplicationLifetime
                      as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        return owner is not null && await Task.Run(() => true);
+        return owner is not null && await dialog.ShowDialog<bool>(owner);
     }
 }
