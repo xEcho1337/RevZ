@@ -107,11 +107,6 @@ public partial class ChatSessionViewModel : ObservableObject
         CancelResponse();
     }
 
-    public void AddQuestionDemo()
-    {
-        Messages.Add(QuestionChatMessage.CreateDemo());
-    }
-
     private void CancelResponse() => _responseCancellation?.Cancel();
 
     private void OnAiActivity(AiActivity activity)
@@ -255,60 +250,6 @@ public sealed class QuestionChatMessage : ChatMessage
             question.Changed += OnQuestionChanged;
         SubmitCommand = new RelayCommand(Submit, () => !IsAnswered && Questions.All(question => question.IsValid));
         CancelCommand = new RelayCommand(Cancel, () => !IsAnswered);
-    }
-
-    public static QuestionChatMessage CreateDemo()
-    {
-        var request = new AiQuestionRequest(
-            "Question demo",
-            [
-                new AiQuestion(
-                    "approach",
-                    "Approach",
-                    "Which direction should we take for this analysis?",
-                    null,
-                    "string",
-                    [
-                        new AiQuestionOption("quick", "Quick pass", "Scan the important signals first"),
-                        new AiQuestionOption("deep", "Deep dive", "Inspect every relevant detail")
-                    ],
-                    true,
-                    false,
-                    true,
-                    null,
-                    null),
-                new AiQuestion(
-                    "views",
-                    "Views",
-                    "Which views should be opened?",
-                    null,
-                    "multiselect",
-                    [
-                        new AiQuestionOption("decompiler", "Decompiler", "High-level reconstructed code"),
-                        new AiQuestionOption("assembly", "Assembly", "The original instructions"),
-                        new AiQuestionOption("strings", "Strings", "Text embedded in the binary")
-                    ],
-                    false,
-                    true,
-                    true,
-                    null,
-                    null),
-                new AiQuestion(
-                    "constraint",
-                    "Constraint",
-                    "Is there anything the agent should keep in mind?",
-                    null,
-                    "string",
-                    [],
-                    false,
-                    false,
-                    true,
-                    null,
-                    "Optional context")
-            ]);
-        var completion = new TaskCompletionSource<IReadOnlyDictionary<string, object?>?>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        return new QuestionChatMessage(request, completion, static () => { });
     }
 
     public string Title { get; }
