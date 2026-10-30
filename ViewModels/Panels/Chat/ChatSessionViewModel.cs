@@ -31,7 +31,11 @@ public partial class ChatSessionViewModel : ObservableObject
     public bool HasMessages => Messages.Count > 0;
     public bool NoMessagesShown => !HasMessages;
 
-    private ThinkChatMessage? _thinkingMessage;
+    private ThinkChatMessage _thinkingMessage = new()
+    {
+        Text = "Thinking",
+        Timestamp = DateTime.Now
+    };
     private bool _waitingForResponse;
 
     [ObservableProperty]
@@ -70,6 +74,7 @@ public partial class ChatSessionViewModel : ObservableObject
             }
             else
             {
+                Messages.Remove(_thinkingMessage);
                 Messages.Add(new ToolCallChatMessage
                 {
                     ToolName = activity.ToolName,
@@ -78,6 +83,7 @@ public partial class ChatSessionViewModel : ObservableObject
                     ActivityOutput = activity.Output,
                     Timestamp = DateTime.Now
                 });
+                Messages.Add(_thinkingMessage);
             }
         });
     }
@@ -98,11 +104,6 @@ public partial class ChatSessionViewModel : ObservableObject
         }
 
         // show placeholder
-        _thinkingMessage = new ThinkChatMessage
-        {
-            Text = "Thinking",
-            Timestamp = DateTime.Now
-        };
         Messages.Add(_thinkingMessage);
         
         try
@@ -118,16 +119,13 @@ public partial class ChatSessionViewModel : ObservableObject
             var response = await Client.Chat(convo);
 
             // remove Thinking... placeholder
-            if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
-            _thinkingMessage = null;
-
+            Messages.Remove(_thinkingMessage);
             Messages.Add(new AssistantChatMessage { Text = response, Timestamp = DateTime.Now });
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[LLM Error] {ex}");
-            if (_thinkingMessage != null) Messages.Remove(_thinkingMessage);
-            _thinkingMessage = null;
+            Messages.Remove(_thinkingMessage);
             Messages.Add(new AssistantChatMessage { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
         }
         finally
