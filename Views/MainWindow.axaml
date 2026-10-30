@@ -169,21 +169,12 @@
                         Height="40"
                         Background="{StaticResource Secondary}"
                         IsVisible="{Binding IsWorkSpaceOpen}">
-                        <StackPanel Margin="10,0" Spacing="10" Orientation="Horizontal">
+                        <StackPanel Margin="10" Spacing="10" Orientation="Horizontal">
                             <TextBox Width="300"
-                                     HorizontalAlignment="Center"
-                                     MinHeight="0" Height="30"
-                                     CornerRadius="6"
-                                     IsReadOnly="False"
-                                     VerticalContentAlignment="Center"
-                                     BorderBrush="{StaticResource BorderSubtle}"
-                                     FontFamily="{StaticResource CodeFont}"
-                                     FontSize="12"
                                      PlaceholderText="Search a symbol, string, address..."
-                                     Padding="5,0,0,0"
                                      Cursor="Ibeam"
+                                     Classes="chatInput"
                                      PlaceholderForeground="WhiteSmoke"
-                                     Background="Transparent"
                                      MaxLines="1">
                                 <TextBox.InnerLeftContent>
                                     <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
