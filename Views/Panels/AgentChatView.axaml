@@ -7,7 +7,7 @@
              x:DataType="chat:ChatToolViewModel"
              xmlns:local="using:RevZ.Views.Panels"
              xmlns:chat="clr-namespace:RevZ.ViewModels.Panels.Chat"
-             Background="{StaticResource Third}" Foreground="{StaticResource TextPrimary}">
+             Background="{DynamicResource Third}" Foreground="{DynamicResource TextPrimary}">
     <UserControl.Resources>
         <local:BoolToBrushConverter x:Key="BoolToBrushConverter" />
         <local:BoolToAlignmentConverter x:Key="BoolToAlignmentConverter" />
@@ -17,9 +17,9 @@
 
     <Grid RowDefinitions="Auto, *, Auto">
         <Border Grid.Row="0"
-                BorderBrush="{StaticResource TabBorder}"
+                BorderBrush="{DynamicResource TabBorder}"
                 BorderThickness="0,0,0,1"
-                Background="{StaticResource Third}">
+                Background="{DynamicResource Third}">
             <Grid ColumnDefinitions="*,Auto,Auto">
                 <ScrollViewer x:Name="TabsScroll" Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="TabsList" ItemsSource="{Binding Sessions}">
@@ -30,7 +30,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type chat:ChatSessionViewModel}">
-                                <Border Classes="chatTab"
+                                <Border Classes="tabItem"
                                         Background="{Binding IsCurrent, Converter={StaticResource BoolToBrushConverter}}"
                                         Tag="{Binding}"
                                         PointerPressed="SelectChatSession">
@@ -39,7 +39,7 @@
                                                 Height="30"
                                                 VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}"
-                                                   Foreground="{StaticResource TextPrimary}"
+                                                   Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="14"
                                                    VerticalAlignment="Center"
                                                    MaxWidth="160"
@@ -123,11 +123,11 @@
                     <ItemsControl.DataTemplates>
                         <DataTemplate DataType="{x:Type chat:UserChatMessage}">
                             <StackPanel Classes="message" Margin="6" Spacing="2" HorizontalAlignment="Right">
-                                <Border Padding="10" CornerRadius="8" Background="{StaticResource Accent}">
-                                    <local:MarkdownBlock Text="{Binding Text}"
+                                <Border Padding="10" CornerRadius="8" Background="{DynamicResource Accent}">
+                                    <SelectableTextBlock Text="{Binding Text}"
                                                          TextWrapping="Wrap"
-                                                         Foreground="{StaticResource TextPrimary}"
-                                                         SelectionBrush="{StaticResource SelectionUser}"
+                                                         Foreground="{DynamicResource TextPrimary}"
+                                                         SelectionBrush="{DynamicResource SelectionUser}"
                                                          IsHitTestVisible="True"/>
                                 </Border>
                                 <Button Classes="copyButton"
@@ -150,8 +150,8 @@
                                 <Border Padding="10" CornerRadius="8" Background="Transparent">
                                     <local:MarkdownBlock Text="{Binding Text}"
                                                          TextWrapping="Wrap"
-                                                         Foreground="{StaticResource TextPrimary}"
-                                                         SelectionBrush="{StaticResource SelectionAssistant}"
+                                                         Foreground="{DynamicResource TextPrimary}"
+                                                         SelectionBrush="{DynamicResource SelectionAssistant}"
                                                          IsHitTestVisible="True"/>
                                 </Border>
                                 <Button Classes="copyButton"
@@ -170,6 +170,101 @@
                                 </Button>
                             </StackPanel>
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type chat:QuestionChatMessage}">
+                            <StackPanel Classes="message" Margin="6" HorizontalAlignment="Left" MaxWidth="900">
+                                <Border Padding="14"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource SurfaceElevated}"
+                                        BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="1">
+                                    <StackPanel Spacing="14">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimary}"/>
+                                        <ItemsControl ItemsSource="{Binding Questions}"
+                                                      IsEnabled="{Binding !IsAnswered}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type chat:QuestionPromptViewModel}">
+                                                    <StackPanel Spacing="4" Margin="0,5">
+                                                        <TextBlock Text="{Binding Header}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextTertiary}"/>
+                                                        <TextBlock Text="{Binding Question}"
+                                                                   TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextPrimary}"/>
+                                                        <ItemsControl ItemsSource="{Binding Options}"
+                                                                      IsVisible="{Binding ShowSingleOptions}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="{x:Type chat:QuestionOptionViewModel}">
+                                                                    <RadioButton Content="{Binding Display}"
+                                                                                 GroupName="{Binding GroupName}"
+                                                                                 IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <ItemsControl ItemsSource="{Binding Options}"
+                                                                      IsVisible="{Binding IsMultiple}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="{x:Type chat:QuestionOptionViewModel}">
+                                                                    <CheckBox Content="{Binding Display}"
+                                                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <Grid ColumnDefinitions="Auto,*"
+                                                              IsVisible="{Binding ShowCustomOption}"
+                                                              Margin="0,0,0,0">
+                                                            <RadioButton IsVisible="{Binding ShowCustomRadio}"
+                                                                         GroupName="{Binding CustomGroupName}"
+                                                                         IsChecked="{Binding IsCustomSelected, Mode=TwoWay}"
+                                                                         VerticalAlignment="Top"/>
+                                                            <CheckBox IsVisible="{Binding ShowCustomCheckBox}"
+                                                                      IsChecked="{Binding IsCustomSelected, Mode=TwoWay}"
+                                                                      VerticalAlignment="Top"/>
+                                                            <TextBox Grid.Column="1"
+                                                                     Text="{Binding CustomAnswer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                     PlaceholderText="Type your own answer (optional)"
+                                                                     Classes="chatInput"
+                                                                     VerticalContentAlignment="Center"
+                                                                     TextWrapping="Wrap"
+                                                                     Padding="0"
+                                                                     AcceptsReturn="True"
+                                                                     MinHeight="28"
+                                                                     HorizontalAlignment="Stretch"/>
+                                                        </Grid>
+                                                        <TextBox IsVisible="{Binding ShowStandaloneInput}"
+                                                                 Text="{Binding CustomAnswer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                 PlaceholderText="Type your own answer (optional)"
+                                                                 Classes="chatInput"
+                                                                 TextWrapping="Wrap"
+                                                                 Margin="0,0,0,5"
+                                                                 Padding="0"
+                                                                 AcceptsReturn="True"
+                                                                 MinHeight="28"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding AnswerSummary}"
+                                                   IsVisible="{Binding IsAnswered}"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextSecondary}"/>
+                                        <StackPanel Orientation="Horizontal"
+                                                    HorizontalAlignment="Right"
+                                                    Spacing="0"
+                                                    IsVisible="{Binding !IsAnswered}">
+                                            <Button Content="Cancel"
+                                                    Classes="cancelButton"
+                                                    Command="{Binding CancelCommand}"/>
+                                            <Button Content="Continue"
+                                                    Classes="sendButton"
+                                                    Command="{Binding SubmitCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type chat:ThinkChatMessage}">
                             <StackPanel Margin="6" Spacing="2" HorizontalAlignment="Left">
                                 <Border Padding="10" CornerRadius="8" Background="Transparent">
@@ -181,7 +276,7 @@
                                             <Svg Path="/Assets/Icons/google/loading.svg"/>
                                         </Viewbox>
                                         <TextBlock Text="Thinking"
-                                                   Foreground="{StaticResource TextPrimary}"/>
+                                                   Foreground="{DynamicResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -193,7 +288,7 @@
                                         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
                                             <Border Grid.Row="0" Grid.ColumnSpan="2" Background="Transparent" Cursor="Hand" Padding="6,2">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                    <TextBlock Text="{Binding ToolName}" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" FontSize="12"/>
+                                                    <TextBlock Text="{Binding ToolName}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" FontSize="12"/>
                                                     <Viewbox Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center">
                                                         <Svg Path="/Assets/Icons/google/chevron-down.svg"/>
                                                     </Viewbox>
@@ -201,9 +296,9 @@
                                             </Border>
                                             <Border Grid.Row="1" IsVisible="{Binding IsActivityExpanded}" Background="Transparent" Padding="12,8">
                                                 <StackPanel>
-                                                    <SelectableTextBlock Text="{Binding ActivityDetails}" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}" FontFamily="{StaticResource CodeFont}" FontSize="12"/>
-                                                    <Border IsVisible="{Binding HasActivityOutput}" BorderBrush="{StaticResource BorderTool}" BorderThickness="0,1,0,0" Margin="-12,8,-12,0" Padding="12,8,12,0">
-                                                        <SelectableTextBlock Text="{Binding ActivityOutput}" TextWrapping="Wrap" Foreground="{StaticResource TextTertiary}" FontFamily="{StaticResource CodeFont}" FontSize="12"/>
+                                                    <SelectableTextBlock Text="{Binding ActivityDetails}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
+                                                    <Border IsVisible="{Binding HasActivityOutput}" BorderBrush="{DynamicResource BorderTool}" BorderThickness="0,1,0,0" Margin="-12,8,-12,0" Padding="12,8,12,0">
+                                                        <SelectableTextBlock Text="{Binding ActivityOutput}" TextWrapping="Wrap" Foreground="{DynamicResource TextTertiary}" FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
                                                     </Border>
                                                 </StackPanel>
                                             </Border>
@@ -223,7 +318,7 @@
         </ScrollViewer>
 
         <Border Grid.Row="2"
-                BorderBrush="{StaticResource BorderSubtle}"
+                BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0,1,0,0">
             <Grid RowDefinitions="*, Auto">
                 <TextBox Grid.Row="0" x:Name="InputBox"
@@ -235,10 +330,11 @@
                          BorderBrush="Transparent"
                          Background="Transparent"
                          FocusAdorner="{x:Null}"
-                         PlaceholderForeground="{StaticResource TextMuted}"
+                         PlaceholderForeground="{DynamicResource TextMuted}"
+                         VerticalContentAlignment="Top"
                          TextWrapping="Wrap"
                          FontSize="12"
-                         FontFamily="{StaticResource CodeFont}"
+                         FontFamily="{DynamicResource CodeFont}"
                          PlaceholderText="Type your task..."
                          VerticalAlignment="Center"
                          MinHeight="80"
@@ -259,7 +355,7 @@
                         Margin="8"
                         Width="28"
                         Height="28">
-                    <Viewbox Width="14" Height="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Viewbox Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Svg Path="/Assets/Icons/google/send.svg"/>
                     </Viewbox>
                 </Button>
@@ -275,7 +371,7 @@
                         Height="28">
                     <Viewbox Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Path Data="M 0,0 L 10,0 L 10,10 L 0,10 Z"
-                              Fill="{StaticResource TextPrimary}" />
+                              Fill="{DynamicResource TextPrimary}" />
                     </Viewbox>
                 </Button>
             </Grid>
