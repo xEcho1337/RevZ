@@ -64,6 +64,7 @@ public partial class ChatSessionViewModel : ObservableObject
     public ChatSessionViewModel(AiClient ai)
     {
         Client = ai;
+        _selectedModel = string.IsNullOrWhiteSpace(ai.Model) ? null : ai.Model;
         Client.ActivityReported += OnAiActivity;
         Client.QuestionRequested = ShowQuestionsAsync;
         Messages.CollectionChanged += (_, _) =>

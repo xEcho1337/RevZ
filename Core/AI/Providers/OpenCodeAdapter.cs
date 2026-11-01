@@ -19,6 +19,7 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
     private readonly string _sessionId = $"ses_{Guid.NewGuid():N}";
     private readonly string _sessionAffinity = Guid.NewGuid().ToString("N");
     private string? _remoteSessionId;
+    private string? _remoteSessionModel;
 
     /// <summary>Called when OpenCode exposes a pending interactive form.</summary>
     public Func<AiQuestionRequest, Task<IReadOnlyDictionary<string, object?>?>>? QuestionRequested { get; set; }
@@ -156,7 +157,11 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
         await EnsureRevbroMcpAsync(cancellationToken);
 
         var (providerId, modelId) = SplitModel(model, "opencode");
-        if (string.IsNullOrWhiteSpace(_remoteSessionId))
+        // The OpenCode model is fixed when a remote session is created. When
+        // the user changes model in RevZ, start a fresh remote session instead
+        // of continuing to send prompts to the old model's session.
+        if (string.IsNullOrWhiteSpace(_remoteSessionId)
+            || !string.Equals(_remoteSessionModel, model, StringComparison.Ordinal))
         {
             var session = await PostJsonAsync<object, OpenCodeSessionResponse>("session", new
             {
@@ -164,6 +169,7 @@ public sealed class OpenCodeAdapter : ProviderHttpAdapter
                 location = new { directory = ResolveWorkspaceDirectory() }
             }, cancellationToken);
             _remoteSessionId = session.Data.Id;
+            _remoteSessionModel = model;
             if (string.IsNullOrWhiteSpace(_remoteSessionId))
                 throw new InvalidOperationException("OpenCode did not return a session id.");
         }
