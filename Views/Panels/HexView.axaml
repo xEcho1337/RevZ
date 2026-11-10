@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="using:RevZ.Views.Panels"
+             xmlns:hex="using:RevZ.ViewModels.Panels.Hex"
+             x:Class="RevZ.Views.Panels.HexView"
+             x:DataType="panels:HexView"
+             Background="{DynamicResource Third}">
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+        <Border Classes="top-panel" Padding="12,7">
+            <Grid RowDefinitions="Auto,Auto" RowSpacing="7">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock x:Name="FileLabel" Classes="hex-caption"
+                               Text="Hex" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <ToggleButton Grid.Column="1" x:Name="HeatmapButton" Classes="hex-option"
+                                  Content="Heatmap" Click="ToggleHeatmap"
+                                  ToolTip.Tip="Entropy heatmap - 256-byte blocks"/>
+                    <ToggleButton Grid.Column="2" x:Name="InspectButton" Classes="hex-option"
+                                  Content="Inspect" Click="ToggleInspector"
+                                  ToolTip.Tip="Interpret bytes as integers and floating-point values"/>
+                    <Button Grid.Column="3" Classes="small-button" Click="CopyHex"
+                            ToolTip.Tip="Copy selected bytes - Ctrl/Cmd+C">
+                        <Viewbox Width="16" Height="16"><Svg Path="/Assets/Icons/new/copy.svg"/></Viewbox>
+                    </Button>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="110,Auto,*,Auto" ColumnSpacing="6">
+                    <TextBox x:Name="OffsetInput" Classes="hex-input"
+                             PlaceholderText="Go to 0x..." KeyDown="OffsetKeyDown"
+                             ToolTip.Tip="File offset in hex - Enter to jump - Ctrl/Cmd+G"/>
+                    <ComboBox Grid.Column="1" x:Name="SearchMode" Classes="hex-search-mode"
+                              SelectedIndex="0" SelectionChanged="SearchModeChanged"
+                              ToolTip.Tip="Search as hex bytes (?? matches any byte) or UTF-8 text">
+                        <ComboBoxItem Content="Hex"/>
+                        <ComboBoxItem Content="UTF-8"/>
+                    </ComboBox>
+                    <TextBox Grid.Column="2" x:Name="SearchInput" Classes="hex-input"
+                             PlaceholderText="Find bytes..." KeyDown="SearchKeyDown" TextChanged="SearchChanged"
+                             ToolTip.Tip="Enter: next - Shift+Enter: previous - Hex example: 7F 45 ?? 46"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                        <Button Classes="small-button" Content="↑" Click="FindPrevious" ToolTip.Tip="Previous match - Shift+F3"/>
+                        <Button Classes="small-button" Content="↓" Click="FindNext" ToolTip.Tip="Next match - F3"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <panels:HexTableView x:Name="HexTable" Grid.Row="1">
+            <panels:HexTableView.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Copy hex" InputGesture="Ctrl+C" Click="CopyHex"/>
+                    <MenuItem Header="Copy text (UTF-8)" Click="CopyText"/>
+                    <MenuItem Header="Copy offset" Click="CopyOffset"/>
+                    <Separator/>
+                    <MenuItem Header="Select all" Click="SelectAll"/>
+                </ContextMenu>
+            </panels:HexTableView.ContextMenu>
+        </panels:HexTableView>
+
+        <Border Grid.Row="2" x:Name="InspectorPanel" Classes="bottom-panel"
+                Background="{DynamicResource Secondary}" Padding="12,8" IsVisible="False">
+            <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="InspectorOffset" Classes="hex-caption" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" x:Name="EndianButton" Classes="hex-endian"
+                            Content="Little endian" Click="ToggleEndian" ToolTip.Tip="Switch byte order"/>
+                </Grid>
+                <ItemsControl Grid.Row="1" x:Name="InspectorValues">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="hex:HexInspectorValue">
+                            <StackPanel Margin="0,3,12,3" Spacing="2">
+                                <TextBlock Text="{Binding Label}" Classes="hex-caption" FontSize="10"/>
+                                <TextBlock Text="{Binding Value}" ToolTip.Tip="{Binding Value}"
+                                           FontFamily="{DynamicResource CodeFont}" FontSize="12"
+                                           Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Classes="bottom-panel" Padding="12,5">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="SelectionStatus" Classes="hex-caption" Text="No file loaded"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" x:Name="MessageLabel" Classes="hex-caption" Text="Read only"
+                           MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

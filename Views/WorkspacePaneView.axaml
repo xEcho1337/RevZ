@@ -152,10 +152,7 @@
             </Border>
             <Border IsVisible="{Binding IsHexSelected}"
                     Background="{DynamicResource Third}">
-                <TextBlock Text="Hex view"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextMuted}"/>
+                <panels:HexView x:Name="HexView"/>
             </Border>
             <Border IsVisible="{Binding IsStackSelected}"
                     Background="{DynamicResource Third}">

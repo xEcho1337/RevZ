@@ -21,6 +21,7 @@ using RevZ.Core.AI.MCP;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Elf;
 using RevZ.Core.Elf.Parser;
+using RevZ.Core.Hex;
 using RevZ.Core.Utils;
 using RevZ.Config;
 using RevZ.Theme;
@@ -94,6 +95,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _configurationReady;
     private readonly List<WorkspacePaneView> _workspacePanes = [];
     private IReadOnlyList<DisassemblyEntry>? _disassemblyItems;
+    private HexDocument? _hexDocument;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -683,6 +685,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_decompiler is not null)
         {
             newPane.SetDecompiler(_decompiler, InvertConditionals, TextWrapping);
+            if (_hexDocument is not null)
+                newPane.SetHexDocument(_hexDocument);
             if (_disassemblyItems is not null)
                 newPane.SetDisassemblyItems(_disassemblyItems);
         }
@@ -851,8 +855,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task SetDecompilerAsync(Decompiler decompiler)
     {
+        var hexDocument = await HexDocument.LoadAsync(decompiler.File);
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
+        _hexDocument = hexDocument;
         RevZTools.SetDecompiler(decompiler);
         foreach (var pane in _workspacePanes)
             pane.SetDecompilerOptions(InvertConditionals, TextWrapping);
@@ -922,6 +928,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             await pane.SetDisassemblyItemsIncrementallyAsync(disassemblyItems);
             pane.SetDecompiler(decompiler, InvertConditionals, TextWrapping);
+            pane.SetHexDocument(hexDocument);
         }
     }
 
@@ -939,7 +946,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (node.Payload is FunctionItem item)
         {
             foreach (var pane in _workspacePanes)
+            {
                 pane.ShowFunction(item.Name);
+                pane.ShowHexAddress(item.Address);
+            }
         }
     }
 

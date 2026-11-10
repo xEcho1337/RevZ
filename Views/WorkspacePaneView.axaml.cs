@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Interactivity;
 using RevZ.Core;
 using RevZ.Core.Decompilation;
+using RevZ.Core.Hex;
 using RevZ.Views.Panels;
 
 namespace RevZ.Views;
@@ -84,6 +85,9 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
         DecompilerView.TextWrapping = textWrapping;
     }
 
+    public void SetHexDocument(HexDocument document)
+        => HexView.SetDocument(document);
+
     public Task SetDisassemblyItemsIncrementallyAsync(IReadOnlyList<DisassemblyEntry> items)
         => DisassemblyView.SetItemsIncrementallyAsync(items);
 
@@ -101,6 +105,9 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
         DisassemblyView.ScrollToFunction(name);
         DecompilerView.ShowFunction(name);
     }
+
+    public void ShowHexAddress(ulong address)
+        => HexView.GoToAddress(address);
 
     public void BeginRename()
         => DecompilerView.BeginRename();
