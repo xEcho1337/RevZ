@@ -8,6 +8,10 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
+    <Style Selector="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"></Setter>
+    </Style>
+    
     <Style Selector="TextBlock.hex-caption">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>

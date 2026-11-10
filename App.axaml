@@ -13,19 +13,20 @@
                          <ResourceInclude Source="avares://RevZ/Styles/Colors.axaml"/>
                      </ResourceDictionary.MergedDictionaries>
 
-                 <FontFamily x:Key="CodeFont">avares://RevZ/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                     <FontFamily x:Key="CodeFont">avares://RevZ/Assets/Fonts/Code/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+                     <FontFamily x:Key="NormalFont">avares://RevZ/Assets/Fonts/Normal/GoogleSans-Regular.ttf#Google Sans</FontFamily>
 
-                 <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
-                     <TextBlock Text="{Binding Name}"
-                                Foreground="{StaticResource CodeRegister}"
-                                VerticalAlignment="Center"/>
-                 </DataTemplate>
+                     <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
+                         <TextBlock Text="{Binding Name}"
+                                    Foreground="{StaticResource CodeRegister}"
+                                    VerticalAlignment="Center"/>
+                     </DataTemplate>
 
-                 <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
-                     <TextBlock Text="{Binding Value}"
-                                Foreground="{StaticResource CodeImmediate}"
-                                VerticalAlignment="Center"/>
-                 </DataTemplate>
+                     <DataTemplate x:Key="ImmediateTemplate" DataType="core:ImmediateOperand">
+                         <TextBlock Text="{Binding Value}"
+                                    Foreground="{StaticResource CodeImmediate}"
+                                    VerticalAlignment="Center"/>
+                     </DataTemplate>
                  </ResourceDictionary>
              </Application.Resources>
              <Application.DataTemplates>
