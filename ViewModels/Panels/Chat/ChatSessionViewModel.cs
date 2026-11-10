@@ -443,6 +443,8 @@ public sealed class ToolCallChatMessage : ChatMessage
         }
     }
 
+    public string FormattedMessage => $"Ran {ToolName}";
+
     public string ActivityDetails { get; set; } = string.Empty;
     public string ActivityOutput { get; set; } = string.Empty;
     public bool HasActivityDetails => !string.IsNullOrWhiteSpace(ActivityDetails) && ActivityDetails.Trim() != "{}";

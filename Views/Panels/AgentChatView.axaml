@@ -301,7 +301,7 @@
                                     <StackPanel Spacing="6">
                                         <Button Classes="tool-card-header" Click="ToggleToolActivity" HorizontalContentAlignment="Stretch">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                <TextBlock Text="{Binding ToolName}" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding FormattedMessage}" FontWeight="Bold"/>
                                                 <Viewbox Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center">
                                                     <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
                                                 </Viewbox>
