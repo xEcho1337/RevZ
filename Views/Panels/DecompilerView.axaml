@@ -41,12 +41,12 @@
                                                MaxWidth="160"
                                                TextTrimming="CharacterEllipsis" />
 
-                                    <Button Classes="tab-close"
+                                    <Button Classes="small-button close-button"
                                             Margin="8,0,0,0"
                                             Tag="{Binding}"
                                             Click="CloseTab_Click">
-                                        <Viewbox Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/close.svg"/>
+                                        <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                            <Svg Path="/Assets/Icons/new/cancel.svg"/>
                                         </Viewbox>
                                     </Button>
                                 </StackPanel>

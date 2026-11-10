@@ -8,7 +8,9 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -62,10 +64,10 @@ public sealed class TreeNode : INotifyPropertyChanged
     public string IconPath =>
         Kind switch
         {
-            NodeKind.Challenge => "/Assets/Icons/google/code.svg",
-            NodeKind.Section => "/Assets/Icons/google/folder.svg",
-            NodeKind.Function => "/Assets/Icons/google/braces.svg",
-            _ => "/Assets/Icons/google/help.svg"
+            NodeKind.Challenge => "/Assets/Icons/new/code.svg",
+            NodeKind.Section => "/Assets/Icons/new/folder.svg",
+            NodeKind.Function => "/Assets/Icons/new/braces.svg",
+            _ => "/Assets/Icons/new/code.svg"
         };
 
     public ObservableCollection<TreeNode> Children { get; } = [];
@@ -90,6 +92,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private MenuItem? _fallbackUiThemeMenu;
     private MenuItem? _fallbackSyntaxThemeMenu;
     private bool _configurationReady;
+    private readonly List<WorkspacePaneView> _workspacePanes = [];
+    private IReadOnlyList<DisassemblyEntry>? _disassemblyItems;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -104,8 +108,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (field == value) return;
             field = value;
-            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
-                view.InvertConditionals = value;
+            foreach (var pane in _workspacePanes)
+                pane.SetDecompilerOptions(value, TextWrapping);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InvertConditionals)));
             SaveConfiguration();
         }
@@ -118,8 +122,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (field == value) return;
             field = value;
-            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
-                view.TextWrapping = value;
+            foreach (var pane in _workspacePanes)
+                pane.SetDecompilerOptions(InvertConditionals, value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextWrapping)));
             SaveConfiguration();
         }
@@ -178,32 +182,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    public bool IsDisassemblyOpen
-    {
-        get;
-        set
-        {
-            if (field == value) return;
-            field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDisassemblyOpen)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
-            FirePanelStateChanged();
-        }
-    }
-
-    public bool IsDecompilerOpen
-    {
-        get;
-        set
-        {
-            if (field == value) return;
-            field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDecompilerOpen)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreDisassemblyAndDecompilerOpen)));
-            FirePanelStateChanged();
-        }
-    }
-
     public bool IsAgentOpen
     {
         get;
@@ -218,10 +196,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     } = true;
 
-    public bool AnyPanelOpen => IsFunctionsOpen || IsDisassemblyOpen || IsDecompilerOpen || IsAgentOpen;
+    public bool AnyPanelOpen => IsFunctionsOpen || IsAgentOpen || _workspacePanes.Count > 0;
     public bool IsWorkSpaceOpen => HasFileLoaded;
     public bool IsWelcomeOpen => !HasFileLoaded;
-    public bool AreDisassemblyAndDecompilerOpen => IsDisassemblyOpen && IsDecompilerOpen;
 
     private double _savedFunctionsWidth = 250;
     private double _savedAgentWidth = 350;
@@ -252,6 +229,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        _workspacePanes.Add(InitialWorkspacePane);
+        InitialWorkspacePane.SplitRequested += WorkspacePane_SplitRequested;
+        InitialWorkspacePane.CloseRequested += WorkspacePane_CloseRequested;
+        InitialWorkspacePane.SetCanClosePane(false);
         if (!IsMac)
             AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
@@ -331,8 +312,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (this.FindControl<Panels.DecompilerView>("DecompilerView") is { } view)
-                view.RefreshFunction(functionName);
+            foreach (var pane in _workspacePanes)
+                pane.RefreshFunction(functionName);
         });
     }
 
@@ -343,9 +324,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (_decompiler is null)
                 return;
 
-            DecompilerView.RenameFunction(oldName, newName);
+            foreach (var pane in _workspacePanes)
+                pane.RenameFunction(oldName, newName);
             RenameFunctionTreeNode(oldName, newName);
-            DisassemblyView.SetItems(BuildDisassemblyEntries(_decompiler));
+            _disassemblyItems = BuildDisassemblyEntries(_decompiler);
+            foreach (var pane in _workspacePanes)
+                pane.SetDisassemblyItems(_disassemblyItems);
         });
     }
 
@@ -600,11 +584,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         foreach (var (oldName, newName) in _decompiler.ApplyFunctionNaming(ConfigManager.CurrentConfig.FunctionNaming))
         {
-            DecompilerView.RenameFunction(oldName, newName);
+            foreach (var pane in _workspacePanes)
+                pane.RenameFunction(oldName, newName);
             RenameFunctionTreeNode(oldName, newName);
         }
 
-        DisassemblyView.SetItems(BuildDisassemblyEntries(_decompiler));
+        _disassemblyItems = BuildDisassemblyEntries(_decompiler);
+        foreach (var pane in _workspacePanes)
+            pane.SetDisassemblyItems(_disassemblyItems);
     }
 
     private void FallbackAppSettings_OnClick(object? sender, RoutedEventArgs e)
@@ -683,6 +670,76 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsAgentOpen = !IsAgentOpen;
     }
 
+    private void WorkspacePane_SplitRequested(object? sender, EventArgs e)
+    {
+        if (sender is not WorkspacePaneView sourcePane)
+            return;
+
+        var newPane = new WorkspacePaneView();
+        newPane.SplitRequested += WorkspacePane_SplitRequested;
+        newPane.CloseRequested += WorkspacePane_CloseRequested;
+        _workspacePanes.Add(newPane);
+
+        if (_decompiler is not null)
+        {
+            newPane.SetDecompiler(_decompiler, InvertConditionals, TextWrapping);
+            if (_disassemblyItems is not null)
+                newPane.SetDisassemblyItems(_disassemblyItems);
+        }
+
+        newPane.SelectViewKind(sourcePane.SelectedView == WorkspaceViewKind.Disassembly
+            ? WorkspaceViewKind.Decompiler
+            : WorkspaceViewKind.Disassembly);
+
+        RebuildWorkspacePaneLayout();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
+    }
+
+    private void WorkspacePane_CloseRequested(object? sender, EventArgs e)
+    {
+        if (sender is not WorkspacePaneView pane || _workspacePanes.Count <= 1)
+            return;
+
+        pane.SplitRequested -= WorkspacePane_SplitRequested;
+        pane.CloseRequested -= WorkspacePane_CloseRequested;
+        _workspacePanes.Remove(pane);
+        RebuildWorkspacePaneLayout();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
+    }
+
+    private void RebuildWorkspacePaneLayout()
+    {
+        WorkspacePanesGrid.Children.Clear();
+        WorkspacePanesGrid.ColumnDefinitions.Clear();
+
+        for (var index = 0; index < _workspacePanes.Count; index++)
+        {
+            WorkspacePanesGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var pane = _workspacePanes[index];
+            pane.SetCanClosePane(_workspacePanes.Count > 1);
+            Grid.SetColumn(pane, index * 2);
+            WorkspacePanesGrid.Children.Add(pane);
+
+            if (index >= _workspacePanes.Count - 1)
+                continue;
+
+            WorkspacePanesGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(4)));
+            var splitter = new GridSplitter
+            {
+                Width = 4,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                Background = Brushes.Transparent,
+                ResizeDirection = GridResizeDirection.Columns
+            };
+            Grid.SetColumn(splitter, index * 2 + 1);
+            WorkspacePanesGrid.Children.Add(splitter);
+
+            var divider = new Border { Classes = { "workspace-divider" } };
+            Grid.SetColumn(divider, index * 2 + 1);
+            WorkspacePanesGrid.Children.Add(divider);
+        }
+    }
+
     public async void OpenFile()
     {
         var path = await FileUtils.OpenFileAsync();
@@ -748,7 +805,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         IsWorkspaceLoading = true;
         TitleBarText = $"RevZ — {file.Path}";
-        ShowAllPanels();
+        ShowWorkspacePanels();
         HasFileLoaded = true;
 
         try
@@ -776,23 +833,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void ShowAllPanels()
+    private void ShowWorkspacePanels()
     {
         IsFunctionsOpen = true;
-        IsDisassemblyOpen = true;
-        IsDecompilerOpen = true;
+        foreach (var pane in _workspacePanes)
+            pane.ResetTabs();
     }
     
     private void RenameSymbol_OnClick(object? sender, EventArgs e) => RequestRename();
     private void FallbackRenameSymbol_OnClick(object? sender, RoutedEventArgs e) => RequestRename();
-    private void RequestRename() => Dispatcher.UIThread.Post(() => DecompilerView.BeginRename(), DispatcherPriority.Background);
+    private void RequestRename()
+        => Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var pane in _workspacePanes)
+                pane.BeginRename();
+        }, DispatcherPriority.Background);
 
     private async Task SetDecompilerAsync(Decompiler decompiler)
     {
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
         RevZTools.SetDecompiler(decompiler);
-        DecompilerView.InvertConditionals = InvertConditionals;
+        foreach (var pane in _workspacePanes)
+            pane.SetDecompilerOptions(InvertConditionals, TextWrapping);
 
         var rootNode = new TreeNode
         {
@@ -854,8 +917,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         var disassemblyItems = await Task.Run(() => BuildDisassemblyEntries(decompiler));
-        await DisassemblyView.SetItemsIncrementallyAsync(disassemblyItems);
-        DecompilerView.SetDecompiler(decompiler);
+        _disassemblyItems = disassemblyItems;
+        foreach (var pane in _workspacePanes)
+        {
+            await pane.SetDisassemblyItemsIncrementallyAsync(disassemblyItems);
+            pane.SetDecompiler(decompiler, InvertConditionals, TextWrapping);
+        }
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)
@@ -871,8 +938,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (node.Payload is FunctionItem item)
         {
-            DisassemblyView.ScrollToFunction(item.Name);
-            DecompilerView.ShowFunction(item.Name);
+            foreach (var pane in _workspacePanes)
+                pane.ShowFunction(item.Name);
         }
     }
 

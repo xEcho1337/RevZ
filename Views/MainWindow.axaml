@@ -41,8 +41,8 @@
                 <NativeMenu>
                     <NativeMenuItem Header="Theme">
                         <NativeMenu>
-                            <NativeMenuItem Header="UI theme" Menu="{StaticResource UiThemeMenu}" />
-                            <NativeMenuItem Header="Decompiler theme" Menu="{StaticResource SyntaxThemeMenu}" />
+                            <NativeMenuItem Header="UI theme" Menu="{DynamicResource UiThemeMenu}" />
+                            <NativeMenuItem Header="Decompiler theme" Menu="{DynamicResource SyntaxThemeMenu}" />
                         </NativeMenu>
                     </NativeMenuItem>
                 </NativeMenu>
@@ -53,10 +53,10 @@
     <Border x:Name="WindowChrome" 
             ClipToBounds="True"
             BorderThickness="0" 
-            Background="{StaticResource AppBackground}">
+            Background="{DynamicResource AppBackground}">
         <Panel>
             <DockPanel LastChildFill="True">
-                <Grid RowDefinitions="32,Auto,*,32">
+                <Grid RowDefinitions="32,*,32">
                     
                     <!-- Shared Title Bar -->
                     <Border x:Name="CustomTitleBar"
@@ -117,7 +117,7 @@
                         <TextBlock Grid.Column="1"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextPrimary}"
+                                   Foreground="{DynamicResource TextPrimary}"
                                    FontSize="12"
                                    Text="{Binding TitleBarText}"/>
     
@@ -129,7 +129,7 @@
                                 <Path Data="M 0,8 L 8,8"
                                       Width="10"
                                       Height="1"
-                                      Stroke="{StaticResource TextPrimary}"
+                                      Stroke="{DynamicResource TextPrimary}"
                                       StrokeThickness="1.8"
                                       Stretch="Fill"
                                       HorizontalAlignment="Center"
@@ -140,7 +140,7 @@
                                 <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
                                       Width="10"
                                       Height="10"
-                                      Stroke="{StaticResource TextPrimary}"
+                                      Stroke="{DynamicResource TextPrimary}"
                                       StrokeThickness="1.8"
                                       Stretch="Fill"
                                       HorizontalAlignment="Center"
@@ -152,7 +152,7 @@
                                 <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
                                       Width="10"
                                       Height="10"
-                                      Stroke="{StaticResource TextPrimary}"
+                                      Stroke="{DynamicResource TextPrimary}"
                                       StrokeThickness="1.8"
                                       Stretch="Fill"
                                       HorizontalAlignment="Center"
@@ -163,30 +163,8 @@
                         </Grid>
                     </Border>
     
-                    <!-- Search Bar (only with file) -->
-                    <Border Grid.Row="1"
-                        Classes="top-panel"
-                        Height="40"
-                        Background="{StaticResource Secondary}"
-                        IsVisible="{Binding IsWorkSpaceOpen}">
-                        <StackPanel Margin="10" Spacing="10" Orientation="Horizontal">
-                            <TextBox Width="300"
-                                     PlaceholderText="Search a symbol, string, address..."
-                                     Cursor="Ibeam"
-                                     Classes="chat-input"
-                                     PlaceholderForeground="WhiteSmoke"
-                                     MaxLines="1">
-                                <TextBox.InnerLeftContent>
-                                    <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/search.svg"/>
-                                    </Viewbox>
-                                </TextBox.InnerLeftContent>
-                            </TextBox>
-                        </StackPanel>
-                    </Border>
-    
                     <!-- Content Area -->
-                    <Grid x:Name="ContentGrid" Grid.Row="2" Background="{StaticResource AppBackground}" DragDrop.AllowDrop="True">
+                    <Grid x:Name="ContentGrid" Grid.Row="1" Background="{DynamicResource AppBackground}" DragDrop.AllowDrop="True">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{Binding FunctionsColWidth}" 
                                               MinWidth="{Binding FunctionsPanelMinWidth}"/>
@@ -201,17 +179,43 @@
                                 Classes="right-panel"
                                 MinWidth="180">
                             
-                            <Grid Background="{StaticResource Secondary}" ColumnDefinitions="*">
-                                <TextBlock Grid.Column="0" 
+                            <Grid Background="{DynamicResource Secondary}"
+                                  RowDefinitions="Auto, *"
+                                  ColumnDefinitions="*">
+                                
+                                <TextBlock Grid.RowSpan="2" Grid.Column="0" 
                                            IsVisible="{Binding !IsWorkSpaceOpen}" 
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            TextAlignment="Center"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            Margin="20"
-                                           Text="Open a binary or drag and drop"
-                                           TextWrapping="Wrap"></TextBlock>
+                                           Text="Open a binary"
+                                           TextWrapping="Wrap"/>
                                 
-                                <TreeView Grid.Column="0" 
+                                <!-- Search Bar -->
+                                <Border Grid.Row="0"
+                                        Height="40"
+                                        Margin="5"
+                                        Background="{DynamicResource Secondary}"
+                                        IsVisible="{Binding IsWorkSpaceOpen}">
+                                    <Grid Margin="10">
+                                        <TextBox Classes="subtle-input"
+                                                 HorizontalAlignment="Stretch"
+                                                 PlaceholderText="Filter symbols"
+                                                 Cursor="Ibeam"
+                                                 PlaceholderForeground="WhiteSmoke"
+                                                 MaxLines="1">
+                                            <TextBox.InnerLeftContent>
+                                                <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
+                                                    <Svg Path="/Assets/Icons/new/filter.svg"/>
+                                                </Viewbox>
+                                            </TextBox.InnerLeftContent>
+                                        </TextBox>
+                                    </Grid>
+                                </Border>
+                                
+                                <TreeView Grid.Row="1" Grid.Column="0" 
                                           IsVisible="{Binding IsWorkSpaceOpen}" 
                                           x:Name="FunctionsTree"
                                           Background="Transparent"
@@ -233,7 +237,7 @@
                                                 </Viewbox>
                                                 <TextBlock Text="{Binding Name}"
                                                            FontSize="14"
-                                                           Foreground="{StaticResource TextPrimary}"
+                                                           Foreground="{DynamicResource TextPrimary}"
                                                            TextTrimming="CharacterEllipsis"
                                                            VerticalAlignment="Center"/>
                                             </StackPanel>
@@ -243,38 +247,16 @@
                             </Grid>
                         </Border>
 
-                        <!-- Center: WelcomeView (no file) OR Disassembly|Decompiler (file) (Col 1) -->
+                        <!-- Center: WelcomeView (no file) OR split workspace panes (file) (Col 1) -->
                         <views:WelcomeView Grid.Column="1"
                                            IsVisible="{Binding IsWelcomeOpen}"/>
 
-                        <Grid Grid.Column="1" 
+                        <Grid Grid.Column="1"
                               IsVisible="{Binding IsWorkSpaceOpen}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="100"/>
-                                <ColumnDefinition Width="*" MinWidth="100"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0"
-                                    MinWidth="100"
-                                    IsVisible="{Binding IsWorkSpaceOpen}">
-                                <panels:DisassemblyView x:Name="DisassemblyView"/>
-                            </Border>
-                            
-                            <Border Grid.Column="1"
-                                    MinWidth="100"
-                                    BorderBrush="{StaticResource BorderSubtle}"
-                                    BorderThickness="1,0,0,0"
-                                    IsVisible="{Binding IsWorkSpaceOpen}">
-                                <panels:DecompilerView x:Name="DecompilerView"/>
-                            </Border>
-
-                            <GridSplitter Grid.Column="1"
-                                          Width="4"
-                                          HorizontalAlignment="Left"
-                                          Background="Transparent"
-                                          ResizeDirection="Columns"
-                                          IsVisible="{Binding IsWorkSpaceOpen}"/>
-
+                            <Grid x:Name="WorkspacePanesGrid"
+                                  ColumnDefinitions="*">
+                                <views:WorkspacePaneView x:Name="InitialWorkspacePane"/>
+                            </Grid>
                         </Grid>
                         
                         <!-- Splitter 1 -->
@@ -287,7 +269,7 @@
 
                         <!-- Agent Panel (Col 2) -->
                         <Border Grid.Column="2"
-                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
                                 BorderThickness="1,0,0,0"
                                 MinWidth="200"
                                 IsVisible="{Binding IsAgentOpen}">
@@ -302,6 +284,7 @@
                                       ResizeDirection="Columns"
                                       IsVisible="{Binding IsAgentOpen}"/>
 
+                        <!-- Decompiling progress bar -->
                         <Border Grid.Column="0"
                                 Grid.ColumnSpan="3"
                                 ZIndex="100"
@@ -311,8 +294,8 @@
                                 VerticalAlignment="Stretch">
                             <Border HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Background="{StaticResource SurfaceElevated}"
-                                    BorderBrush="{StaticResource BorderSubtle}"
+                                    Background="{DynamicResource SurfaceElevated}"
+                                    BorderBrush="{DynamicResource BorderSubtle}"
                                     BorderThickness="1"
                                     CornerRadius="8"
                                     Padding="24,18">
@@ -322,7 +305,7 @@
                                                  IsIndeterminate="True"/>
                                     <TextBlock Text="Decompiling…"
                                                HorizontalAlignment="Center"
-                                               Foreground="{StaticResource TextPrimary}"
+                                               Foreground="{DynamicResource TextPrimary}"
                                                FontSize="13"/>
                                 </StackPanel>
                             </Border>
@@ -331,7 +314,7 @@
     
                     <!-- Bottom Toolbar -->
                     <Border x:Name="BottomToolsBar"
-                            Grid.Row="3"
+                            Grid.Row="2"
                             Background="Transparent"
                             Classes="bottom-panel"
                             PointerPressed="Header_OnPointerPressed">
@@ -344,7 +327,7 @@
                                 <Button Classes="small-button"
                                         Click="ToggleFunctionsPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/braces.svg"/>
+                                        <Svg Path="/Assets/Icons/new/braces.svg"/>
                                     </Viewbox>
                                 </Button>
                             </StackPanel>
@@ -357,7 +340,7 @@
                                 <Button Classes="small-button"
                                         Click="ToggleAgentPanel">
                                     <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                        <Svg Path="/Assets/Icons/google/ai.svg"/>
+                                        <Svg Path="/Assets/Icons/new/sparkle.svg"/>
                                     </Viewbox>
                                 </Button>
                             </StackPanel>

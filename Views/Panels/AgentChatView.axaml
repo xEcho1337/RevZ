@@ -17,12 +17,20 @@
 
     <Grid RowDefinitions="Auto, *, Auto">
         <Border Grid.Row="0"
+                Height="42"
                 BorderBrush="{DynamicResource TabBorder}"
                 BorderThickness="0,0,0,1"
                 Background="{DynamicResource Third}">
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <ScrollViewer x:Name="TabsScroll" Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="TabsList" ItemsSource="{Binding Sessions}">
+            <Grid ColumnDefinitions="*,Auto,Auto"
+                  Height="34"
+                  VerticalAlignment="Center"
+                  Margin="0,0,5,0">
+                <ScrollViewer x:Name="TabsScroll"
+                              Grid.Column="0"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="TabsList"
+                                  ItemsSource="{Binding Sessions}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal"/>
@@ -36,7 +44,7 @@
                                         PointerPressed="SelectChatSession">
                                     <StackPanel Orientation="Horizontal"
                                                 Margin="12,0,8,0"
-                                                Height="30"
+                                                Height="34"
                                                 VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}"
                                                    Foreground="{DynamicResource TextPrimary}"
@@ -44,13 +52,13 @@
                                                    VerticalAlignment="Center"
                                                    MaxWidth="160"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <Button Classes="tab-close"
+                                        <Button Classes="small-button close-button"
                                                 Margin="8,0,0,0"
                                                 Tag="{Binding}"
                                                 Click="CloseChatSession">
-                                            <Viewbox Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/close.svg"/>
-                                        </Viewbox>
+                                            <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                                <Svg Path="/Assets/Icons/new/cancel.svg"/>
+                                            </Viewbox>
                                         </Button>
                                     </StackPanel>
                                 </Border>
@@ -59,19 +67,19 @@
                     </ItemsControl>
                 </ScrollViewer>
                 <Button Grid.Column="1"
-                        Classes="chat-action"
+                        Classes="small-button"
                         ToolTip.Tip="New chat"
                         Click="CreateChat">
                     <Viewbox Width="16" Height="16" Stretch="Uniform">
-                        <Svg Path="/Assets/Icons/google/plus.svg"/>
+                        <Svg Path="/Assets/Icons/new/add.svg"/>
                     </Viewbox>
                 </Button>
                 <Button Grid.Column="2"
-                        Classes="chat-action"
+                        Classes="small-button"
                         ToolTip.Tip="All chats"
                         Click="ShowChatList">
                     <Viewbox Width="16" Height="16" Stretch="Uniform">
-                        <Svg Path="/Assets/Icons/google/menu.svg"/>
+                        <Svg Path="/Assets/Icons/new/layers.svg"/>
                     </Viewbox>
                 </Button>
             </Grid>
@@ -136,10 +144,10 @@
                                         HorizontalAlignment="Right">
                                     <Panel>
                                         <Viewbox Classes="icon-copy" Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/copy.svg"/>
+                                            <Svg Path="/Assets/Icons/new/copy.svg"/>
                                         </Viewbox>
                                         <Viewbox Classes="icon-check" Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/check.svg"/>
+                                            <Svg Path="/Assets/Icons/new/checkmark.svg"/>
                                         </Viewbox>
                                     </Panel>
                                 </Button>
@@ -161,10 +169,10 @@
                                         Margin="5,0,0,0">
                                     <Panel>
                                         <Viewbox Classes="icon-copy" Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/copy.svg"/>
+                                            <Svg Path="/Assets/Icons/new/copy.svg"/>
                                         </Viewbox>
                                         <Viewbox Classes="icon-check" Width="14" Height="14" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/google/check.svg"/>
+                                            <Svg Path="/Assets/Icons/new/checkmark.svg"/>
                                         </Viewbox>
                                     </Panel>
                                 </Button>
@@ -275,7 +283,7 @@
                                                  RenderTransformOrigin="0.5,0.5"
                                                  AttachedToVisualTree="LoadingIconAttached"
                                                  DetachedFromVisualTree="LoadingIconDetached">
-                                            <Svg Path="/Assets/Icons/google/loading.svg"/>
+                                            <Svg Path="/Assets/Icons/new/loading.svg"/>
                                         </Viewbox>
                                         <TextBlock Text="Thinking"
                                                    Foreground="{DynamicResource TextPrimary}"/>
@@ -292,7 +300,7 @@
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                                     <TextBlock Text="{Binding ToolName}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" FontSize="12"/>
                                                     <Viewbox Grid.Column="1" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center">
-                                                        <Svg Path="/Assets/Icons/google/chevron-down.svg"/>
+                                                        <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
                                                     </Viewbox>
                                                 </Grid>
                                             </Border>
@@ -358,7 +366,7 @@
                         Width="28"
                         Height="28">
                     <Viewbox Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Svg Path="/Assets/Icons/google/send.svg"/>
+                        <Svg Path="/Assets/Icons/new/arrow-up.svg"/>
                     </Viewbox>
                 </Button>
                 <Button Grid.Row="1"

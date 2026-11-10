@@ -1,4 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector=":is(Button)">
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
     <Style Selector="ScrollBar">
         <Setter Property="AllowAutoHide" Value="False"/>
         <Setter Property="MinWidth" Value="0"/>
@@ -55,6 +59,22 @@
     <Style Selector="ScrollBar /template/ Thumb:pressed /template/ Border">
         <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
     </Style>
+    
+    <Style Selector="TextBox.subtle-input">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+
+    <Style Selector="TextBox.chat-input:pointerover,
+                   TextBox.chat-input:focus,
+                   TextBox.chat-input:focus-visible,
+                   TextBox.chat-input:pressed">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
 
     <Style Selector="TextBox.chat-input">
         <Setter Property="Background" Value="Transparent"/>
@@ -110,36 +130,22 @@
         <Setter Property="BorderBrush" Value="{DynamicResource TabBorder}"/>
         <Setter Property="BorderThickness" Value="1,1,1,0"/>
         <Setter Property="Margin" Value="-1"/>
-        <Setter Property="Height" Value="32"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="MinHeight" Value="34"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
         <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-
-    <Style Selector="Button.tab-close">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-
-    <Style Selector="Button.tab-close:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SurfaceCloseHover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-    </Style>
-
-    <Style Selector="Button.tab-close:pointerover Path">
-        <Setter Property="Stroke" Value="{DynamicResource TextPrimary}"/>
     </Style>
 
     <Style Selector="Border.top-panel">
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <Style Selector="Border.workspace-divider">
+        <Setter Property="Background" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
 
     <Style Selector="Border.bottom-panel">
@@ -220,9 +226,14 @@
     <Style Selector="Button.small-button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="5,0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
         <Setter Property="Height" Value="24" />
         <Setter Property="Width" Value="24" />
         <Setter Property="CornerRadius" Value="5" />
@@ -232,7 +243,43 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
     </Style>
 
-    <Style Selector="Button.close-button:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.small-button:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
+    </Style>
+
+    <Style Selector="ToggleButton.workspace-switcher">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ToggleButton.workspace-switcher:pointerover">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style Selector="ToggleButton.workspace-switcher:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style Selector="ToggleButton.workspace-switcher:checked">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="ToggleButton.workspace-switcher:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Button.close-button:pointerover /template/ ContentPresenter,
+                   Button.close-button:pressed /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Danger}" />
     </Style>
 
@@ -346,20 +393,6 @@
 
     <Style Selector="Button.tool-card:pointerover">
         <Setter Property="Background" Value="Transparent" />
-    </Style>
-
-    <Style Selector="Button.chat-action">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="4,4" />
-        <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
-        <Setter Property="FontSize" Value="14" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-
-    <Style Selector="Button.chat-action:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SurfaceHoverStrong}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 
     <Style Selector="Button.copy-button">

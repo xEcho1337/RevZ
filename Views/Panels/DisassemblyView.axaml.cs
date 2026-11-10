@@ -231,7 +231,7 @@ public partial class DisassemblyView : UserControl
 
     private void OnDisassemblyListAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (_pendingItems != null)
+        if (DisassemblyList is not null && _pendingItems != null)
             DisassemblyList.ItemsSource = _pendingItems;
 
         Dispatcher.UIThread.Post(FindScrollViewer);
@@ -251,8 +251,10 @@ public partial class DisassemblyView : UserControl
     
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (ReferenceEquals(DisassemblyList, sender))
-            DisassemblyList = null;
+        if (_scrollViewer is not null)
+            _scrollViewer.ScrollChanged -= OnScrollChanged;
+
+        _scrollViewer = null;
     }
     
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)

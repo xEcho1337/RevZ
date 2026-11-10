@@ -13,7 +13,7 @@
                            Text="Choose a theme"
                            TextTrimming="CharacterEllipsis"/>
                 <Viewbox Grid.Column="1" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center">
-                    <Svg Path="/Assets/Icons/google/chevron-down.svg"/>
+                    <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
                 </Viewbox>
             </Grid>
         </Button>

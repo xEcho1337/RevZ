@@ -123,7 +123,7 @@ public partial class ModelSelector : OptionSelector
     private static string GetIconPath(string provider) =>
         ProviderIcons.TryGetValue(provider, out var path)
             ? path
-            : "/Assets/Icons/google/ai.svg";
+            : "/Assets/Icons/new/sparkle.svg";
 
     private static string GetModelDisplayName(string value)
     {
