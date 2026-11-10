@@ -9,6 +9,7 @@
     "surfaceHover": "#45475A",
     "surfaceSelected": "#585B70",
     "border": "#45475A",
+    "icons": "#FFFFFF",
     "textPrimary": "#CDD6F4",
     "textSecondary": "#BAC2DE",
     "textMuted": "#7F849C",

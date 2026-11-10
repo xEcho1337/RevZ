@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Shared application palette. Keep component styles free from raw color values. -->
+    <Color x:Key="IconColor">#FFFFFF</Color>
     <SolidColorBrush x:Key="AppBackground" Color="#0D1116"/>
     <SolidColorBrush x:Key="Secondary" Color="#010409"/>
     <SolidColorBrush x:Key="Third" Color="#0D1117"/>

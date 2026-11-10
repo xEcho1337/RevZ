@@ -1,4 +1,9 @@
-<Styles xmlns="https://github.com/avaloniaui">
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia">
+    <Style Selector="svg|Svg">
+        <Setter Property="CurrentColor" Value="{DynamicResource IconColor}"/>
+    </Style>
+
     <Style Selector=":is(Button)">
         <Setter Property="Cursor" Value="Hand"/>
     </Style>

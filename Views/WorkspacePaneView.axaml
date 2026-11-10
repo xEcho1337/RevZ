@@ -65,6 +65,7 @@
                                       IsChecked="{Binding IsDisassemblySelected, Mode=OneWay}"
                                       Click="ShowDisassembly">
                             <TextBlock Text="Disassembler"
+                                       Foreground="{StaticResource TextPrimary}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"/>
                         </ToggleButton>
@@ -76,6 +77,7 @@
                                       IsChecked="{Binding IsDecompilerSelected, Mode=OneWay}"
                                       Click="ShowDecompiler">
                             <TextBlock Text="Decompiler"
+                                       Foreground="{StaticResource TextPrimary}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"/>
                         </ToggleButton>
@@ -87,6 +89,7 @@
                                       IsChecked="{Binding IsGraphSelected, Mode=OneWay}"
                                       Click="ShowGraph">
                             <TextBlock Text="Graph"
+                                       Foreground="{StaticResource TextPrimary}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"/>
                         </ToggleButton>
@@ -98,6 +101,7 @@
                                       IsChecked="{Binding IsHexSelected, Mode=OneWay}"
                                       Click="ShowHex">
                             <TextBlock Text="Hex"
+                                       Foreground="{StaticResource TextPrimary}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"/>
                         </ToggleButton>
@@ -109,6 +113,7 @@
                                       IsChecked="{Binding IsStackSelected, Mode=OneWay}"
                                       Click="ShowStack">
                             <TextBlock Text="Stack"
+                                       Foreground="{StaticResource TextPrimary}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"/>
                         </ToggleButton>

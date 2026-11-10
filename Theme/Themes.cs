@@ -32,6 +32,8 @@ public sealed class ThemeDefinition(string id, string name)
 
 public sealed class ThemePalette
 {
+    private string? _icons;
+
     public string Background { get; set; } = "#0D1117";
     public string Surface { get; set; } = "#161B22";
     public string SurfaceElevated { get; set; } = "#1C2128";
@@ -41,6 +43,11 @@ public sealed class ThemePalette
     public string TextPrimary { get; set; } = "#D4D4D4";
     public string TextSecondary { get; set; } = "#9A9A9A";
     public string TextMuted { get; set; } = "#6B7280";
+    public string Icons
+    {
+        get => _icons ?? TextPrimary;
+        set => _icons = value;
+    }
     public string Accent { get; set; } = "#58A6FF";
     public string Success { get; set; } = "#3FB950";
     public string Warning { get; set; } = "#D29922";

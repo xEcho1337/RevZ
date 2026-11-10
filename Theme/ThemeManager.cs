@@ -109,6 +109,8 @@ public static class ThemeManager
 
         foreach (var (resourceKey, propertyName) in PaletteAliases)
             ApplyBrush(resourceKey, typeof(ThemePalette), propertyName, palette);
+
+        Application.Current.Resources["IconColor"] = Color.Parse(palette.Icons);
     }
 
     private static void ApplySyntax(SyntaxPalette palette)
