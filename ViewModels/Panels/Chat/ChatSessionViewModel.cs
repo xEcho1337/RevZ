@@ -445,6 +445,7 @@ public sealed class ToolCallChatMessage : ChatMessage
 
     public string ActivityDetails { get; set; } = string.Empty;
     public string ActivityOutput { get; set; } = string.Empty;
+    public bool HasActivityDetails => !string.IsNullOrWhiteSpace(ActivityDetails) && ActivityDetails.Trim() != "{}";
     public bool HasActivityOutput => !string.IsNullOrWhiteSpace(ActivityOutput);
     public string ActivityId { get; init; } = string.Empty;
 
@@ -457,6 +458,7 @@ public sealed class ToolCallChatMessage : ChatMessage
     public void OnActivityUpdated()
     {
         OnPropertyChanged(nameof(ActivityDetails));
+        OnPropertyChanged(nameof(HasActivityDetails));
         OnPropertyChanged(nameof(ActivityOutput));
         OnPropertyChanged(nameof(HasActivityOutput));
     }
