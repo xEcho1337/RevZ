@@ -11,7 +11,7 @@ The listed items are from most important to least important. The first items in 
 - [X] Merge decompiler and disassembler into a single swap-view
 - [X] Hex viewer
 - [X] Add a button to split tools in more panels
-- [ ] Make the theme change icon color
+- [X] Make the theme change icon color
 - [ ] Improve the look of the symbols manager
 - [ ] Type analysis
 - [ ] Stack analysis
