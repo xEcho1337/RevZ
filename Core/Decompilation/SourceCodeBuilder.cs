@@ -298,6 +298,18 @@ public class SourceCodeBuilder
                     Write(")", 0);
                 break;
 
+            case SegmentMemory v:
+                if (v.Segment == "fs" && v.Address is NumberLiteral { Number: 0x28 })
+                {
+                    Write("__stack_chk_guard", i);
+                    break;
+                }
+
+                Write($"__segment_{v.Segment}[", i);
+                Print(v.Address, 0, true);
+                Write("]", 0);
+                break;
+
             case StackSlot v:
                 if (StackSlot.TryGetIndexedName(v.Address, out var indexedStackSlotName, out var stackIndex))
                 {

@@ -38,6 +38,12 @@ public sealed record InlineLoadValue(Value Address, TypeInfo Type) : Value(Type)
     public override string ToString() => $"LOAD({Address})";
 }
 
+/// <summary>An address relative to an x86 segment base such as fs or gs.</summary>
+public sealed record SegmentMemoryAddress(string Segment, long Displacement, TypeInfo Type) : Value(Type)
+{
+    public override string ToString() => $"{Segment}:[0x{Displacement:X}]";
+}
+
 public sealed record InlineCallValue(Call Call, TypeInfo Type) : Value(Type)
 {
     public override string ToString() => $"CALL({Call})";

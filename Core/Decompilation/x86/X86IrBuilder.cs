@@ -104,14 +104,23 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             return CreateConstValue(false, PointerSize, target);
         }
 
-        if (mem.Base == null && mem.Index == null && mem.Segment == null)
+        if (mem.Segment != null && mem.Base == null && mem.Index == null)
+        {
+            var segment = Registers.GetRegisterInfo(mem.Segment).Item1;
+            return new SegmentMemoryAddress(
+                segment,
+                mem.Displacement,
+                new PointerType(new IntType(false, PointerSize), PointerSize));
+        }
+
+        // Segment selectors (especially fs/gs on x86-64) are implicit CPU state,
+        // not source-level variables. Keep the displacement as an address and
+        // avoid creating an InitialRegisterValue for the segment register.
+        if (mem.Base == null && mem.Index == null)
             return CreateConstValue(true, PointerSize, mem.Displacement);
 
         Value[] values = new Value[4];
         byte idx = 0;
-
-        if (mem.Segment != null)
-            values[idx++] = GetRegister(mem.Segment, instr);
 
         if (mem.Base != null)
             values[idx++] = GetRegister(mem.Base, instr);

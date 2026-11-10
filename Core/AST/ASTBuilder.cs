@@ -36,7 +36,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case InlineLoadValue v:
                 {
                     var address = Translate(symbolTable, v.Address);
-                    return StackSlot.IsAddress(address)
+                    return address is SegmentMemory
+                        ? address
+                        : StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
                 }
@@ -59,6 +61,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 }
 
                 goto default;
+
+            case SegmentMemoryAddress v:
+                return new SegmentMemory(new NumberLiteral(v.Displacement), v.Segment);
 
             case InitialRegisterValue v:
                 {
@@ -130,7 +135,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Load v:
                 {
                     var address = Translate(symbolTable, v.Address);
-                    Node loaded = StackSlot.IsAddress(address)
+                    Node loaded = address is SegmentMemory
+                        ? address
+                        : StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
                     var sym = symbolTable.Get(v.Result.ToString());
@@ -151,7 +158,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             case Store v:
                 {
                     var address = Translate(symbolTable, v.Address);
-                    Node destination = StackSlot.IsAddress(address)
+                    Node destination = address is SegmentMemory
+                        ? address
+                        : StackSlot.IsAddress(address)
                         ? new StackSlot(address)
                         : new MemAddress(address);
                     return new Assign(destination, Translate(symbolTable, v.Data));
@@ -1117,6 +1126,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Condition v => IsInlineSafe(v.Lhs) && IsInlineSafe(v.Rhs),
             LogicalNot v => IsInlineSafe(v.Value),
             MemAddress v => IsInlineSafe(v.Value),
+            SegmentMemory v => IsInlineSafe(v.Address),
             StackSlot v => IsInlineSafe(v.Address),
             _ => false,
         };
@@ -1446,6 +1456,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Return v => v.Value == null ? 0 : CountSymbolReferences(v.Value, symbol),
             Goto v => CountSymbolReferences(v.Node, symbol),
             MemAddress v => CountSymbolReferences(v.Value, symbol),
+            SegmentMemory v => CountSymbolReferences(v.Address, symbol),
             StackSlot v => CountSymbolReferences(v.Address, symbol),
             _ => 0
         };
@@ -1469,6 +1480,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Return v => v.Value == null ? 0 : CountSymbolWrites(v.Value, symbol),
             Goto v => CountSymbolWrites(v.Node, symbol),
             MemAddress v => CountSymbolWrites(v.Value, symbol),
+            SegmentMemory v => CountSymbolWrites(v.Address, symbol),
             StackSlot v => CountSymbolWrites(v.Address, symbol),
             _ => 0
         };
@@ -1512,6 +1524,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             Return v => new Return(v.Value == null ? null : ReplaceSymbol(v.Value, symbol, replacement)),
             Goto v => new Goto(ReplaceSymbol(v.Node, symbol, replacement)),
             MemAddress v => new MemAddress(ReplaceSymbol(v.Value, symbol, replacement)),
+            SegmentMemory v => new SegmentMemory(ReplaceSymbol(v.Address, symbol, replacement), v.Segment),
             StackSlot v => new StackSlot(ReplaceSymbol(v.Address, symbol, replacement)),
             Block v => new Block(v.SymbolTable, v.Nodes.Select(n => ReplaceSymbol(n, symbol, replacement)).ToImmutableArray()),
             _ => node
