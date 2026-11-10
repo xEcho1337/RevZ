@@ -32,9 +32,15 @@
                         <ComboBoxItem Content="Hex"/>
                         <ComboBoxItem Content="UTF-8"/>
                     </ComboBox>
-                    <TextBox Grid.Column="2" x:Name="SearchInput" Classes="hex-input"
+                    <TextBox Grid.Column="2" x:Name="SearchInput" Classes="search-input"
                              PlaceholderText="Find bytes..." KeyDown="SearchKeyDown" TextChanged="SearchChanged"
-                             ToolTip.Tip="Enter: next - Shift+Enter: previous - Hex example: 7F 45 ?? 46"/>
+                             ToolTip.Tip="Enter: next - Shift+Enter: previous - Hex example: 7F 45 ?? 46">
+                        <TextBox.InnerLeftContent>
+                            <Viewbox Classes="search-input-icon">
+                                <Svg Path="/Assets/Icons/new/search.svg"/>
+                            </Viewbox>
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
                     <StackPanel Grid.Column="3" Orientation="Horizontal">
                         <Button Classes="small-button" Content="↑" Click="FindPrevious" ToolTip.Tip="Previous match - Shift+F3"/>
                         <Button Classes="small-button" Content="↓" Click="FindNext" ToolTip.Tip="Next match - F3"/>

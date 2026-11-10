@@ -199,20 +199,18 @@
                                         Margin="5"
                                         Background="{DynamicResource Secondary}"
                                         IsVisible="{Binding IsWorkSpaceOpen}">
-                                    <Grid Margin="10">
-                                        <TextBox Classes="subtle-input"
-                                                 HorizontalAlignment="Stretch"
-                                                 PlaceholderText="Filter symbols"
-                                                 Cursor="Ibeam"
-                                                 PlaceholderForeground="WhiteSmoke"
-                                                 MaxLines="1">
-                                            <TextBox.InnerLeftContent>
-                                                <Viewbox Margin="7,0,0,0" Width="18" Height="18" Stretch="Uniform">
-                                                    <Svg Path="/Assets/Icons/new/filter.svg"/>
-                                                </Viewbox>
-                                            </TextBox.InnerLeftContent>
-                                        </TextBox>
-                                    </Grid>
+                                    <TextBox Classes="search-input"
+                                             Margin="10,0"
+                                             HorizontalAlignment="Stretch"
+                                             VerticalAlignment="Center"
+                                             PlaceholderText="Filter symbols"
+                                             Cursor="Ibeam">
+                                        <TextBox.InnerLeftContent>
+                                            <Viewbox Classes="search-input-icon">
+                                                <Svg Path="/Assets/Icons/new/filter.svg"/>
+                                            </Viewbox>
+                                        </TextBox.InnerLeftContent>
+                                    </TextBox>
                                 </Border>
                                 
                                 <TreeView Grid.Row="1" Grid.Column="0" 

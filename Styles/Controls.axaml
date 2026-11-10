@@ -60,12 +60,14 @@
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
 
-    <Style Selector="TextBox.hex-input">
+    <Style Selector="TextBox.search-input, TextBox.hex-input">
         <Setter Property="Height" Value="28"/>
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="Padding" Value="6,3"/>
+        <Setter Property="Padding" Value="6,0"/>
         <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="MaxLines" Value="1"/>
         <Setter Property="CornerRadius" Value="5"/>
         <Setter Property="Background" Value="{DynamicResource Surface}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -74,14 +76,27 @@
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
-    <Style Selector="TextBox.hex-input:pointerover /template/ Border#PART_BorderElement,
+    <Style Selector="TextBox.search-input:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.search-input:focus /template/ Border#PART_BorderElement,
+                   TextBox.hex-input:pointerover /template/ Border#PART_BorderElement,
                    TextBox.hex-input:focus /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
-    <Style Selector="TextBox.hex-input /template/ TextPresenter">
+    <Style Selector="TextBox.search-input /template/ TextPresenter,
+                   TextBox.hex-input /template/ TextPresenter">
         <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
+    <Style Selector="Viewbox.search-input-icon">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Margin" Value="8,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Opacity" Value="0.7"/>
     </Style>
 
     <Style Selector="ComboBox.hex-search-mode">
@@ -186,13 +201,6 @@
         <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
     </Style>
     
-    <Style Selector="TextBox.subtle-input">
-        <Setter Property="Background" Value="{DynamicResource Surface}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="5"/>
-    </Style>
-
     <Style Selector="TextBox.chat-input:pointerover,
                    TextBox.chat-input:focus,
                    TextBox.chat-input:focus-visible,
