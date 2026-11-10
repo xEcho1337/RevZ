@@ -50,11 +50,11 @@
                                             Opacity="{Binding EntropyOpacity}"
                                             IsVisible="{Binding $parent[panels:HexTableView].Heatmap}"/>
                                     <Border Classes="hex-text-selection"/>
-                                    <TextBlock DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
+                                    <TextBlock Classes="hex-values" DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
                                 </Grid>
                                 <Grid Grid.Column="3" Width="{Binding AsciiWidth}">
                                     <Border Classes="hex-text-selection"/>
-                                    <TextBlock DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
+                                    <TextBlock Classes="hex-ascii-values" DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
                                 </Grid>
                                 <TextBlock Grid.Column="5" Text="{Binding Section}" ToolTip.Tip="{Binding Section}"
                                            Classes="hex-offset" TextTrimming="CharacterEllipsis"/>
