@@ -74,7 +74,7 @@
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="Padding" Value="6,0"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="MaxLines" Value="1"/>
         <Setter Property="CornerRadius" Value="5"/>
@@ -209,17 +209,20 @@
     <Style Selector="ScrollBar /template/ Thumb:pressed /template/ Border">
         <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
     </Style>
+
+    <Style Selector="TextBox.chat-input">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"/>
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
     
     <Style Selector="TextBox.chat-input:pointerover,
                    TextBox.chat-input:focus,
                    TextBox.chat-input:focus-visible,
                    TextBox.chat-input:pressed">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-
-    <Style Selector="TextBox.chat-input">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
