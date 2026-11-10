@@ -5,19 +5,19 @@ namespace RevZ.ViewModels.Panels.Hex;
 public sealed class HexInspectorValue(string label) : INotifyPropertyChanged
 {
     private static readonly PropertyChangedEventArgs ValueChanged = new(nameof(Value));
-    private string _value = "—";
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Label { get; } = label;
+
     public string Value
     {
-        get => _value;
+        get;
         set
         {
-            if (_value == value)
+            if (field == value)
                 return;
-            _value = value;
+            field = value;
             PropertyChanged?.Invoke(this, ValueChanged);
         }
-    }
+    } = "—";
 }

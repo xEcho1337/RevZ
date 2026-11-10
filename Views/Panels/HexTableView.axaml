@@ -10,15 +10,29 @@
                   VerticalScrollBarVisibility="Disabled"
                   HorizontalContentAlignment="Stretch"
                   SizeChanged="TableSizeChanged">
-        <Grid Classes="hex-table" RowDefinitions="Auto,*"
-              HorizontalAlignment="Center" Margin="24,0">
-            <Border Classes="top-panel" Background="{DynamicResource Secondary}" Padding="0,0,6,0">
-                <Grid ColumnDefinitions="80,Auto,16,Auto,16,112" Height="30">
-                    <TextBlock Text="OFFSET" Classes="hex-column-header"/>
-                    <TextBlock x:Name="ColumnHeaders" Grid.Column="1" Classes="hex-column-header"
+        <Grid Classes="hex-table"
+              RowDefinitions="Auto,*"
+              HorizontalAlignment="Center"
+              Margin="24,0">
+            <Border Classes="top-panel"
+                    Background="Transparent"
+                    Padding="0,0,6,0">
+                <Grid ColumnDefinitions="80,Auto,16,Auto,16,112"
+                      Height="30">
+                    <TextBlock Text="OFFSET"
+                               Classes="hex-column-header"/>
+                    <TextBlock x:Name="ColumnHeaders"
+                               Grid.Column="1"
+                               Classes="hex-column-header"
                                SizeChanged="HeaderSizeChanged"/>
-                    <TextBlock x:Name="AsciiHeader" Grid.Column="3" Text="ASCII" Classes="hex-column-header" MinWidth="80"/>
-                    <TextBlock Grid.Column="5" Text="SECTION" Classes="hex-column-header"/>
+                    <TextBlock x:Name="AsciiHeader"
+                               Grid.Column="3"
+                               Text="ASCII"
+                               Classes="hex-column-header"
+                               MinWidth="80"/>
+                    <TextBlock Grid.Column="5"
+                               Text="SECTION"
+                               Classes="hex-column-header"/>
                 </Grid>
             </Border>
             <ListBox x:Name="RowsList" Grid.Row="1" Classes="hex-rows"
@@ -36,11 +50,11 @@
                                             Opacity="{Binding EntropyOpacity}"
                                             IsVisible="{Binding $parent[panels:HexTableView].Heatmap}"/>
                                     <Border Classes="hex-text-selection"/>
-                                    <TextBlock Classes="hex-values" DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
+                                    <TextBlock DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
                                 </Grid>
                                 <Grid Grid.Column="3" Width="{Binding AsciiWidth}">
                                     <Border Classes="hex-text-selection"/>
-                                    <TextBlock Classes="hex-ascii-values" DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
+                                    <TextBlock DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
                                 </Grid>
                                 <TextBlock Grid.Column="5" Text="{Binding Section}" ToolTip.Tip="{Binding Section}"
                                            Classes="hex-offset" TextTrimming="CharacterEllipsis"/>
