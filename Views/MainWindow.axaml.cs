@@ -133,6 +133,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
+    public bool HasRecentFiles => RecentFiles.Count > 0;
 
     public bool IsWorkspaceLoading
     {
@@ -254,13 +255,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (!IsMac)
             WindowDecorations = WindowDecorations.BorderOnly;
 
-        DataContext = this;
-        LoadRecentFiles();
-        _ = InitializeAiAsync();
         RecentFiles.CollectionChanged += (_, _) =>
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasRecentFiles)));
         };
+
+        DataContext = this;
+        LoadRecentFiles();
+        _ = InitializeAiAsync();
 
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
@@ -518,6 +521,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 RecentFiles.Add(new RecentFile(path));
             }
         }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoRecentFiles)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasRecentFiles)));
     }
 
     private RecentFile AddOrPromoteRecentFile(string path, ElfParser? parser = null)
