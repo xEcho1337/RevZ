@@ -131,7 +131,11 @@
                     <ItemsControl.DataTemplates>
                         <DataTemplate DataType="{x:Type chat:UserChatMessage}">
                             <StackPanel Classes="message" Margin="6" Spacing="2" HorizontalAlignment="Right">
-                                <Border Padding="10" CornerRadius="8" Background="{DynamicResource Accent}">
+                                <Border Padding="10" 
+                                        CornerRadius="12"
+                                        BorderThickness="1"
+                                        Background="{DynamicResource SurfaceElevated}"
+                                        BorderBrush="{DynamicResource BorderSubtle}">
                                     <SelectableTextBlock Text="{Binding Text}"
                                                          TextWrapping="Wrap"
                                                          Foreground="{DynamicResource TextPrimary}"
