@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using RevZ.Theme;
@@ -63,4 +64,5 @@ public sealed class CurrentConfig
     public bool FunctionsPanelOpen { get; set; }
     public bool EarlyReturnStyle { get; set; }
     public bool DecompilerTextWrapping { get; set; }
+    public List<string> RecentFiles { get; set; } = [];
 }

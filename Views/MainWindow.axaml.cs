@@ -255,6 +255,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             WindowDecorations = WindowDecorations.BorderOnly;
 
         DataContext = this;
+        LoadRecentFiles();
         _ = InitializeAiAsync();
         RecentFiles.CollectionChanged += (_, _) =>
         {
@@ -501,7 +502,38 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConfigManager.CurrentConfig.FunctionsPanelOpen = IsFunctionsOpen;
         ConfigManager.CurrentConfig.EarlyReturnStyle = InvertConditionals;
         ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
+        ConfigManager.CurrentConfig.RecentFiles = RecentFiles.Select(file => file.Path).ToList();
         ConfigManager.Save(ConfigManager.CurrentConfig);
+    }
+
+    private void LoadRecentFiles()
+    {
+        if (ConfigManager.CurrentConfig.RecentFiles is not { } paths)
+            return;
+
+        foreach (var path in paths.Distinct().Take(5))
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                RecentFiles.Add(new RecentFile(path));
+            }
+        }
+    }
+
+    private RecentFile AddOrPromoteRecentFile(string path, ElfParser? parser = null)
+    {
+        var existing = RecentFiles.FirstOrDefault(file => file.Path == path);
+        if (existing is not null)
+            RecentFiles.Remove(existing);
+
+        var file = parser != null ? new RecentFile(path, parser) : (existing ?? new RecentFile(path));
+        RecentFiles.Insert(0, file);
+
+        while (RecentFiles.Count > 5)
+            RecentFiles.RemoveAt(RecentFiles.Count - 1);
+
+        SaveConfiguration();
+        return file;
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -558,7 +590,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 var path = file.Path.AbsolutePath;
                 var parser = new ElfParser(path);
-                RecentFiles.Insert(0, new RecentFile(path, parser));
+                AddOrPromoteRecentFile(path, parser);
             }
             catch (InvalidElfFile)
             {
@@ -751,23 +783,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(path))
             return;
 
-        var existing = RecentFiles.FirstOrDefault(file => file.Path == path);
-        if (existing is not null)
-            RecentFiles.Remove(existing);
-
         try
         {
             var parser = new ElfParser(path);
-            RecentFiles.Insert(0, new RecentFile(path, parser));
+            AddOrPromoteRecentFile(path, parser);
         }
         catch (InvalidElfFile)
         {
             DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
-            return;
         }
-
-        while (RecentFiles.Count > 5)
-            RecentFiles.RemoveAt(RecentFiles.Count - 1);
     }
 
     public async void OpenFileAndShow(object? sender, RoutedEventArgs e)
@@ -777,32 +801,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(path))
             return;
 
-        var existing = RecentFiles.FirstOrDefault(file => file.Path == path);
-        if (existing is not null)
-            RecentFiles.Remove(existing);
-
         try
         {
             var parser = new ElfParser(path);
-            var file = new RecentFile(path, parser);
-            RecentFiles.Insert(0, file);
+            var file = AddOrPromoteRecentFile(path, parser);
 
             await LoadWorkspaceAsync(file);
         }
         catch (InvalidElfFile)
         {
             DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
-            return;
         }
-
-        while (RecentFiles.Count > 5)
-            RecentFiles.RemoveAt(RecentFiles.Count - 1);
     }
 
     public async void ShowRecentFile(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: RecentFile file })
-            await LoadWorkspaceAsync(file);
+        {
+            var promotedFile = AddOrPromoteRecentFile(file.Path, file.HasParser ? file.Parser : null);
+            await LoadWorkspaceAsync(promotedFile);
+        }
     }
 
     private async Task LoadWorkspaceAsync(RecentFile file)
