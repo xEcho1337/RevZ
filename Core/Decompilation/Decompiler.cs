@@ -301,18 +301,21 @@ public class Decompiler(ElfFile file)
             }
         }
 
-        foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
+        foreach (var instruction in Asm.Values.SelectMany(i => i))
         {
-            if (instruction.Mnemonic != "call")
-                continue;
-
             foreach (var operand in instruction.Operands)
             {
-                if (operand is not ImmediateOperand { ReferenceName: null } target)
-                    continue;
-
-                if (target.Value >= 0 && names.TryGetValue((ulong)target.Value, out var name))
-                    target.ReferenceName = name;
+                switch (operand)
+                {
+                    case ImmediateOperand { ReferenceName: null } immediate:
+                        if (immediate.Value >= 0 && names.TryGetValue((ulong)immediate.Value, out var name))
+                            immediate.ReferenceName = name;   
+                        break;
+                    case LabelOperand { IsMemory: true, ReferenceName: null } memory:
+                        if (names.TryGetValue(memory.Address, out var labelName))
+                            memory.ReferenceName = labelName;
+                        break;
+                }
             }
         }
     }

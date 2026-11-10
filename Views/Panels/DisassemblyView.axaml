@@ -6,7 +6,7 @@
     
     <UserControl.Styles>
         <Style Selector="Border.right-panel">
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
         </Style>
     </UserControl.Styles>
@@ -46,10 +46,10 @@
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     </Style>
                     <Style Selector="ListBoxItem.jump-target:not(:selected)">
-                        <Setter Property="Background" Value="{StaticResource HighlightSubtle}"/>
+                        <Setter Property="Background" Value="{DynamicResource HighlightSubtle}"/>
                     </Style>
                     <Style Selector="ListBoxItem.jump-target:not(:selected):pointerover">
-                        <Setter Property="Background" Value="{StaticResource Highlight}"/>
+                        <Setter Property="Background" Value="{DynamicResource Highlight}"/>
                     </Style>
                 </ListBox.Styles>
 
@@ -59,17 +59,17 @@
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource CodeDim}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeDim}"/>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="{Binding Value}"
                                            VerticalAlignment="Center"
-                                           Foreground="{StaticResource CodeComment}"
+                                           Foreground="{DynamicResource CodeComment}"
                                            FontWeight="Bold"
                                            FontSize="14"
-                                           FontFamily="{StaticResource CodeFont}"/>
-                                <TextBlock Text=":" Foreground="{StaticResource CodeFunc}" FontFamily="{StaticResource CodeFont}"/>
+                                           FontFamily="{DynamicResource CodeFont}"/>
+                                <TextBlock Text=":" Foreground="{DynamicResource CodeFunc}" FontFamily="{DynamicResource CodeFont}"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
@@ -78,15 +78,15 @@
                         <Grid ColumnDefinitions="100,*" Margin="0,15">
                             <TextBlock Grid.Column="0"
                                        Text="{Binding AddressFormatted}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource CodeDim}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeDim}"/>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="{Binding Name}"
-                                           Foreground="{StaticResource CodeFunc}"
+                                           Foreground="{DynamicResource CodeFunc}"
                                            FontWeight="Bold"
                                            FontSize="14"
-                                           FontFamily="{StaticResource CodeFont}"/>
+                                           FontFamily="{DynamicResource CodeFont}"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
@@ -96,17 +96,17 @@
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource CodeDim}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeDim}"/>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
                                 <TextBlock Text="{Binding Name}"
                                            VerticalAlignment="Center"
-                                           Foreground="{StaticResource CodeAddress}"
+                                           Foreground="{DynamicResource CodeAddress}"
                                            FontWeight="Bold"
                                            FontSize="14"
-                                           FontFamily="{StaticResource CodeFont}"/>
-                                <TextBlock Text=":" Foreground="{StaticResource CodeAddress}" FontFamily="{StaticResource CodeFont}"/>
+                                           FontFamily="{DynamicResource CodeFont}"/>
+                                <TextBlock Text=":" Foreground="{DynamicResource CodeAddress}" FontFamily="{DynamicResource CodeFont}"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
@@ -120,13 +120,13 @@
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource TextMuted}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource TextMuted}"/>
 
                             <TextBlock Grid.Column="1"
                                        Text="{Binding Text}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource CodeImmediate}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeImmediate}"/>
                         </Grid>
                     </DataTemplate>
 
@@ -135,13 +135,13 @@
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource TextMuted}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource TextMuted}"/>
 
                             <TextBlock Grid.Column="1"
                                        Text="{Binding Instruction.Mnemonic}"
-                                       FontFamily="{StaticResource CodeFont}"
-                                       Foreground="{StaticResource CodeType}"/>
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeType}"/>
 
                             <ItemsControl Grid.Column="2"
                                           ItemsSource="{Binding Instruction.Operands}">
@@ -154,26 +154,26 @@
                                 <ItemsControl.DataTemplates>
                                     <DataTemplate DataType="core:RegisterOperand">
                                         <TextBlock Text="{Binding Formatted}"
-                                                   FontFamily="{StaticResource CodeFont}"
-                                                   Foreground="{StaticResource CodeRegister}"/>
+                                                   FontFamily="{DynamicResource CodeFont}"
+                                                   Foreground="{DynamicResource CodeRegister}"/>
                                     </DataTemplate>
 
                                     <DataTemplate DataType="core:ImmediateOperand">
                                         <TextBlock Text="{Binding Formatted}"
-                                                   FontFamily="{StaticResource CodeFont}"
-                                                   Foreground="{StaticResource CodeBranch}"/>
+                                                   FontFamily="{DynamicResource CodeFont}"
+                                                   Foreground="{DynamicResource CodeImmediate}"/>
                                     </DataTemplate>
 
                                     <DataTemplate DataType="core:MemoryOperand">
                                         <TextBlock Text="{Binding Formatted}"
-                                                   FontFamily="{StaticResource CodeFont}"
-                                                   Foreground="{StaticResource CodeImmediate}"/>
+                                                   FontFamily="{DynamicResource CodeFont}"
+                                                   Foreground="{DynamicResource CodeBranch}"/>
                                     </DataTemplate>
 
                                     <DataTemplate DataType="core:LabelOperand">
                                         <TextBlock Text="{Binding Formatted}"
-                                                   FontFamily="{StaticResource CodeFont}"
-                                                   Foreground="{StaticResource CodeLabel}"/>
+                                                   FontFamily="{DynamicResource CodeFont}"
+                                                   Foreground="{DynamicResource CodeLabel}"/>
                                     </DataTemplate>
                                 </ItemsControl.DataTemplates>
                             </ItemsControl>
@@ -183,11 +183,11 @@
                                         Margin="20,0,0,0"
                                         IsVisible="{Binding HasComment}">
                                 <TextBlock Text=";"
-                                           Foreground="{StaticResource CodeComment}"
-                                           FontFamily="{StaticResource CodeFont}"/>
+                                           Foreground="{DynamicResource CodeComment}"
+                                           FontFamily="{DynamicResource CodeFont}"/>
                                 <TextBlock Text="{Binding Comment}"
-                                           Foreground="{StaticResource CodeComment}"
-                                           FontFamily="{StaticResource CodeFont}"
+                                           Foreground="{DynamicResource CodeComment}"
+                                           FontFamily="{DynamicResource CodeFont}"
                                            FontStyle="Italic" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>

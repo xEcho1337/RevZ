@@ -38,9 +38,9 @@ public record MemoryOperand(RegisterOperand? Base, RegisterOperand? Index, Regis
     }
 }
 
-public record LabelOperand(ulong Address, byte Size, bool IsMemory, string? ReferenceName = null) : IAsmOperand
+public record LabelOperand(ulong Address, bool IsMemory, string? ReferenceName = null) : IAsmOperand
 {
-    public string? ReferenceName { get; } = ReferenceName;
+    public string? ReferenceName { get; set; } = ReferenceName;
 
     public string Formatted => OperandFormatter.Format(this);
 }

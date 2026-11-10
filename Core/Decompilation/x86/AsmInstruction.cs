@@ -30,7 +30,7 @@ public static class AsmInstruction
                 if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
                 {
                     var target = instr.Address + instr.Bytes.Length + mem.Displacement;
-                    return new LabelOperand((ulong)target, op.Size, true);
+                    return new LabelOperand((ulong)target, true);
                 }
 
                 RegisterOperand? baseReg = null;
