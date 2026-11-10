@@ -171,7 +171,7 @@ public sealed class MarkdownBlock : UserControl
 
     private void AddTable(MarkdownTable table)
     {
-        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 5) };
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
         for (var column = 0; column < table.Rows[0].Length; column++)
             grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
         for (var row = 0; row < table.Rows.Count; row++)
@@ -186,7 +186,11 @@ public sealed class MarkdownBlock : UserControl
                 {
                     Background = isHeader ? UiBrushes.Get("SurfaceElevated") : Brushes.Transparent,
                     BorderBrush = UiBrushes.Get("BorderSubtle"),
-                    BorderThickness = new Thickness(column == 0 ? 1 : 0, row == 0 ? 1 : 0, 1, 1),
+                    BorderThickness = new Thickness(
+                        0,
+                        0,
+                        column < table.Rows[row].Length - 1 ? 1 : 0,
+                        row < table.Rows.Count - 1 ? 1 : 0),
                     Padding = new Thickness(10, 7)
                 };
                 var text = CreateTextBlock(13, NormalFont, isHeader ? FontWeight.SemiBold : FontWeight.Normal);
@@ -206,9 +210,11 @@ public sealed class MarkdownBlock : UserControl
 
         _content.Children.Add(new Border
         {
+            Margin = new Thickness(0, 5),
             BorderBrush = UiBrushes.Get("BorderSubtle"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(10),
+            ClipToBounds = true,
             Child = grid
         });
     }

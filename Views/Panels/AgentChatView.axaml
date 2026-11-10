@@ -296,7 +296,7 @@
                             </StackPanel>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type chat:ToolCallChatMessage}">
-                            <Grid Margin="6" HorizontalAlignment="Left">
+                            <Grid Margin="3" HorizontalAlignment="Left">
                                 <Border Padding="10,0,0,0" Background="Transparent" MinWidth="150" MaxWidth="900">
                                     <StackPanel Spacing="6">
                                         <Button Classes="tool-card-header" Click="ToggleToolActivity" HorizontalContentAlignment="Stretch">
