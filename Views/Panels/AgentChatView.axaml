@@ -294,19 +294,18 @@
                                 <Border Padding="10" CornerRadius="8" Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <Viewbox Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center">
-                                            <Path Width="14"
-                                                  Height="14"
-                                                  Data="M12 3C16.9706 3 21 7.02944 21 12"
-                                                  Fill="Transparent"
-                                                  Stroke="{DynamicResource TextPrimary}"
-                                                  StrokeThickness="2"
-                                                  StrokeLineCap="Round"
-                                                  StrokeDashArray="15"
-                                                  StrokeDashOffset="0"
-                                                  Stretch="Uniform"
-                                                  RenderTransformOrigin="0.5,0.5"
-                                                  AttachedToVisualTree="LoadingPathAttached"
-                                                  DetachedFromVisualTree="LoadingPathDetached"/>
+                                            <Canvas Width="24" Height="24"
+                                                    Background="Transparent"
+                                                    AttachedToVisualTree="LoadingSpinnerAttached"
+                                                    DetachedFromVisualTree="LoadingSpinnerDetached">
+                                                <Path Data="M12 3C16.9706 3 21 7.02944 21 12"
+                                                      Fill="Transparent"
+                                                      Stroke="{DynamicResource TextPrimary}"
+                                                      StrokeThickness="2"
+                                                      StrokeLineCap="Round"
+                                                      StrokeDashArray="15"
+                                                      StrokeDashOffset="0"/>
+                                            </Canvas>
                                         </Viewbox>
                                         <TextBlock Text="Working"
                                                    Foreground="{DynamicResource TextPrimary}"/>

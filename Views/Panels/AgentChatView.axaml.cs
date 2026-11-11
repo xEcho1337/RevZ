@@ -18,7 +18,7 @@ namespace RevZ.Views.Panels;
 
 public partial class AgentChatView : UserControl
 {
-    private readonly HashSet<Path> _loadingPaths = [];
+    private readonly List<(Control Container, Path Arc)> _loadingSpinners = [];
     private readonly DispatcherTimer _loadingTimer;
     private double _loadingPhase;
     private DateTime _lastEscapeAt;
@@ -28,7 +28,7 @@ public partial class AgentChatView : UserControl
         InitializeComponent();
 
         _loadingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
-        _loadingTimer.Tick += AnimateLoadingPaths;
+        _loadingTimer.Tick += AnimateLoadingSpinners;
 
         InputBox.AddHandler(KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
         TabsScroll.AddHandler(PointerWheelChangedEvent, TabsScroll_OnPointerWheelChanged, RoutingStrategies.Tunnel);
@@ -37,37 +37,43 @@ public partial class AgentChatView : UserControl
         DataContextChanged += ChatToolView_DataContextChanged;
     }
 
-    private void LoadingPathAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void LoadingSpinnerAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is not Path path)
+        if (sender is not Control container)
             return;
 
-        path.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-        path.RenderTransform = new RotateTransform();
-        _loadingPaths.Add(path);
+        var arc = (container as Panel)?.Children.OfType<Path>().FirstOrDefault()
+               ?? (container as Path);
+
+        if (arc == null)
+            return;
+
+        container.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        container.RenderTransform = new RotateTransform();
+        _loadingSpinners.Add((container, arc));
         if (!_loadingTimer.IsEnabled)
             _loadingTimer.Start();
     }
 
-    private void LoadingPathDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void LoadingSpinnerDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is Path path)
-            _loadingPaths.Remove(path);
+        if (sender is Control container)
+            _loadingSpinners.RemoveAll(x => x.Container == container);
 
-        if (_loadingPaths.Count == 0)
+        if (_loadingSpinners.Count == 0)
             _loadingTimer.Stop();
     }
 
-    private void AnimateLoadingPaths(object? sender, EventArgs e)
+    private void AnimateLoadingSpinners(object? sender, EventArgs e)
     {
         _loadingPhase += 0.12;
         var dashOffset = (Math.Sin(_loadingPhase) + 1) * 7.5;
 
-        foreach (var path in _loadingPaths.ToArray())
+        foreach (var (container, arc) in _loadingSpinners.ToArray())
         {
-            path.StrokeDashOffset = dashOffset;
-            if (path.RenderTransform is RotateTransform rotation)
-                rotation.Angle = (_loadingPhase * 35) % 360;
+            arc.StrokeDashOffset = dashOffset;
+            if (container.RenderTransform is RotateTransform rotation)
+                rotation.Angle = (rotation.Angle + 12) % 360;
         }
     }
 
