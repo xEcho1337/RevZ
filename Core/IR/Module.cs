@@ -46,6 +46,14 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         Parallel.ForEach(_functions, OptimizeFunction);
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
+        // Branch simplification can remove CFG edges and blocks. Rebuild loop
+        // metadata before translating the IR to AST; call targets may already
+        // have been rewritten by the preceding optimization passes.
+        phase.Restart();
+        Console.WriteLine("[IR] Rebuilding control-flow metadata...");
+        new ControlFlowGraphBuilder(_functions).RebuildLoops();
+        Console.WriteLine($"[IR] Control-flow metadata rebuilt in {phase.Elapsed.TotalSeconds:F3}s");
+
         phase.Restart();
         Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
         PhiElimination.Run(_functions);
@@ -65,6 +73,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
             CallResultInlining.Run(func);
             ConstantPropagation.Run(func);
             ConstantFolding.Run(func);
+            ControlFlowSimplification.Run(func);
             AlgebraicSimplification.Run(func);
             CommonSubexpressionElimination.Run(func);
             DeadCodeElimination.Run(func);

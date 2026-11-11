@@ -56,8 +56,8 @@ public abstract class IrBuilder
 
     protected Value GetRegister(Register reg, ulong address)
     {
-        if (Regs.TryGetValue(reg, out var regV))
-            return regV;
+        if (TryGetRegisterAlias(Regs, reg, out var alias))
+            return alias;
 
         HashSet<(BasicBlock, Value)> regList = [];
         bool allTypesEqual = true;
@@ -67,19 +67,19 @@ public abstract class IrBuilder
             TypeInfo? lastType = null;
             foreach (var (predBlock, predRegs) in Predecessors)
             {
-                if (predRegs.TryGetValue(reg, out var pregV))
-                {
-                    if (lastType == null)
-                        lastType = pregV.Type;
+                if (!TryGetRegisterAlias(predRegs, reg, out var pregV))
+                    continue;
 
-                    if (allTypesEqual && pregV.Type != lastType)
-                        allTypesEqual = false;
+                if (lastType == null)
+                    lastType = pregV.Type;
 
-                    if (pregV.Type.Size > maxTypeSize)
-                        maxTypeSize = pregV.Type.Size;
+                if (allTypesEqual && pregV.Type != lastType)
+                    allTypesEqual = false;
 
-                    regList.Add((predBlock, pregV));
-                }
+                if (pregV.Type.Size > maxTypeSize)
+                    maxTypeSize = pregV.Type.Size;
+
+                regList.Add((predBlock, pregV));
             }
         }
 
@@ -96,6 +96,36 @@ public abstract class IrBuilder
             
         Regs[reg] = v;
         return v;
+    }
+
+    protected void SetRegister(Register register, Value value)
+    {
+        foreach (var alias in Regs.Keys
+                     .Where(existing => existing.Name == register.Name)
+                     .ToArray())
+            Regs.Remove(alias);
+
+        Regs[register] = value;
+    }
+
+    private static bool TryGetRegisterAlias(
+        IEnumerable<KeyValuePair<Register, Value>> values,
+        Register register,
+        out Value value)
+    {
+        foreach (var (existing, candidate) in values)
+        {
+            if (existing.Name != register.Name)
+                continue;
+
+            value = candidate is Const constant && existing.Size != register.Size
+                ? new Const(constant.Signed, register.Size, constant.Immediate)
+                : candidate;
+            return true;
+        }
+
+        value = null!;
+        return false;
     }
 
     protected bool IsBlockEmpty() => _block.Count == 0;

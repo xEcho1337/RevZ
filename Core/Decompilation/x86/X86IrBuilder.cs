@@ -514,7 +514,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                                 var res = CreateNamedValue(destReg.ToString(), new UnknownType(src.Size));
 
                                 Add(new Copy(res, srcValue), srcValue, addr);
-                                Regs[destReg] = srcValue;
+                                SetRegister(destReg, srcValue);
                                 break;
 
                             default:
@@ -533,7 +533,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
 
                         // The call result is saved in RAX
-                        Regs[CallConvs[0].Output] = result;
+                        SetRegister(CallConvs[0].Output, result);
                         ClobberCallerSaved();
                         break;
                     }
@@ -568,9 +568,13 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         if (dest.Type != X86OperandType.Register)
                             throw new InvalidEncodingException(instr);
 
-                        Regs[Registers.GetRegister(dest.Register)] = ComputeMemAddr(src.Memory, instr);
+                        SetRegister(Registers.GetRegister(dest.Register), ComputeMemAddr(src.Memory, instr));
                         break;
                     }
+
+                case X86InstructionId.X86_INS_XADD:
+                    ParseXadd(instr);
+                    break;
 
                 default:
                     {
@@ -578,6 +582,8 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                             ParseBinaryOperator(instr, op);
                         else if (JccInfo.TryGetValue(instr.Id, out var jcc))
                             ParseJcc(instr, jcc);
+                        else
+                            InvalidateUnsupportedInstruction(instr);
 
                         break;
                     }
@@ -627,7 +633,60 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             ? new SignExtend(result, sourceValue, destination.Size)
             : new ZeroExtend(result, sourceValue, destination.Size);
         Add(extension, sourceValue, (ulong)instr.Address);
-        Regs[destinationRegister] = result;
+        SetRegister(destinationRegister, result);
+    }
+
+    private void InvalidateUnsupportedInstruction(X86Instruction instr)
+    {
+        _lastComparison = null;
+
+        foreach (var operand in instr.Details.Operands)
+        {
+            if (operand.Type != X86OperandType.Register)
+                continue;
+
+            var register = Registers.GetRegister(operand.Register);
+            SetRegister(register, CreateNamedValue(null, new UnknownType(register.Size)));
+        }
+
+        switch (instr.Id)
+        {
+            case X86InstructionId.X86_INS_MUL:
+            case X86InstructionId.X86_INS_IMUL:
+            case X86InstructionId.X86_INS_DIV:
+            case X86InstructionId.X86_INS_IDIV:
+                SetRegister(Registers.RAX, CreateNamedValue(null, new UnknownType(Registers.RAX.Size)));
+                SetRegister(Registers.RDX, CreateNamedValue(null, new UnknownType(Registers.RDX.Size)));
+                break;
+        }
+    }
+
+    private void ParseXadd(X86Instruction instr)
+    {
+        var dest = instr.Details.Operands[0];
+        var source = instr.Details.Operands[1];
+        if (dest.Type != X86OperandType.Register || source.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var address = (ulong)instr.Address;
+        var oldDestination = GetRegister(dest.Register, instr);
+        var oldSource = GetRegister(source.Register, instr);
+
+        var destinationResult = CreateNamedValue("xadd", new IntType(null, dest.Size));
+        Add(
+            new BinaryOperation(BinaryOperation.Operator.Add, destinationResult, oldDestination, oldSource),
+            [oldDestination, oldSource],
+            address);
+        SetRegister(Registers.GetRegister(dest.Register), destinationResult);
+
+        var sourceResult = CreateNamedValue("xadd", new IntType(null, source.Size));
+        Add(new Copy(sourceResult, oldDestination), oldDestination, address);
+        SetRegister(Registers.GetRegister(source.Register), sourceResult);
+
+        _lastComparison = null;
     }
 
     public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
@@ -699,7 +758,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                     resultValue = CreateNamedValue("arith", type);
 
                     Add(new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue], addr);
-                    Regs[Registers.GetRegister(dest.Register)] = resultValue;
+                    SetRegister(Registers.GetRegister(dest.Register), resultValue);
                     break;
                 }
             case X86OperandType.Memory:
