@@ -5,27 +5,30 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RevZ.ViewModels.Panels.Chat;
 
 namespace RevZ.Views.Panels;
 
 public partial class AgentChatView : UserControl
 {
-    private readonly HashSet<Control> _loadingIcons = [];
+    private readonly HashSet<Path> _loadingPaths = [];
     private readonly DispatcherTimer _loadingTimer;
+    private double _loadingPhase;
     private DateTime _lastEscapeAt;
 
     public AgentChatView()
     {
         InitializeComponent();
 
-        _loadingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        _loadingTimer.Tick += RotateLoadingIcons;
+        _loadingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _loadingTimer.Tick += AnimateLoadingPaths;
 
         InputBox.AddHandler(KeyDownEvent, InputBox_OnKeyDown, RoutingStrategies.Tunnel);
         TabsScroll.AddHandler(PointerWheelChangedEvent, TabsScroll_OnPointerWheelChanged, RoutingStrategies.Tunnel);
@@ -34,33 +37,37 @@ public partial class AgentChatView : UserControl
         DataContextChanged += ChatToolView_DataContextChanged;
     }
 
-    private void LoadingIconAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void LoadingPathAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is not Control icon)
+        if (sender is not Path path)
             return;
 
-        icon.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-        icon.RenderTransform = new RotateTransform();
-        _loadingIcons.Add(icon);
+        path.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        path.RenderTransform = new RotateTransform();
+        _loadingPaths.Add(path);
         if (!_loadingTimer.IsEnabled)
             _loadingTimer.Start();
     }
 
-    private void LoadingIconDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void LoadingPathDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is Control icon)
-            _loadingIcons.Remove(icon);
+        if (sender is Path path)
+            _loadingPaths.Remove(path);
 
-        if (_loadingIcons.Count == 0)
+        if (_loadingPaths.Count == 0)
             _loadingTimer.Stop();
     }
 
-    private void RotateLoadingIcons(object? sender, EventArgs e)
+    private void AnimateLoadingPaths(object? sender, EventArgs e)
     {
-        foreach (var icon in _loadingIcons.ToArray())
+        _loadingPhase += 0.12;
+        var dashOffset = (Math.Sin(_loadingPhase) + 1) * 7.5;
+
+        foreach (var path in _loadingPaths.ToArray())
         {
-            if (icon.RenderTransform is RotateTransform rotation)
-                rotation.Angle = (rotation.Angle + 18) % 360;
+            path.StrokeDashOffset = dashOffset;
+            if (path.RenderTransform is RotateTransform rotation)
+                rotation.Angle = (_loadingPhase * 35) % 360;
         }
     }
 

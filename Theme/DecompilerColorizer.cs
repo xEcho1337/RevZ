@@ -24,7 +24,7 @@ public class DecompilerColorizer : DocumentColorizingTransformer
 
         // Segments
         Match(lineStart, text,
-            "(fs|gs|cs|ss|ds|es)",
+            "(fs|gs|cs|ss|ds|es|__stack_chk_guard)",
             theme.Segments,
             groupIndex: 0);
 

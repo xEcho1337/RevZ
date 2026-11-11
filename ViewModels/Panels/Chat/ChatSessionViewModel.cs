@@ -19,6 +19,8 @@ public partial class ChatSessionViewModel : ObservableObject
     public string Title => Messages.OfType<UserChatMessage>().FirstOrDefault()?.Text is { } text
         ? text.Length > 28 ? text[..28] + "…" : text
         : "New chat";
+
+    internal DateTime TaskStartTime;
     
     public bool IsCurrent
     {
@@ -143,6 +145,8 @@ public partial class ChatSessionViewModel : ObservableObject
 
     private async Task SendAsync()
     {
+        TaskStartTime = DateTime.Now;
+        
         var text = InputText.Trim();
         if (string.IsNullOrWhiteSpace(text) || IsProcessing) return;
 
@@ -152,7 +156,7 @@ public partial class ChatSessionViewModel : ObservableObject
 
         if (!Client.IsConfigured || !Client.IsEnabled)
         {
-            Messages.Add(new AssistantChatMessage { Text = "[LLM not configured or disabled]", Timestamp = DateTime.Now });
+            Messages.Add(new AssistantChatMessage(this) { Text = "[LLM not configured or disabled]", Timestamp = DateTime.Now });
             return;
         }
 
@@ -177,7 +181,7 @@ public partial class ChatSessionViewModel : ObservableObject
 
             // remove Thinking... placeholder
             Messages.Remove(_thinkingMessage);
-            Messages.Add(new AssistantChatMessage { Text = response, Timestamp = DateTime.Now });
+            Messages.Add(new AssistantChatMessage(this) { Text = response, Timestamp = DateTime.Now });
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -187,7 +191,7 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             Console.Error.WriteLine($"[LLM Error] {ex}");
             Messages.Remove(_thinkingMessage);
-            Messages.Add(new AssistantChatMessage { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
+            Messages.Add(new AssistantChatMessage(this) { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
         }
         finally
         {
@@ -230,7 +234,25 @@ public sealed class UserChatMessage : ChatMessage;
 
 public sealed class ThinkChatMessage : ChatMessage;
 
-public sealed class AssistantChatMessage : ChatMessage;
+public sealed class AssistantChatMessage(ChatSessionViewModel viewModel) : ChatMessage
+{
+    private readonly DateTime _endTime = DateTime.Now;
+
+    public string WorkTime {
+        get
+        {
+            var duration = _endTime - viewModel.TaskStartTime;
+            var parts = new List<string>();
+
+            if (duration.Days > 0) parts.Add($"{duration.Days}d");
+            if (duration.Hours > 0) parts.Add($"{duration.Hours}h");
+            if (duration.Minutes > 0) parts.Add($"{duration.Minutes}m");
+            if (duration.Seconds > 0) parts.Add($"{duration.Seconds}s");
+
+            return string.Join(" ", parts);
+        }
+    }
+}
 
 public sealed class QuestionChatMessage : ChatMessage
 {
