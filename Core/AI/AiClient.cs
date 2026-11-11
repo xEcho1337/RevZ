@@ -39,9 +39,6 @@ public sealed class AiClient
     /// <summary>Raised when a provider reports progress for a tool operation.</summary>
     public event Action<AiActivity>? ActivityReported;
 
-    /// <summary>Callback used to approve tools that mutate the reverse engineered program.</summary>
-    public Func<AiToolCall, Task<bool>>? ToolApprovalRequested { get; set; }
-
     /// <summary>Callback used to answer interactive questions requested by an agent.</summary>
     public Func<AiQuestionRequest, Task<IReadOnlyDictionary<string, object?>?>>? QuestionRequested { get; set; }
 
@@ -52,7 +49,6 @@ public sealed class AiClient
         {
             Model = Model,
             IsEnabled = IsEnabled,
-            ToolApprovalRequested = ToolApprovalRequested,
             QuestionRequested = QuestionRequested
         };
         return client;
@@ -165,12 +161,6 @@ public sealed class AiClient
 
     private async Task<string> ExecuteToolAsync(AiToolCall call, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (RevZToolRegistry.RequiresApproval(call.Name)
-            && ToolApprovalRequested is not null
-            && !await ToolApprovalRequested(call))
-            return "Tool execution was denied by the user.";
-
         cancellationToken.ThrowIfCancellationRequested();
         return await Tools.ExecuteAsync(call);
     }

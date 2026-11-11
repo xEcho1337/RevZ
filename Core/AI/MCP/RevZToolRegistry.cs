@@ -22,9 +22,6 @@ public sealed class RevZToolRegistry
         Tool("rename_function", "Rename a function in the decompiled AST.", new { oldName = new { type = "string" }, newName = new { type = "string" } })
     ];
 
-    public static bool RequiresApproval(string name)
-        => name is "rename_variable" or "rename_function";
-
     public Task<string> ExecuteAsync(AiToolCall call)
     {
         try

@@ -4,11 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.Input;
-using System.Threading.Tasks;
-using System.Text.Json;
 using RevZ.Core.AI;
-using RevZ.Core.AI.MCP;
-using RevZ.Utils;
 
 namespace RevZ.ViewModels.Panels.Chat;
 
@@ -34,7 +30,6 @@ public class ChatToolViewModel : Tool
         Sessions.Add(_currentSession);
         _availableModels = _currentSession.Models.ToArray();
         NewChatCommand = new RelayCommand(() => NewChat());
-        aiClient.ToolApprovalRequested = ConfirmToolAsync;
     }
 
     public void SelectSession(ChatSessionViewModel session)
@@ -81,10 +76,4 @@ public class ChatToolViewModel : Tool
             SelectSession(Sessions[Math.Min(index, Sessions.Count - 1)]);
     }
 
-    private static Task<bool> ConfirmToolAsync(AiToolCall call)
-    {
-        var arguments = JsonSerializer.Serialize(call.Arguments, new JsonSerializerOptions { WriteIndented = true });
-        return DialogUtils.ShowConfirmationAsync("Confirm AI action",
-            $"The assistant wants to execute '{call.Name}'.\n\n{arguments}");
-    }
 }

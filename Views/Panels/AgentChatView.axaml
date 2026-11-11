@@ -6,6 +6,7 @@
              x:Class="RevZ.Views.Panels.AgentChatView"
              x:DataType="chat:ChatToolViewModel"
              xmlns:local="using:RevZ.Views.Panels"
+             xmlns:controls="using:RevZ.Views.Controls"
              xmlns:chat="clr-namespace:RevZ.ViewModels.Panels.Chat"
              Background="{DynamicResource Third}" Foreground="{DynamicResource TextPrimary}">
     <UserControl.Resources>
@@ -391,17 +392,18 @@
                                 CornerRadius="12"
                                 Padding="6"
                                 Width="250"
-                                Height="110"
+                                Height="90"
                                 HorizontalAlignment="Stretch">
                             <StackPanel Orientation="Vertical"
-                                        Spacing="5">
+                                        Spacing="8"
+                                        VerticalAlignment="Center">
                                 <TextBlock Foreground="{DynamicResource TextPrimary}"
                                            Text="Low"
                                            HorizontalAlignment="Center"/>
-                                <Slider Width="220"
-                                        Classes="modern-slider"
-                                        Value="0"
-                                        Maximum="5"/>
+                                <controls:ModernSlider Width="220"
+                                                       Classes="modern-slider"
+                                                       Value="0"
+                                                       Maximum="5"/>
                             </StackPanel>
                         </Border>
                     </Popup>

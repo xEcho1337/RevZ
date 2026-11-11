@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using RevZ.Views;
-using System.Threading.Tasks;
 
 namespace RevZ.Utils;
 
@@ -19,11 +18,4 @@ public static class DialogUtils
             dialog.Show();
     }
 
-    public static async Task<bool> ShowConfirmationAsync(string title, string message)
-    {
-        var dialog = new ToolConfirmationWindow(title, message);
-        var owner = (Application.Current?.ApplicationLifetime
-                     as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        return owner is not null && await dialog.ShowDialog<bool>(owner);
-    }
 }
