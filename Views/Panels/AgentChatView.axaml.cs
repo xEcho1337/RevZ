@@ -338,4 +338,9 @@ public partial class AgentChatView : UserControl
         vm.CloseSession(current);
         ScrollToCurrentTab();
     }
+
+    private void ToggleReasoningPopup(object? sender, RoutedEventArgs e)
+    {
+        ReasoningEffortPopup.IsOpen = !ReasoningEffortPopup.IsOpen;
+    }
 }

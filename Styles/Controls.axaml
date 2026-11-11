@@ -8,6 +8,46 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
+    <Style Selector="Slider.modern-slider">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+        <Setter Property="Foreground">
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="#287BFF" />
+                <GradientStop Offset="0.55" Color="#6656F2" />
+                <GradientStop Offset="1" Color="#A35BEE" />
+            </LinearGradientBrush>
+        </Setter>
+    </Style>
+
+    <Style Selector="Slider.modern-slider /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Background">
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="#287BFF" />
+                <GradientStop Offset="0.55" Color="#6656F2" />
+                <GradientStop Offset="1" Color="#A35BEE" />
+            </LinearGradientBrush>
+        </Setter>
+    </Style>
+
+    <Style Selector="Slider.modern-slider /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+    </Style>
+
+    <Style Selector="Slider.modern-slider /template/ RepeatButton#PART_DecreaseButton /template/ Border#TrackBackground,
+                   Slider.modern-slider /template/ RepeatButton#PART_IncreaseButton /template/ Border#TrackBackground">
+        <Setter Property="Height" Value="28"/>
+    </Style>
+
+    <Style Selector="Slider.modern-slider /template/ Thumb">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Background" Value="#FFFFFF" />
+        <Setter Property="BorderBrush" Value="#E5E7EB" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
     <Style Selector="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"></Setter>
     </Style>
@@ -238,7 +278,6 @@
         <Setter Property="BorderThickness" Value="2"/>
         <Setter Property="CornerRadius" Value="15"/>
         <Setter Property="Padding" Value="10"/>
-        <Setter Property="Margin" Value="10,0"/>
     </Style>
 
     <Style Selector="TextBox.chat-input:pointerover,
@@ -513,7 +552,6 @@
         <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Margin" Value="10" />
         <Setter Property="Padding" Value="10" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="MinWidth" Value="28" />

@@ -28,7 +28,7 @@
             <Border Background="{StaticResource SurfaceModel}"
                     BorderBrush="{StaticResource BorderModel}"
                     BorderThickness="1"
-                    CornerRadius="10"
+                    CornerRadius="12"
                     Padding="6"
                     MinWidth="240"
                     HorizontalAlignment="Stretch"
