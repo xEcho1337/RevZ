@@ -19,7 +19,7 @@
                         Margin="6,0,0,0"
                         Padding="3"
                         Background="{DynamicResource SurfaceControl}"
-                        BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderBrush="{DynamicResource ChatInputBorder}"
                         BorderThickness="1"
                         CornerRadius="8">
                     <Grid x:Name="WorkspaceSwitcher"

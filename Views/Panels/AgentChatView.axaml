@@ -166,7 +166,7 @@
                                                          SelectionBrush="{DynamicResource SelectionAssistant}"
                                                          IsHitTestVisible="True"/>
                                 </Border>
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
                                     <Button Classes="copy-button"
                                             Click="CopyMessage"
                                             ToolTip.Tip="Copy"
