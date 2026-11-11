@@ -252,8 +252,8 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     public override void UpdateOperand(Value oldValue, Value newValue)
     {
         var idx = UpdateOperandGetIndex(oldValue, newValue);
-        // Operand 0 is the target.
-        if (idx != 0) return;
+        // Operand 0 is the comparison; operand 1 is the branch target.
+        if (idx != 1) return;
         if (newValue is Const c)
             Target = new TargetAbsolute(c);
         Target.Value = newValue;

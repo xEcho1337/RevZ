@@ -125,6 +125,8 @@ public class ControlFlowGraphBuilder(List<Function> functions)
     // Natural loops via dominators and back edges.
     private static void FindLoops(Function func)
     {
+        func.Loops.Clear();
+
         var blocks = func.Blocks;
         if (blocks.Count == 0)
             return;
@@ -298,6 +300,12 @@ public class ControlFlowGraphBuilder(List<Function> functions)
     public void Run()
     {
         ResolveTargets();
-        FindLoops();
+        RebuildLoops();
+    }
+
+    public void RebuildLoops()
+    {
+        foreach (var func in functions)
+            FindLoops(func);
     }
 }

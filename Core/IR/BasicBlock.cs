@@ -10,7 +10,7 @@ public class BasicBlock
     public ulong EntryAddress { get; }
     public FrozenSet<BasicBlock> Predecessors { get; }
     public List<(Instruction, ulong)> Instructions { get; }
-    public (Instruction, ulong) Terminator { get; }
+    public (Instruction, ulong) Terminator { get; set; }
     
     public BasicBlock(
         ulong entryAddress,

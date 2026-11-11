@@ -36,29 +36,136 @@ public static class ConstantFolding
         return false;
     }
 
+    private static ulong ToUnsigned(Const value)
+    {
+        var bits = value.Size * 8;
+        if (bits >= 64)
+            return unchecked((ulong)value.Immediate);
+
+        var mask = (1UL << bits) - 1;
+        return unchecked((ulong)value.Immediate) & mask;
+    }
+
+    private static long ToSigned(Const value)
+    {
+        var bits = value.Size * 8;
+        var raw = ToUnsigned(value);
+        if (bits >= 64)
+            return unchecked((long)raw);
+
+        var signBit = 1UL << (bits - 1);
+        return unchecked((long)((raw ^ signBit) - signBit));
+    }
+
+    private static bool TryGetConstant(Comparison comparison, out long value)
+    {
+        if (comparison.Lhs is not Const lhs || comparison.Rhs is not Const rhs)
+        {
+            value = 0;
+            return false;
+        }
+
+        var result = comparison.Signed
+            ? comparison.Op switch
+            {
+                Comparison.Operand.Equal => ToSigned(lhs) == ToSigned(rhs),
+                Comparison.Operand.NotEqual => ToSigned(lhs) != ToSigned(rhs),
+                Comparison.Operand.Greater => ToSigned(lhs) > ToSigned(rhs),
+                Comparison.Operand.GreaterEqual => ToSigned(lhs) >= ToSigned(rhs),
+                Comparison.Operand.Less => ToSigned(lhs) < ToSigned(rhs),
+                Comparison.Operand.LessEqual => ToSigned(lhs) <= ToSigned(rhs),
+                _ => throw new ArgumentOutOfRangeException(),
+            }
+            : comparison.Op switch
+            {
+                Comparison.Operand.Equal => ToUnsigned(lhs) == ToUnsigned(rhs),
+                Comparison.Operand.NotEqual => ToUnsigned(lhs) != ToUnsigned(rhs),
+                Comparison.Operand.Greater => ToUnsigned(lhs) > ToUnsigned(rhs),
+                Comparison.Operand.GreaterEqual => ToUnsigned(lhs) >= ToUnsigned(rhs),
+                Comparison.Operand.Less => ToUnsigned(lhs) < ToUnsigned(rhs),
+                Comparison.Operand.LessEqual => ToUnsigned(lhs) <= ToUnsigned(rhs),
+                _ => throw new ArgumentOutOfRangeException(),
+            };
+
+        value = result ? 1 : 0;
+        return true;
+    }
+
+    private static bool TryGetConstant(ZeroExtend extension, out long value)
+    {
+        if (extension.Int is not Const input)
+        {
+            value = 0;
+            return false;
+        }
+
+        value = unchecked((long)ToUnsigned(input));
+        return true;
+    }
+
+    private static bool TryGetConstant(SignExtend extension, out long value)
+    {
+        if (extension.Int is not Const input)
+        {
+            value = 0;
+            return false;
+        }
+
+        value = ToSigned(input);
+        return true;
+    }
+
+    private static void ReplaceWithConstant(
+        Function function,
+        BasicBlock block,
+        int instructionIndex,
+        InstructionValue instruction,
+        long value)
+    {
+        var folded = new Const(false, instruction.Result.Type.Size, value);
+
+        foreach (var used in instruction.Result.UsedBy.ToArray())
+            used.UpdateOperand(instruction.Result, folded);
+
+        foreach (var operand in instruction.Operands)
+            operand.UsedBy.Remove(instruction);
+
+        function.Values.Remove(instruction.Result);
+        function.Values.Add(folded);
+        block.Instructions.RemoveAt(instructionIndex);
+    }
+
     public static void Run(Function function)
     {
         foreach (var block in function.Blocks)
         {
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
-                if (block.Instructions[i].Item1 is not BinaryOperation operation)
+                if (block.Instructions[i].Item1 is not InstructionValue instruction)
                     continue;
 
-                if (!TryGetConstant(operation, out var value))
+                var canFold = false;
+                long value = 0;
+                switch (instruction)
+                {
+                    case BinaryOperation operation:
+                        canFold = TryGetConstant(operation, out value);
+                        break;
+                    case Comparison comparison:
+                        canFold = TryGetConstant(comparison, out value);
+                        break;
+                    case ZeroExtend extension:
+                        canFold = TryGetConstant(extension, out value);
+                        break;
+                    case SignExtend extension:
+                        canFold = TryGetConstant(extension, out value);
+                        break;
+                }
+
+                if (!canFold)
                     continue;
 
-                var folded = new Const(false, operation.Result.Type.Size, value);
-
-                foreach (var used in operation.Result.UsedBy.ToArray())
-                    used.UpdateOperand(operation.Result, folded);
-
-                foreach (var operand in operation.Operands)
-                    operand.UsedBy.Remove(operation);
-
-                function.Values.Remove(operation.Result);
-                function.Values.Add(folded);
-                block.Instructions.RemoveAt(i);
+                ReplaceWithConstant(function, block, i, instruction, value);
             }
         }
     }
