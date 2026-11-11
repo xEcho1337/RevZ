@@ -202,7 +202,7 @@ public class ElfFile
         const ulong ShfExecInstr = 0x4;
         var functionSyms = Symbols.Where(s =>
             !string.IsNullOrEmpty(s.Name)
-            && s.Type == ElfSymbolType.Function
+            && s.CheckIsFunction()
             && s.Entry.Section < SectionHeaders.Count
             && (SectionHeaders[s.Entry.Section].Flags & ShfExecInstr) != 0);
         var functionsBySection = functionSyms

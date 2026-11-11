@@ -168,7 +168,7 @@ public class Decompiler(ElfFile file)
         const ulong executable = 0x4;
         var hasDefinedFunctions = File.Symbols.Any(symbol =>
             !string.IsNullOrWhiteSpace(symbol.Name)
-            && symbol.Type == ElfSymbolType.Function
+            && symbol.CheckIsFunction()
             && symbol.Entry.Section < File.SectionHeaders.Count
             && (File.SectionHeaders[symbol.Entry.Section].Flags & executable) != 0);
 

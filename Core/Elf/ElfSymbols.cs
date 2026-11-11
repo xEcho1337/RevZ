@@ -11,9 +11,25 @@ public enum ElfSymbolType
     TLS      = 6
 }
 
+public enum ElfSymbolBinding
+{
+    Local = 0,
+    Global = 1,
+    Weak = 2,
+    GNUUnique = 10
+}
+
 public record ElfSymbol(string Name, ElfSymbolEntry Entry)
 {
     public ElfSymbolType Type => (ElfSymbolType) (Entry.Info & 0x0F);
+    public ElfSymbolBinding Binding => (ElfSymbolBinding)(Entry.Info >> 4);
+
+    public bool CheckIsFunction()
+        => Type == ElfSymbolType.Function
+           || (Type == ElfSymbolType.NoType
+               && Binding is ElfSymbolBinding.Global
+                   or ElfSymbolBinding.Weak
+                   or ElfSymbolBinding.GNUUnique);
 }
 
 public class ElfSymbolEntry

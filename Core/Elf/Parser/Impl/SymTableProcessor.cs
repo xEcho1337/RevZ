@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RevZ.Core.Utils;
@@ -22,6 +23,7 @@ public class SymTableProcessor : IProcessor
         using var ms = new MemoryStream(symTable.Data);
         using var br = new BinaryReader(ms);
 
+        Console.WriteLine($"[Parser] Processing {count} entries in .symtab");
         for (var i = 0; i < (int)count; i++)
         {
             var entry = new ElfSymbolEntry
@@ -34,8 +36,11 @@ public class SymTableProcessor : IProcessor
                 Size = br.ReadUInt64()
             };
 
+            Console.WriteLine($"[Parser] Entry #{i}, Address: {entry.Address}, Section: {entry.Section}, Info: {entry.Info}");
+
             if (!isDynsyms)
             {
+                Console.WriteLine("[Parser] Is not dynsym, checking...");
                 if (entry.Section == 0) continue;
                 if (entry.Address == 0) continue;
             }
@@ -47,6 +52,8 @@ public class SymTableProcessor : IProcessor
 
             var symbol = new ElfSymbol(name, entry);
             list.Add(symbol);
+
+            Console.WriteLine($"[Parser] Added symbol entry: {name}, Type: {symbol.Type}");
         }
 
         return list;
