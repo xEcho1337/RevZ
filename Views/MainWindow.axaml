@@ -179,7 +179,7 @@
                                 Classes="right-panel"
                                 MinWidth="180">
                             
-                            <Grid Background="{DynamicResource Secondary}"
+                            <Grid Background="{DynamicResource AppBackground}"
                                   RowDefinitions="Auto, *"
                                   ColumnDefinitions="*">
                                 
@@ -197,7 +197,6 @@
                                 <Border Grid.Row="0"
                                         Height="40"
                                         Margin="5"
-                                        Background="{DynamicResource Secondary}"
                                         IsVisible="{Binding IsWorkSpaceOpen}">
                                     <TextBox Classes="search-input"
                                              Margin="10,0"

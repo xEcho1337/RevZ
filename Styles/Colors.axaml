@@ -34,8 +34,8 @@
     <SolidColorBrush x:Key="BorderGuide" Color="#404040"/>
 
     <LinearGradientBrush x:Key="ChatInputBorder" StartPoint="0%,0%" EndPoint="0%,100%">
-        <GradientStop Offset="0.0" Color="#28282C"/>
-        <GradientStop Offset="1.0" Color="#1B1B1E"/>
+        <GradientStop Offset="0.0" Color="#2e2e32"/>
+        <GradientStop Offset="1.0" Color="#202024"/>
     </LinearGradientBrush>
 
     <SolidColorBrush x:Key="Accent" Color="#007ACC"/>
