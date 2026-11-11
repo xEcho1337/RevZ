@@ -63,9 +63,66 @@ public sealed class AiClient
     {
         var models = new List<AiModel>();
         foreach (var provider in _providers)
-            models.AddRange(await provider.DiscoverModelsAsync(cancellationToken));
+        {
+            try
+            {
+                models.AddRange(await provider.DiscoverModelsAsync(cancellationToken));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // Discovery is best effort. A provider being offline or rejecting
+                // credentials must not prevent the selector from using models from
+                // the other configured providers.
+                Console.Error.WriteLine(
+                    $"Unable to discover models from {provider.Definition.Name}: {exception.Message}");
+
+                if (!string.IsNullOrWhiteSpace(provider.Definition.DefaultModel))
+                    models.Add(CreateConfiguredModel(provider));
+            }
+        }
+
+        // Keep a manually configured model selectable when every discovery request
+        // failed (for example, OpenCode returned HTTP 401 during startup).
+        if (models.Count == 0 && !string.IsNullOrWhiteSpace(Model))
+        {
+            var separator = Model.IndexOf('/');
+            var providerId = separator > 0 ? Model[..separator] : _providers.FirstOrDefault()?.Definition.Id;
+            var modelId = separator > 0 ? Model[(separator + 1)..] : Model;
+            var provider = _providers.FirstOrDefault(candidate =>
+                string.Equals(candidate.Definition.Id, providerId, StringComparison.OrdinalIgnoreCase));
+            if (provider is not null && !string.IsNullOrWhiteSpace(modelId))
+            {
+                models.Add(new AiModel
+                {
+                    Id = modelId,
+                    ProviderId = provider.Definition.Id,
+                    ProviderName = provider.Definition.Name,
+                    DisplayName = modelId,
+                    IsFree = true
+                });
+            }
+        }
 
         return models.Select(model => model.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static AiModel CreateConfiguredModel(IAiProviderAdapter provider)
+    {
+        var configured = provider.Definition.DefaultModel!.Trim();
+        var separator = configured.IndexOf('/');
+        var modelId = separator > 0 ? configured[(separator + 1)..] : configured;
+        return new AiModel
+        {
+            Id = modelId,
+            ProviderId = provider.Definition.Id,
+            ProviderName = provider.Definition.Name,
+            DisplayName = modelId,
+            IsFree = true
+        };
     }
 
     /// <summary>Completes a conversation and executes provider requested tools.</summary>
@@ -153,9 +210,24 @@ public sealed class AiClient
                 }
             ];
 
-        return definitions
-            .Where(definition => !string.IsNullOrWhiteSpace(definition.BaseUrl))
-            .Select(AiProviderAdapterFactory.Create);
+        foreach (var definition in definitions.Where(definition => !string.IsNullOrWhiteSpace(definition.BaseUrl)))
+        {
+            IAiProviderAdapter adapter;
+            try
+            {
+                adapter = AiProviderAdapterFactory.Create(definition);
+            }
+            catch (Exception exception)
+            {
+                // A malformed or unavailable provider must not prevent RevZ from
+                // starting with the remaining providers and the chat controls.
+                Console.Error.WriteLine(
+                    $"Unable to initialize AI provider {definition.Name}: {exception.Message}");
+                continue;
+            }
+
+            yield return adapter;
+        }
     }
 
     private static void EnsureSystemMessage(IList<AiMessage> messages)

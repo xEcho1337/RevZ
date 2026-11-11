@@ -14,6 +14,9 @@ public sealed record ModelOption(string Value, string DisplayText, string IconPa
 
 public partial class ModelSelector : OptionSelector
 {
+    private const double MinimumPopupWidth = 240;
+    private const double MaximumPopupWidth = 420;
+    private const double ModelRowHeight = 30;
     private bool _isRefreshing;
     private INotifyCollectionChanged? _itemsSubscription;
 
@@ -33,6 +36,7 @@ public partial class ModelSelector : OptionSelector
     {
         InitializeComponent();
         ModelPopup.PlacementTarget = SelectorButton;
+        UpdateButtonText();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -46,23 +50,43 @@ public partial class ModelSelector : OptionSelector
         _itemsSubscription = change.NewValue as INotifyCollectionChanged;
         if (_itemsSubscription is not null)
             _itemsSubscription.CollectionChanged += ItemsSourceChanged;
+        UpdateButtonText();
         if (ModelPopup?.IsOpen == true)
             RefreshModels();
     }
 
     private void ItemsSourceChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (ModelPopup?.IsOpen == true)
-            Dispatcher.UIThread.Post(RefreshModels);
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateButtonText();
+            if (ModelPopup?.IsOpen == true)
+                RefreshModels();
+        });
     }
 
     private void TogglePopup(object? sender, RoutedEventArgs e)
     {
-        ModelPopup.IsOpen = !ModelPopup.IsOpen;
-        if (ModelPopup.IsOpen)
+        if (!HasModels())
         {
             UpdateButtonText();
-            RefreshModels();
+            return;
+        }
+
+        if (ModelPopup.IsOpen)
+        {
+            ModelPopup.IsOpen = false;
+            return;
+        }
+
+        // Measure the populated list before opening the popup. Opening it first
+        // leaves the overlay sized to the initial 40px list height and clips
+        // additional rows until another layout pass occurs.
+        UpdateButtonText();
+        RefreshModels();
+        ModelPopup.IsOpen = true;
+        if (ModelPopup.IsOpen)
+        {
             Dispatcher.UIThread.Post(() =>
             {
                 SearchBox.Focus();
@@ -73,7 +97,10 @@ public partial class ModelSelector : OptionSelector
 
     private void UpdateButtonText()
     {
-        var selectedText = SelectedItem?.ToString() ?? "Choose a model";
+        var selectedText = SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(selectedText))
+            selectedText = HasModels() ? "Choose a model" : "No models available";
+
         var separator = selectedText.IndexOf('/');
         var modelText = separator >= 0 ? selectedText[(separator + 1)..] : selectedText;
         SelectedModelText.Text = modelText;
@@ -84,16 +111,16 @@ public partial class ModelSelector : OptionSelector
     private void RefreshModels()
     {
         var query = SearchBox?.Text?.Trim() ?? string.Empty;
-        var models = (ItemsSource ?? Enumerable.Empty<object>()).Cast<object>().ToArray();
+        var models = GetModels();
         var longestModelWidth = models.Length == 0
             ? 100
-            : models.Max(model => GetModelDisplayName(model.ToString() ?? string.Empty).Length) * 7 + 58;
-        ModelPopup.Width = Math.Max(180, longestModelWidth);
+            : models.Max(model => GetModelDisplayName(model.ToString() ?? string.Empty).Length) * 8 + 82;
+        ModelPopup.Width = Math.Clamp(longestModelWidth, MinimumPopupWidth, MaximumPopupWidth);
         _isRefreshing = true;
         try
         {
             ModelList.SelectedItem = null;
-            ModelList.ItemsSource = models
+            var options = models
                 .Where(model => string.IsNullOrWhiteSpace(query) || model.ToString()!.Contains(query, System.StringComparison.OrdinalIgnoreCase))
                 .Select(model =>
                 {
@@ -104,6 +131,15 @@ public partial class ModelSelector : OptionSelector
                 })
                 .OrderBy(x => x.DisplayText)
                 .ToArray();
+            ModelList.ItemsSource = options;
+            ModelList.IsVisible = options.Length > 0;
+            ModelList.Height = options.Length == 0
+                ? 32
+                : Math.Clamp(options.Length * ModelRowHeight, ModelRowHeight, 240);
+            EmptyModelsText.Text = models.Length == 0
+                ? "No models available"
+                : "No models match your filter";
+            EmptyModelsText.IsVisible = options.Length == 0;
         }
         finally
         {
@@ -130,4 +166,12 @@ public partial class ModelSelector : OptionSelector
         var separator = value.IndexOf('/');
         return separator >= 0 ? value[(separator + 1)..] : value;
     }
+
+    private object[] GetModels() =>
+        (ItemsSource ?? Enumerable.Empty<object>())
+        .Cast<object>()
+        .Where(model => !string.IsNullOrWhiteSpace(model.ToString()))
+        .ToArray();
+
+    private bool HasModels() => GetModels().Length > 0;
 }

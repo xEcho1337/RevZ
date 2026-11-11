@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using RevZ.Core.AI;
 using RevZ.Theme;
 
 namespace RevZ.Config;
@@ -65,4 +66,15 @@ public sealed class CurrentConfig
     public bool EarlyReturnStyle { get; set; }
     public bool DecompilerTextWrapping { get; set; }
     public List<string> RecentFiles { get; set; } = [];
+    public List<AiProviderSettings> AiProviders { get; set; } = [];
+}
+
+public sealed class AiProviderSettings
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string BaseUrl { get; set; } = string.Empty;
+    public string? ApiKey { get; set; }
+    public AiProviderProtocol Protocol { get; set; } = AiProviderProtocol.OpenAiCompatible;
+    public bool Enabled { get; set; } = true;
 }

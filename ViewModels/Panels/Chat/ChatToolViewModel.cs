@@ -6,7 +6,6 @@ using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using System.Threading.Tasks;
 using System.Text.Json;
-using RevZ.Core.Agent;
 using RevZ.Core.AI;
 using RevZ.Core.AI.MCP;
 using RevZ.Utils;

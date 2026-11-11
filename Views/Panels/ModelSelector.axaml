@@ -30,25 +30,36 @@
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="6"
-                    MinWidth="220"
+                    MinWidth="240"
+                    HorizontalAlignment="Stretch"
                     MaxHeight="330">
                 <StackPanel Spacing="5">
-                    <TextBox Name="SearchBox" PlaceholderText="Filter models..." TextChanged="FilterModels" MinHeight="30"/>
+                    <TextBox Name="SearchBox"
+                             Classes="search-input"
+                             PlaceholderText="Filter models..."
+                             TextChanged="FilterModels"
+                             MinHeight="30"/>
+                    <TextBlock Name="EmptyModelsText"
+                               Text="No models available"
+                               IsVisible="False"
+                               HorizontalAlignment="Center"
+                               Margin="8"
+                               Foreground="{StaticResource TextPlaceholder}"/>
                     <ListBox Name="ModelList"
                              Classes="model-list"
-                             Height="240"
+                             Height="40"
                              MinHeight="32"
                              SelectionMode="Single"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              SelectionChanged="SelectModel">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ModelOption">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                                     <Border Background="{StaticResource TextModel}" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
                                         <Svg Path="{Binding IconPath}" Width="10" Height="10"/>
                                     </Border>
                                     <TextBlock Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

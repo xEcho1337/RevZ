@@ -271,6 +271,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task InitializeAiAsync()
     {
+        if (ConfigManager.CurrentConfig.AiProviders?.Any(provider =>
+                string.Equals(provider.Id, "opencode", StringComparison.OrdinalIgnoreCase)
+                && !provider.Enabled) == true)
+        {
+            Console.WriteLine("OpenCode is disabled in AI provider settings; skipping MCP setup.");
+            await PrintAvailableModelsAsync();
+            return;
+        }
+
         try
         {
             var endpoint = await McpHttpServer.StartAsync();

@@ -1241,7 +1241,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     continue;
 
                 var labelIndex = nodes.FindIndex(gotoIndex + 1, node =>
-                    node is Label { Symbol: var label } && ReferenceEquals(label, target));
+                    node is Label { Symbol: var label } && Equals(label, target));
                 if (labelIndex <= gotoIndex)
                     continue;
 
@@ -1300,7 +1300,12 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private static Node ReplaceGotoWithReturn(Node node, Symbol label)
         => node switch
         {
-            Goto { Node: Identifier { Symbol: var target } } when ReferenceEquals(target, label)
+            // Conditional branches are represented as bare label identifiers;
+            // SourceCodeBuilder renders those identifiers as `goto` statements.
+            // Treat them like explicit Goto nodes when folding a terminal label.
+            Identifier { Symbol: var target } when Equals(target, label)
+                => new Return(null),
+            Goto { Node: Identifier { Symbol: var target } } when Equals(target, label)
                 => new Return(null),
             IfStmt v => v with
             {
@@ -1351,6 +1356,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private static Node ReplaceControlTarget(Node node, Symbol target, Block replacement)
         => node switch
         {
+            Goto @goto when IsTarget(@goto, target) => UnwrapReplacement(replacement),
+            Identifier { Symbol.Kind: SymbolKind.Label } identifier when Equals(identifier.Symbol, target)
+                => UnwrapReplacement(replacement),
             IfStmt v => v with
             {
                 True = ReplaceBranchTarget(v.True, target, replacement),
@@ -1361,6 +1369,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 .ToImmutableArray()),
             _ => node,
         };
+
+    private static Node UnwrapReplacement(Block replacement)
+        => replacement.Nodes.Length == 1 ? replacement.Nodes[0] : replacement;
 
     private static Symbol? GetDirectLabelTarget(Node node)
     {
@@ -1398,7 +1409,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     }
 
     private static bool IsTarget(Node node, Symbol target)
-        => GetDirectLabelTarget(node) is { } symbol && ReferenceEquals(symbol, target);
+        => GetDirectLabelTarget(node) is { } symbol && Equals(symbol, target);
 
     private static Node ReplaceBranchTarget(Node branch, Symbol target, Block replacement)
     {
@@ -1549,6 +1560,12 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
                 case Goto @goto:
                     pending.Push(@goto.Node);
+                    continue;
+
+                // Structured branches may contain a bare label identifier;
+                // SourceCodeBuilder renders it as a goto as well.
+                case Identifier { Symbol.Kind: SymbolKind.Label } identifier:
+                    Add(identifier.Symbol);
                     continue;
 
                 case IfStmt ifStmt:

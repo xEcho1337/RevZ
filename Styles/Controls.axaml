@@ -237,8 +237,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
         <Setter Property="BorderThickness" Value="2"/>
         <Setter Property="CornerRadius" Value="15"/>
-        <Setter Property="Padding" Value="10, 12"/>
-        <Setter Property="Margin" Value="10"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Margin" Value="10,0"/>
     </Style>
 
     <Style Selector="TextBox.chat-input:pointerover,
@@ -513,8 +513,8 @@
         <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Margin" Value="4" />
-        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Margin" Value="10" />
+        <Setter Property="Padding" Value="10" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="MinWidth" Value="28" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -643,6 +643,7 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceModel}" />
         <Setter Property="Padding" Value="6,4" />
         <Setter Property="Margin" Value="0,1" />
+        <Setter Property="MinHeight" Value="28" />
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
@@ -704,6 +705,20 @@
     <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource SurfaceSelected}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+
+    <Style Selector="MenuItem.provider-selector">
+        <Setter Property="Background" Value="{DynamicResource SurfaceControl}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Cursor" Value="Hand" />
     </Style>
 
     <Style Selector="Button.settings-action">

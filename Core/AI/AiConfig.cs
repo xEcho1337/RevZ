@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using RevZ.Core.Agent;
+using System.Linq;
+using RevZ.Config;
 
 namespace RevZ.Core.AI;
 
@@ -17,12 +18,22 @@ public class AiConfig
 
     public static AiConfig FromEnvironment() => new()
     {
-        BaseUrl = ResolveOpenCodeBaseUrl(),
-        ApiKey = OpenCodeCredentials.Resolve(),
-        Model = Environment.GetEnvironmentVariable("OPENCODE_MODEL") ?? "",
+        BaseUrl = IsOpenCodeDisabled() ? "" : ResolveOpenCodeBaseUrl(),
+        ApiKey = IsOpenCodeDisabled() ? null : OpenCodeCredentials.Resolve(),
+        Model = GetEnvironmentModel()
+                ?? "",
         Protocol = AiProviderProtocol.OpenCode,
         Providers = AiProviderRegistry.FromEnvironment()
     };
+
+    private static string? GetEnvironmentModel()
+    {
+        return IsOpenCodeDisabled() ? null : Environment.GetEnvironmentVariable("OPENCODE_MODEL");
+    }
+
+    private static bool IsOpenCodeDisabled() => ConfigManager.CurrentConfig.AiProviders?.Any(provider =>
+        string.Equals(provider.Id, "opencode", StringComparison.OrdinalIgnoreCase)
+        && !provider.Enabled) == true;
 
     private static string ResolveOpenCodeBaseUrl()
     {

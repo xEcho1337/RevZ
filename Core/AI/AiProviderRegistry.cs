@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
-using RevZ.Core.AI;
+using RevZ.Config;
 
-namespace RevZ.Core.Agent;
+namespace RevZ.Core.AI;
 
 /// <summary>
 /// Builds the provider catalog from built-in environment conventions and optional
@@ -20,6 +21,66 @@ public static class AiProviderRegistry
         LoadJson(providers, new HashSet<string>(StringComparer.OrdinalIgnoreCase), json);
         return providers;
     }
+
+    /// <summary>Returns the providers shown by default in the Settings window.</summary>
+    public static IReadOnlyList<AiProviderDefinition> BuiltInDefinitions() =>
+    [
+        new AiProviderDefinition
+        {
+            Id = "opencode",
+            Name = "OpenCode",
+            BaseUrl = ResolveOpenCodeBaseUrl(),
+            ApiKey = OpenCodeCredentials.Resolve(),
+            DefaultModel = Environment.GetEnvironmentVariable("OPENCODE_MODEL"),
+            Protocol = AiProviderProtocol.OpenCode,
+            FreeModelsOnly = true
+        },
+        new AiProviderDefinition
+        {
+            Id = "anthropic",
+            Name = "Claude (Anthropic)",
+            BaseUrl = GetEnvironmentVariable("ANTHROPIC_BASE_URL") ?? "https://api.anthropic.com/v1",
+            ApiKey = GetEnvironmentVariable("ANTHROPIC_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("ANTHROPIC_MODEL"),
+            Protocol = AiProviderProtocol.Anthropic
+        },
+        new AiProviderDefinition
+        {
+            Id = "openai",
+            Name = "Codex (OpenAI)",
+            BaseUrl = GetEnvironmentVariable("OPENAI_BASE_URL") ?? "https://api.openai.com/v1",
+            ApiKey = GetEnvironmentVariable("OPENAI_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("OPENAI_MODEL"),
+            Protocol = AiProviderProtocol.OpenAiCompatible
+        },
+        new AiProviderDefinition
+        {
+            Id = "deepseek",
+            Name = "DeepSeek",
+            BaseUrl = GetEnvironmentVariable("DEEPSEEK_BASE_URL") ?? "https://api.deepseek.com/v1",
+            ApiKey = GetEnvironmentVariable("DEEPSEEK_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("DEEPSEEK_MODEL"),
+            Protocol = AiProviderProtocol.OpenAiCompatible
+        },
+        new AiProviderDefinition
+        {
+            Id = "google",
+            Name = "Google Gemini",
+            BaseUrl = GetEnvironmentVariable("GOOGLE_BASE_URL") ?? "https://generativelanguage.googleapis.com/v1beta/openai",
+            ApiKey = GetEnvironmentVariable("GEMINI_API_KEY") ?? GetEnvironmentVariable("GOOGLE_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("GOOGLE_MODEL") ?? GetEnvironmentVariable("GEMINI_MODEL"),
+            Protocol = AiProviderProtocol.OpenAiCompatible
+        },
+        new AiProviderDefinition
+        {
+            Id = "mistral",
+            Name = "Mistral",
+            BaseUrl = GetEnvironmentVariable("MISTRAL_BASE_URL") ?? "https://api.mistral.ai/v1",
+            ApiKey = GetEnvironmentVariable("MISTRAL_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("MISTRAL_MODEL"),
+            Protocol = AiProviderProtocol.OpenAiCompatible
+        }
+    ];
 
     public static IReadOnlyList<AiProviderDefinition> FromEnvironment()
     {
@@ -69,6 +130,44 @@ public static class AiProviderRegistry
         var json = GetEnvironmentVariable("REVBRO_LLM_PROVIDERS");
         if (!string.IsNullOrWhiteSpace(json))
             LoadJson(providers, ids, json);
+
+        // A disabled entry in Settings explicitly wins over environment-based
+        // discovery, including the always-present OpenCode provider.
+        foreach (var disabled in ConfigManager.CurrentConfig.AiProviders?.Where(provider => !provider.Enabled) ?? [])
+        {
+            providers.RemoveAll(provider =>
+                string.Equals(provider.Id, disabled.Id, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Settings edited in RevZ are merged after environment providers. This
+        // keeps existing environment-based setups working while allowing users
+        // to add providers from the UI without editing a file.
+        foreach (var configured in ConfigManager.CurrentConfig.AiProviders ?? [])
+        {
+            if (!configured.Enabled
+                || string.IsNullOrWhiteSpace(configured.Id)
+                || string.IsNullOrWhiteSpace(configured.BaseUrl))
+                continue;
+
+            var provider = new AiProviderDefinition
+            {
+                Id = configured.Id.Trim(),
+                Name = string.IsNullOrWhiteSpace(configured.Name) ? configured.Id.Trim() : configured.Name.Trim(),
+                BaseUrl = configured.BaseUrl.Trim(),
+                Protocol = configured.Protocol,
+                ApiKey = configured.ApiKey,
+                FreeModelsOnly = string.Equals(configured.Id, "opencode", StringComparison.OrdinalIgnoreCase)
+            };
+
+            // Explicit settings take precedence over an environment provider with
+            // the same id, so a UI-configured OpenAI/DeepSeek entry is effective.
+            var existingIndex = providers.FindIndex(existing =>
+                string.Equals(existing.Id, provider.Id, StringComparison.OrdinalIgnoreCase));
+            if (existingIndex >= 0)
+                providers[existingIndex] = provider;
+            else
+                Add(providers, ids, provider);
+        }
 
         return providers;
     }

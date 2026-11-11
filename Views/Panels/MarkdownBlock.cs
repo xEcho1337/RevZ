@@ -72,10 +72,16 @@ public sealed class MarkdownBlock : UserControl
                 continue;
             }
 
-            var heading = Regex.Match(line, "^(#{1,3})\\s+(.*)$");
+            var heading = Regex.Match(line, "^(#{1,6})\\s+(.*)$");
             var bullet = Regex.Match(line, @"^\s*[-*]\s+(.*)$");
+
             if (heading.Success)
-                AddInlineLine(heading.Groups[2].Value, true, heading.Groups[1].Length == 1 ? 17 : 14);
+            {
+                // Regex only matches up to Length 6, this should never overflow.
+                var sizes = new[] { 20, 18, 17, 16, 15, 14 };
+                var fontSize = sizes[heading.Groups[1].Length - 1];
+                AddInlineLine(heading.Groups[2].Value, true, fontSize);
+            }
             else if (bullet.Success)
                 AddInlineLine("• " + bullet.Groups[1].Value, false, 0);
             else if (line.Length == 0)
@@ -85,7 +91,7 @@ public sealed class MarkdownBlock : UserControl
         }
     }
 
-    private SelectableTextBlock CreateTextBlock(double fontSize = 13, FontFamily? font = null, FontWeight? weight = null)
+    private SelectableTextBlock CreateTextBlock(double fontSize = 14, FontFamily? font = null, FontWeight? weight = null)
         => new()
         {
             TextWrapping = TextWrapping,
@@ -99,14 +105,14 @@ public sealed class MarkdownBlock : UserControl
 
     private void AddInlineLine(string text, bool heading, double size)
     {
-        var block = CreateTextBlock(size > 0 ? size : 13, weight: heading ? FontWeight.Bold : FontWeight.Normal);
+        var block = CreateTextBlock(size > 0 ? size : 14, weight: heading ? FontWeight.Bold : FontWeight.Normal);
         AddInlineRuns(block, text, heading, size);
         _content.Children.Add(block);
     }
 
     private void AddCodeLine(string text)
     {
-        var block = CreateTextBlock(12, CodeFont);
+        var block = CreateTextBlock(14, CodeFont);
         AddCodeRuns(block, text);
         _content.Children.Add(block);
     }

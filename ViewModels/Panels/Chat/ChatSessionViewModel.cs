@@ -8,7 +8,6 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using RevZ.Core.Agent;
 using RevZ.Core.AI;
 
 namespace RevZ.ViewModels.Panels.Chat;
@@ -213,8 +212,22 @@ public partial class ChatSessionViewModel : ObservableObject
 
     public void SetModels(IEnumerable<string> models)
     {
+        var availableModels = models
+            .Where(model => !string.IsNullOrWhiteSpace(model))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        // Discovery is best effort. Keep the current model visible if a provider
+        // is temporarily unavailable instead of leaving the selector unusable.
+        if (availableModels.Length == 0)
+        {
+            if (!string.IsNullOrWhiteSpace(SelectedModel) && !Models.Contains(SelectedModel))
+                Models.Add(SelectedModel);
+            return;
+        }
+
         Models.Clear();
-        foreach (var model in models)
+        foreach (var model in availableModels)
             Models.Add(model);
 
         if (SelectedModel is null || !Models.Contains(SelectedModel))
