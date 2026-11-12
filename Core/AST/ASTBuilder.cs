@@ -15,7 +15,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private readonly List<Node> _rootNodes = [];
 
     private sealed record LoopLayout(int Start, int End, BasicBlock Header, bool NegateCondition, bool Infinite, 
-        BasicBlock? ImplicitBackEdge);
+        BasicBlock? ImplicitBackEdge, BasicBlock? ExitBlock);
 
     private Node Translate(SymbolTable symbolTable, OperatorTarget target)
     {
@@ -380,17 +380,15 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         // Both header edges stay inside: while (1) with explicit breaks.
         var infinite = trueInside && falseInside;
 
+        BasicBlock? exitBlock = null;
         if (!infinite)
         {
             var insideTarget = trueInside ? branch.TrueTarget : branch.FalseTarget;
             var outsideTarget = trueInside ? branch.FalseTarget : branch.TrueTarget;
-
-            if (end + 1 >= blocks.Count || outsideTarget != blocks[end + 1])
+            if (!body.Contains(insideTarget))
                 return false;
 
-            var firstBodyBlock = headerIndex == start ? blocks[start + 1] : blocks[start];
-            if (insideTarget != firstBodyBlock)
-                return false;
+            exitBlock = outsideTarget;
         }
 
         // A single latch at the end of the body becomes the implicit back edge.
@@ -416,7 +414,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             loop.Header,
             !trueInside,
             infinite,
-            implicitBackEdge
+            implicitBackEdge,
+            exitBlock
         );
         return true;
     }
@@ -544,30 +543,74 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             bodyNodes.Add(Translate(syms, branch));
 
             if (header == func.Blocks[loop.Start])
-                EmitRange(syms, func, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, null);
+            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, null);
             else
-                EmitRange(syms, func, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, null);
+                EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, null);
 
             nodes.Add(new WhileStmt(null, new Block(syms, bodyNodes.ToImmutableArray())));
             return;
         }
 
-        nodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
-
         Node condition = Translate(syms, branch.Cmp);
         if (loop.NegateCondition)
             condition = new LogicalNot(condition);
 
+        // Keep a side-effecting entry header inside the loop and model its exit as break.
+        if (loop.ExitBlock != null
+            && header == func.Blocks[loop.Start]
+            && header.Instructions.Count > 0)
+        {
+            bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+            bodyNodes.Add(new IfStmt(new LogicalNot(condition), new BreakStmt(), null));
+
+            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
+            nodes.Add(new WhileStmt(null, new Block(syms, bodyNodes.ToImmutableArray())));
+
+            var exitIndex = func.Blocks.IndexOf(loop.ExitBlock);
+            if (exitIndex > loop.Start && exitIndex <= loop.End)
+                EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
+            return;
+        }
+
+        nodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+
         if (header == func.Blocks[loop.Start])
-            EmitRange(syms, func, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
+            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
         else
-            EmitRange(syms, func, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
+            EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
 
         // Re-evaluate the header at the end of the body.
         if (loop.ImplicitBackEdge != null)
             bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
 
         nodes.Add(new WhileStmt(condition, new Block(syms, bodyNodes.ToImmutableArray())));
+
+        if (loop.ExitBlock is { } exitBlock)
+        {
+            var exitIndex = func.Blocks.IndexOf(exitBlock);
+            if (exitIndex > loop.Start && exitIndex <= loop.End)
+                EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
+        }
+    }
+
+    private void EmitLoopRange(
+        SymbolTable syms,
+        IR.Function func,
+        LoopLayout loop,
+        int start,
+        int end,
+        IReadOnlyDictionary<int, LoopLayout> loopsByStart,
+        List<Node> nodes,
+        IReadOnlySet<BasicBlock> enclosingHeaders,
+        BasicBlock? implicitBackEdge)
+    {
+        for (var index = start; index <= end; index++)
+        {
+            if (ReferenceEquals(func.Blocks[index], loop.ExitBlock))
+                continue;
+
+            EmitBlock(syms, func, index, end, loopsByStart, nodes, enclosingHeaders, implicitBackEdge);
+        }
     }
 
     private bool TryEmitStructuredInfiniteLoop(
@@ -1055,6 +1098,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         body = (Block)RemoveUnreferencedLabels(body, references.Keys.ToHashSet());
         body = InlineAddressAliases(body);
         body = RemoveDeadPhiAssignments(body);
+        body = RemoveRedundantTerminalBlock(body);
         body = ConditionSimplification.Run(body);
 
         return new Function(
@@ -1063,6 +1107,15 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             func.CallConv!,
             body
         );
+    }
+
+    private static Block RemoveRedundantTerminalBlock(Block body)
+    {
+        if (body.Nodes is not [.. var prefix, Block { Nodes: [Return terminal] }]
+            || terminal.Value != null)
+            return body;
+
+        return body with { Nodes = prefix.Append(terminal).ToImmutableArray() };
     }
 
     private static void AddUnboundValueDeclarations(SymbolTable syms, IR.Function func, List<Node> nodes)
@@ -1662,7 +1715,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 },
                 WhileStmt whileStmt => whileStmt with
                 {
-                    Body = StructureBlock(whileStmt.Body, symbolTable, references, false),
+                    Body = StructureBlock(whileStmt.Body, symbolTable, references, true),
                 },
                 _ => nodes[i],
             };
