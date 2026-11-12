@@ -14,7 +14,7 @@ public sealed class RevZToolRegistry
     public IReadOnlyList<object> Definitions { get; } =
     [
         Tool("get_decompiled_function", "Get the decompiled C source of a function.", new { functionName = new { type = "string" } }),
-        Tool("get_assembly", "Get assembly instructions for a function.", new { functionName = new { type = "string" }, limit = new { type = "integer" } }),
+        Tool("get_assembly", "Get assembly instructions for a function.", new { functionName = new { type = "string" }, limit = new { type = "integer" }, offset = new { type = "integer" } }),
         Tool("list_functions", "List functions in the loaded binary.", new { }),
         Tool("get_current_function", "Get the function currently open in the decompiler editor.", new { }),
         Tool("get_current_file", "Get the currently opened file path.", new { }),
@@ -30,7 +30,7 @@ public sealed class RevZToolRegistry
             return Task.FromResult(call.Name switch
             {
                 "get_decompiled_function" => _tools.GetDecompiledFunction(Required(args, "functionName")),
-                "get_assembly" => _tools.GetAssembly(Required(args, "functionName"), Optional(args, "limit", 200)),
+                "get_assembly" => _tools.GetAssembly(Required(args, "functionName"), Optional(args, "limit", 200), Optional(args, "offset", 0)),
                 "list_functions" => JsonSerializer.Serialize(_tools.ListFunctions()),
                 "get_current_function" => _tools.GetCurrentFunction(),
                 "get_current_file" => _tools.GetCurrentFile(),

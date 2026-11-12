@@ -52,7 +52,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "get_assembly")]
-    public string GetAssembly(string functionName, int limit = 200)
+    public string GetAssembly(string functionName, int limit = 200, int offset = 0)
     {
         var decompiler = RequireDecompiler(out var error);
         if (decompiler is null) return error;
@@ -64,9 +64,11 @@ public class RevZTools
         if (!decompiler.Asm.TryGetValue(function, out var instructions))
             return $"Assembly for '{functionName}' is not available.";
 
+        offset = Math.Clamp(offset, 0, instructions.Length);
         limit = Math.Clamp(limit, 1, 1000);
+
         var output = new StringBuilder();
-        foreach (var instruction in instructions.Take(limit))
+        foreach (var instruction in instructions.Skip(offset).Take(limit))
         {
             output.Append($"0x{instruction.Address:X}: {instruction.Mnemonic}");
             if (instruction.Operands.Length > 0)
