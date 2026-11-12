@@ -1076,6 +1076,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             {
                 if (instruction is InstructionValue value)
                     definitions.Add(value.Result);
+                else if (instruction is Call { Result: NamedValue result })
+                    definitions.Add(result);
 
                 foreach (var operand in instruction.Operands)
                 {
