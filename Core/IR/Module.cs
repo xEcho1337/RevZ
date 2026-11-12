@@ -58,6 +58,16 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
         PhiElimination.Run(_functions);
         Console.WriteLine($"[IR] Phi elimination completed in {phase.Elapsed.TotalSeconds:F3}s");
+
+        // Phi elimination materializes the selected incoming value in each
+        // predecessor. Those copies can expose new constant expressions (for
+        // example an opaque predicate selecting 0xFFFFFFFF); fold them before
+        // translating the IR to AST so the source output does not retain the
+        // now-constant arithmetic tree.
+        phase.Restart();
+        Console.WriteLine("[IR] Finalizing post-phi constants...");
+        Parallel.ForEach(_functions, OptimizeFunction);
+        Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
     }
 
