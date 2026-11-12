@@ -1041,7 +1041,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         foreach (var param in func.Parameters)
             syms.Add(new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1));
 
-        var nodes = BuildFunctionNodes(syms, func);
+        var nodes = new List<Node>();
+        AddUnboundValueDeclarations(syms, func, nodes);
+        nodes.AddRange(BuildFunctionNodes(syms, func));
         var body = new Block(syms, nodes.ToImmutableArray());
 
         var references = CollectLabelReferences(body);
@@ -1061,6 +1063,45 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             func.CallConv!,
             body
         );
+    }
+
+    private static void AddUnboundValueDeclarations(SymbolTable syms, IR.Function func, List<Node> nodes)
+    {
+        var definitions = new HashSet<NamedValue>();
+        var uses = new HashSet<NamedValue>();
+
+        foreach (var block in func.Blocks)
+        {
+            foreach (var (instruction, _) in block.Instructions)
+            {
+                if (instruction is InstructionValue value)
+                    definitions.Add(value.Result);
+
+                foreach (var operand in instruction.Operands)
+                {
+                    if (operand is NamedValue named)
+                        uses.Add(named);
+                }
+            }
+
+            foreach (var operand in block.Terminator.Item1.Operands)
+            {
+                if (operand is NamedValue named)
+                    uses.Add(named);
+            }
+        }
+
+        foreach (var value in uses
+                     .Where(value => !definitions.Contains(value))
+                     .OrderBy(value => value.ToString(), StringComparer.Ordinal))
+        {
+            if (syms.Get(value.ToString()) is not null)
+                continue;
+
+            var symbol = new Symbol(SymbolKind.Variable, value.ToString(), value.Type);
+            syms.Add(symbol);
+            nodes.Add(new VarDecl(symbol, false, new NumberLiteral(0)));
+        }
     }
 
     private static Block InlineAddressAliases(Block block)

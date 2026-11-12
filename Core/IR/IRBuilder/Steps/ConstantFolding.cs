@@ -8,12 +8,21 @@ public static class ConstantFolding
     {
         if (operation.Lhs is Const lhs && operation.Rhs is Const rhs)
         {
+            if (operation.Op == BinaryOperation.Operator.Div && rhs.Immediate == 0)
+            {
+                value = 0;
+                return false;
+            }
+
             value = operation.Op switch
             {
                 BinaryOperation.Operator.Add => lhs.Immediate + rhs.Immediate,
                 BinaryOperation.Operator.Sub => lhs.Immediate - rhs.Immediate,
+                BinaryOperation.Operator.Mul => lhs.Immediate * rhs.Immediate,
+                BinaryOperation.Operator.Div => lhs.Immediate / rhs.Immediate,
                 BinaryOperation.Operator.LShift => lhs.Immediate << (int)rhs.Immediate,
                 BinaryOperation.Operator.RShift => lhs.Immediate >> (int)rhs.Immediate,
+                BinaryOperation.Operator.RShiftLogical => (long)(unchecked((ulong)lhs.Immediate) >> (int)rhs.Immediate),
                 BinaryOperation.Operator.And => lhs.Immediate & rhs.Immediate,
                 BinaryOperation.Operator.Or => lhs.Immediate | rhs.Immediate,
                 BinaryOperation.Operator.Xor => lhs.Immediate ^ rhs.Immediate,
@@ -25,7 +34,7 @@ public static class ConstantFolding
 
         // The IR keeps register values in SSA form, so `xor reg, reg` and `sub reg, reg`
         // are visible through the same value instance and can be folded to zero.
-        if ((operation.Op == BinaryOperation.Operator.Xor || operation.Op == BinaryOperation.Operator.Sub)
+        if (operation.Op is BinaryOperation.Operator.Xor or BinaryOperation.Operator.Sub
             && operation.Lhs == operation.Rhs)
         {
             value = 0;
@@ -144,23 +153,15 @@ public static class ConstantFolding
                 if (block.Instructions[i].Item1 is not InstructionValue instruction)
                     continue;
 
-                var canFold = false;
                 long value = 0;
-                switch (instruction)
+                var canFold = instruction switch
                 {
-                    case BinaryOperation operation:
-                        canFold = TryGetConstant(operation, out value);
-                        break;
-                    case Comparison comparison:
-                        canFold = TryGetConstant(comparison, out value);
-                        break;
-                    case ZeroExtend extension:
-                        canFold = TryGetConstant(extension, out value);
-                        break;
-                    case SignExtend extension:
-                        canFold = TryGetConstant(extension, out value);
-                        break;
-                }
+                    BinaryOperation operation => TryGetConstant(operation, out value),
+                    Comparison comparison => TryGetConstant(comparison, out value),
+                    ZeroExtend extension => TryGetConstant(extension, out value),
+                    SignExtend extension => TryGetConstant(extension, out value),
+                    _ => false
+                };
 
                 if (!canFold)
                     continue;

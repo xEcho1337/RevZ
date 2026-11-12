@@ -7,7 +7,7 @@ public static class ConstantPropagation
         foreach (var val in function.Values)
         {
             if (val is not Const v)
-                return;
+                continue;
 
             foreach (var used in v.UsedBy.ToArray())
                 used.UpdateOperand(v, v);

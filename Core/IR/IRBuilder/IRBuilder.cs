@@ -35,7 +35,7 @@ public abstract class IrBuilder
         return (Const)Values[^1];
     }
 
-    private InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo typeInfo)
+    protected InitialRegisterValue CreateInitialRegisterValue(Register reg, TypeInfo typeInfo)
     {
         var regName = reg.ToString();
         var version = _vars.GetValueOrDefault(regName);
@@ -44,7 +44,7 @@ public abstract class IrBuilder
         Values.Add(new InitialRegisterValue(reg, version, typeInfo));
         return (InitialRegisterValue)Values[^1];
     }
-    
+
     private NamedValue CreatePhiInstruction(string regName, TypeInfo typeInfo, BasicBlock[] blocks, Value[] inputs, ulong address)
     {
         var name = $"phi_{regName}";
@@ -56,8 +56,8 @@ public abstract class IrBuilder
 
     protected Value GetRegister(Register reg, ulong address)
     {
-        if (TryGetRegisterAlias(Regs, reg, out var alias))
-            return alias;
+        if (TryGetRegisterAlias(Regs, reg, out var stored, out var alias))
+            return ReadRegisterAlias(reg, stored, alias, address);
 
         HashSet<(BasicBlock, Value)> regList = [];
         bool allTypesEqual = true;
@@ -67,8 +67,10 @@ public abstract class IrBuilder
             TypeInfo? lastType = null;
             foreach (var (predBlock, predRegs) in Predecessors)
             {
-                if (!TryGetRegisterAlias(predRegs, reg, out var pregV))
+                if (!TryGetRegisterAlias(predRegs, reg, out var predStored, out var raw))
                     continue;
+
+                var pregV = ReadRegisterAlias(reg, predStored, raw, address);
 
                 if (lastType == null)
                     lastType = pregV.Type;
@@ -85,7 +87,7 @@ public abstract class IrBuilder
 
         Value v = regList.Count switch
         {
-            0 => CreateInitialRegisterValue(reg, new UnknownType(reg.Size)),
+            0 => CreateInitialRegisterValue(CanonicalRegister(reg), new UnknownType(TypeInfo.Bit64)),
             1 => regList.First().Item2,
             _ => CreatePhiInstruction(reg.ToString(),
                 allTypesEqual ? regList.First().Item2.Type : new UnknownType(maxTypeSize),
@@ -93,9 +95,85 @@ public abstract class IrBuilder
                 regList.Select(i => i.Item2).ToArray(),
                 address)
         };
-            
+
         Regs[reg] = v;
-        return v;
+        if (regList.Count == 0)
+            Regs[CanonicalRegister(reg)] = v;
+
+        return regList.Count == 0
+            ? ReadRegisterAlias(reg, CanonicalRegister(reg), v, address)
+            : v;
+    }
+
+    protected void WriteRegister(Register register, Value value, ulong address)
+    {
+        var full = CanonicalRegister(register);
+        if (register.Offset == 0 && register.Size == full.Size)
+        {
+            SetRegister(full, value);
+            return;
+        }
+
+        var current = GetRegister(full, address);
+        if (value is Const part && current is Const whole)
+        {
+            var partBits = register.Size * 8;
+            var partMask = partBits >= 64 ? -1L : (1L << partBits) - 1;
+            var shiftedMask = unchecked(partMask << (register.Offset * 8));
+            var mergedConstant = (unchecked((ulong)whole.Immediate) & ~unchecked((ulong)shiftedMask))
+                                 | ((unchecked((ulong)part.Immediate) << (register.Offset * 8))
+                                    & unchecked((ulong)shiftedMask));
+            SetRegister(full, new Const(false, full.Size, unchecked((long)mergedConstant)));
+            return;
+        }
+
+        if (register is { Offset: 0, Size: TypeInfo.Bit32 })
+        {
+            if (value is Const constant32)
+            {
+                SetRegister(full, new Const(false, full.Size, unchecked((uint)constant32.Immediate)));
+                return;
+            }
+            var widened = CreateNamedValue("zext", new IntType(false, full.Size));
+            Add(new ZeroExtend(widened, value, full.Size), value, address);
+            SetRegister(full, widened);
+            return;
+        }
+
+        if (register.Size == full.Size)
+        {
+            SetRegister(full, value);
+            return;
+        }
+
+        var bits = register.Size * 8;
+        var shift = register.Offset * 8;
+        var mask = bits >= 64 ? -1L : (1L << bits) - 1;
+        mask <<= shift;
+
+        var clear = CreateNamedValue("reg", new IntType(false, full.Size));
+        var clearMask = CreateConstValue(false, full.Size, ~mask);
+        Add(new BinaryOperation(BinaryOperation.Operator.And, clear, current, clearMask), [current, clearMask], address);
+
+        var extended = value;
+        if (value.Type.Size != full.Size)
+        {
+            var widened = CreateNamedValue("zext", new IntType(false, full.Size));
+            Add(new ZeroExtend(widened, value, full.Size), value, address);
+            extended = widened;
+        }
+
+        if (shift != 0)
+        {
+            var shifted = CreateNamedValue("reg", new IntType(false, full.Size));
+            var shiftValue = CreateConstValue(false, TypeInfo.Bit8, shift);
+            Add(new BinaryOperation(BinaryOperation.Operator.LShift, shifted, extended, shiftValue), [extended, shiftValue], address);
+            extended = shifted;
+        }
+
+        var merged = CreateNamedValue("reg", new IntType(false, full.Size));
+        Add(new BinaryOperation(BinaryOperation.Operator.Or, merged, clear, extended), [clear, extended], address);
+        SetRegister(full, merged);
     }
 
     protected void SetRegister(Register register, Value value)
@@ -111,6 +189,7 @@ public abstract class IrBuilder
     private static bool TryGetRegisterAlias(
         IEnumerable<KeyValuePair<Register, Value>> values,
         Register register,
+        out Register storedRegister,
         out Value value)
     {
         foreach (var (existing, candidate) in values)
@@ -118,15 +197,54 @@ public abstract class IrBuilder
             if (existing.Name != register.Name)
                 continue;
 
-            value = candidate is Const constant && existing.Size != register.Size
-                ? new Const(constant.Signed, register.Size, constant.Immediate)
-                : candidate;
+            storedRegister = existing;
+            value = candidate;
             return true;
         }
 
+        storedRegister = default;
         value = null!;
         return false;
     }
+
+    private Value ReadRegisterAlias(Register requested, Register stored, Value value, ulong address)
+    {
+        if (requested.Offset == stored.Offset && requested.Size == stored.Size)
+            return value;
+
+        var bits = requested.Size * 8;
+        var shift = (requested.Offset - stored.Offset) * 8;
+        if (value is Const constant)
+        {
+            var raw = unchecked((ulong)constant.Immediate);
+            raw = shift >= 0 ? raw >> shift : raw << -shift;
+            if (bits < 64)
+                raw &= (1UL << bits) - 1;
+            return new Const(false, requested.Size, unchecked((long)raw));
+        }
+
+        Value sliced = value;
+        if (shift > 0)
+        {
+            var shifted = CreateNamedValue("alias", new IntType(false, stored.Size));
+            var amount = CreateConstValue(false, TypeInfo.Bit8, shift);
+            Add(new BinaryOperation(BinaryOperation.Operator.RShift, shifted, sliced, amount), [sliced, amount], address);
+            sliced = shifted;
+        }
+
+        if (bits < stored.Size * 8)
+        {
+            var masked = CreateNamedValue("alias", new IntType(false, requested.Size));
+            var mask = CreateConstValue(false, stored.Size, bits >= 64 ? -1 : (1L << bits) - 1);
+            Add(new BinaryOperation(BinaryOperation.Operator.And, masked, sliced, mask), [sliced, mask], address);
+            sliced = masked;
+        }
+
+        return sliced;
+    }
+
+    private static Register CanonicalRegister(Register register)
+        => register with { Size = TypeInfo.Bit64, Offset = 0 };
 
     protected bool IsBlockEmpty() => _block.Count == 0;
 

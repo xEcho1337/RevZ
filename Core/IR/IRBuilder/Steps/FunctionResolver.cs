@@ -8,19 +8,23 @@ public class FunctionResolver(List<Function> functions, ImmutableArray<CallingCo
 {
     private (CallingConvention, byte) FindCallConv(Function func)
     {
-        var initialRegValues = func.Values.FindAll(v => v is InitialRegisterValue).Cast<InitialRegisterValue>();
+        var initialRegisters = func.Values
+            .OfType<InitialRegisterValue>()
+            .Select(v => v.Register)
+            .Distinct()
+            .ToHashSet();
 
         Dictionary<CallingConvention, byte> match = [];
         foreach (var conv in callConvs)
         {
             byte count = 0;
 
-            foreach (var v in initialRegValues)
+            foreach (var register in initialRegisters)
             {
-                if (v.Register.StackPointer)
+                if (register.StackPointer)
                     continue;
 
-                if (conv.Arguments.Contains(v.Register))
+                if (conv.Arguments.Contains(register))
                     count++;
             }
 

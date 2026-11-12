@@ -8,6 +8,7 @@ public static class AlgebraicSimplification
         {
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
+                // TODO: support more than just the AND operator
                 if (block.Instructions[i].Item1 is not BinaryOperation
                     {
                         Op: BinaryOperation.Operator.And

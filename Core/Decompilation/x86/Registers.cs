@@ -63,7 +63,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11 => R11,
             X86RegisterId.X86_REG_R12 => R12,
             X86RegisterId.X86_REG_R13 => R13,
-            X86RegisterId.X86_REG_R14 => R13,
+            X86RegisterId.X86_REG_R14 => R14,
             X86RegisterId.X86_REG_R15 => R15,
 
             X86RegisterId.X86_REG_CS => CS,
@@ -87,7 +87,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11D => R11 with { Size = 4 },
             X86RegisterId.X86_REG_R12D => R12 with { Size = 4 },
             X86RegisterId.X86_REG_R13D => R13 with { Size = 4 },
-            X86RegisterId.X86_REG_R14D => R13 with { Size = 4 },
+            X86RegisterId.X86_REG_R14D => R14 with { Size = 4 },
             X86RegisterId.X86_REG_R15D => R15 with { Size = 4 },
 
             X86RegisterId.X86_REG_AX => RAX with { Size = 2 },
@@ -104,13 +104,13 @@ public static class Registers
             X86RegisterId.X86_REG_R11W => R11 with { Size = 2 },
             X86RegisterId.X86_REG_R12W => R12 with { Size = 2 },
             X86RegisterId.X86_REG_R13W => R13 with { Size = 2 },
-            X86RegisterId.X86_REG_R14W => R13 with { Size = 2 },
+            X86RegisterId.X86_REG_R14W => R14 with { Size = 2 },
             X86RegisterId.X86_REG_R15W => R15 with { Size = 2 },
 
-            X86RegisterId.X86_REG_AH => RAX with { Size = 1 },
-            X86RegisterId.X86_REG_BH => RBX with { Size = 1 },
-            X86RegisterId.X86_REG_CH => RCX with { Size = 1 },
-            X86RegisterId.X86_REG_DH => RDX with { Size = 1 },
+            X86RegisterId.X86_REG_AH => RAX with { Size = 1, Offset = 1 },
+            X86RegisterId.X86_REG_BH => RBX with { Size = 1, Offset = 1 },
+            X86RegisterId.X86_REG_CH => RCX with { Size = 1, Offset = 1 },
+            X86RegisterId.X86_REG_DH => RDX with { Size = 1, Offset = 1 },
 
             X86RegisterId.X86_REG_AL => RAX with { Size = 1 },
             X86RegisterId.X86_REG_BL => RBX with { Size = 1 },
@@ -127,7 +127,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11B => R11 with { Size = 1 },
             X86RegisterId.X86_REG_R12B => R12 with { Size = 1 },
             X86RegisterId.X86_REG_R13B => R13 with { Size = 1 },
-            X86RegisterId.X86_REG_R14B => R13 with { Size = 1 },
+            X86RegisterId.X86_REG_R14B => R14 with { Size = 1 },
             X86RegisterId.X86_REG_R15B => R15 with { Size = 1 },
 
             _ => new Register(NormalizeRegisterName(reg), 8, false),
@@ -157,7 +157,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11 => ("r11", 8),
             X86RegisterId.X86_REG_R12 => ("r12", 8),
             X86RegisterId.X86_REG_R13 => ("r13", 8),
-            X86RegisterId.X86_REG_R14 => ("r13", 8),
+            X86RegisterId.X86_REG_R14 => ("r14", 8),
             X86RegisterId.X86_REG_R15 => ("r15", 8),
 
             X86RegisterId.X86_REG_EAX => ("rax", 4),
@@ -174,7 +174,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11D => ("r11d", 4),
             X86RegisterId.X86_REG_R12D => ("r12d", 4),
             X86RegisterId.X86_REG_R13D => ("r13d", 4),
-            X86RegisterId.X86_REG_R14D => ("r13d", 4),
+            X86RegisterId.X86_REG_R14D => ("r14d", 4),
             X86RegisterId.X86_REG_R15D => ("r15d", 4),
 
             X86RegisterId.X86_REG_AX => ("ax", 2),
@@ -191,7 +191,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11W => ("r11w", 2),
             X86RegisterId.X86_REG_R12W => ("r12w", 2),
             X86RegisterId.X86_REG_R13W => ("r13w", 2),
-            X86RegisterId.X86_REG_R14W => ("r13w", 2),
+            X86RegisterId.X86_REG_R14W => ("r14w", 2),
             X86RegisterId.X86_REG_R15W => ("r15w", 2),
 
             X86RegisterId.X86_REG_AH => ("ah", 1),
@@ -214,7 +214,7 @@ public static class Registers
             X86RegisterId.X86_REG_R11B => ("r11b", 1),
             X86RegisterId.X86_REG_R12B => ("r12b", 1),
             X86RegisterId.X86_REG_R13B => ("r13b", 1),
-            X86RegisterId.X86_REG_R14B => ("r13b", 1),
+            X86RegisterId.X86_REG_R14B => ("r14b", 1),
             X86RegisterId.X86_REG_R15B => ("r15b", 1),
 
             X86RegisterId.X86_REG_CS => ("cs", 2),

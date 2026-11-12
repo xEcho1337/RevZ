@@ -196,9 +196,12 @@ public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Val
     {
         Add,
         Sub,
+        Mul,
+        Div,
 
         LShift,
         RShift,
+        RShiftLogical,
 
         And,
         Or,
@@ -210,9 +213,12 @@ public class BinaryOperation(BinaryOperation.Operator op, NamedValue result, Val
         {
             Operator.Add => "+",
             Operator.Sub => "-",
+            Operator.Mul => "*",
+            Operator.Div => "/",
 
             Operator.LShift => "<<",
             Operator.RShift => ">>",
+            Operator.RShiftLogical => ">>",
 
             Operator.And => "&",
             Operator.Or => "|",

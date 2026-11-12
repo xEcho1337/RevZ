@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Numerics;
 using Gee.External.Capstone.X86;
 using RevZ.Core.IR;
 using RevZ.Core.IR.IRBuilder;
@@ -25,12 +26,13 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 {
     // TODO: when C# 15 will be released use a union
     private record LastComparison(Value Lhs, Value Rhs, ulong Address);
-    
+
     public byte PointerSize { get; init; } = pointerSize;
     public ImmutableArray<CallingConvention> CallConvs { get; init; } = callConvs ?? CallingConventions.Conventions;
 
     private LastComparison? _lastComparison;
-    
+    private Value? _lastOverflow;
+
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
          new Dictionary<X86InstructionId, BinaryOperation.Operator>
         {
@@ -40,7 +42,11 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             [X86InstructionId.X86_INS_OR] = BinaryOperation.Operator.Or,
             [X86InstructionId.X86_INS_XOR] = BinaryOperation.Operator.Xor,
 
+            [X86InstructionId.X86_INS_IMUL] = BinaryOperation.Operator.Mul,
+
             [X86InstructionId.X86_INS_SAL] = BinaryOperation.Operator.LShift,
+            [X86InstructionId.X86_INS_SHL] = BinaryOperation.Operator.LShift,
+            [X86InstructionId.X86_INS_SHR] = BinaryOperation.Operator.RShiftLogical,
             [X86InstructionId.X86_INS_SAR] = BinaryOperation.Operator.RShift,
         }.ToFrozenDictionary();
 
@@ -78,11 +84,157 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         _lastComparison = new LastComparison(lhs, rhs ?? CreateConstValue(null, TypeInfo.Bit8, 0), address);
     }
 
+    private static bool TryGetConst(Value value, out long result)
+    {
+        if (value is Const constant)
+        {
+            result = constant.Immediate;
+            return true;
+        }
+
+        result = 0;
+        return false;
+    }
+
+    private Value UnknownRegister(Register register)
+        => CreateInitialRegisterValue(register with { Size = TypeInfo.Bit64, Offset = 0 }, new UnknownType(TypeInfo.Bit64));
+
+    private void SetConditionCode(X86Instruction instr, X86InstructionId id, Register destination)
+    {
+        Value result;
+        if (id == X86InstructionId.X86_INS_SETO && _lastOverflow is { } overflow)
+        {
+            result = overflow;
+        }
+        else if (_lastComparison is { } comparison
+                 && TryGetConst(comparison.Lhs, out var lhs)
+                 && TryGetConst(comparison.Rhs, out var rhs))
+        {
+            var equal = lhs == rhs;
+            var condition = id switch
+            {
+                X86InstructionId.X86_INS_SETE or X86InstructionId.X86_INS_CMOVE => equal,
+                X86InstructionId.X86_INS_SETNE or X86InstructionId.X86_INS_CMOVNE => !equal,
+                _ => (bool?)null
+            };
+            result = condition.HasValue
+                ? CreateConstValue(false, TypeInfo.Bit8, condition.Value ? 1 : 0)
+                : UnknownRegister(destination);
+        }
+        else
+        {
+            result = UnknownRegister(destination);
+        }
+
+        WriteRegister(destination, result, (ulong)instr.Address);
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
+    private void ParseImul(X86Instruction instr)
+    {
+        var operands = instr.Details.Operands;
+        if (operands.Length == 3
+            && operands[0].Type == X86OperandType.Register
+            && operands[1].Type == X86OperandType.Register
+            && operands[2].Type == X86OperandType.Immediate)
+        {
+            var dest = Registers.GetRegister(operands[0].Register);
+            var lhs = GetRegister(operands[1].Register, instr);
+            var rhs = CreateConstValue(true, operands[2].Size, operands[2].Immediate);
+            var result = CreateNamedValue("imul", new IntType(true, operands[0].Size));
+            Add(new BinaryOperation(BinaryOperation.Operator.Mul, result, lhs, rhs), [lhs, rhs], (ulong)instr.Address);
+            WriteRegister(dest, result, (ulong)instr.Address);
+            CreateComparison(result, null, (ulong)instr.Address);
+            return;
+        }
+
+        ParseBinaryOperator(instr, BinaryOperation.Operator.Mul, false);
+    }
+
+    private void ParseMul(X86Instruction instr, bool signed)
+    {
+        var operand = instr.Details.Operands[0];
+        var source = operand.Type switch
+        {
+            X86OperandType.Register => GetRegister(operand.Register, instr),
+            X86OperandType.Immediate => CreateConstValue(signed, operand.Size, operand.Immediate),
+            X86OperandType.Memory => LoadOperand(operand, instr),
+            _ => throw new InvalidEncodingException(instr)
+        };
+        var rax = GetRegister(Registers.RAX with { Size = operand.Size }, (ulong)instr.Address);
+        var low = CreateNamedValue("mul", new IntType(signed, operand.Size));
+        Add(new BinaryOperation(BinaryOperation.Operator.Mul, low, rax, source), [rax, source], (ulong)instr.Address);
+        WriteRegister(Registers.RAX with { Size = operand.Size }, low, (ulong)instr.Address);
+        _lastOverflow = TryGetConst(rax, out var lhs) && TryGetConst(source, out var rhs)
+            ? CreateConstValue(false, TypeInfo.Bit8, OverflowHigh(lhs, rhs, operand.Size, signed) ? 1 : 0)
+            : UnknownRegister(Registers.RAX);
+        WriteRegister(Registers.RDX with { Size = operand.Size }, UnknownRegister(Registers.RDX), (ulong)instr.Address);
+        _lastComparison = null;
+    }
+
+    private void ParseDiv(X86Instruction instr, bool signed)
+    {
+        var operand = instr.Details.Operands[0];
+        var source = operand.Type switch
+        {
+            X86OperandType.Register => GetRegister(operand.Register, instr),
+            X86OperandType.Memory => LoadOperand(operand, instr),
+            _ => throw new InvalidEncodingException(instr)
+        };
+        var width = operand.Size;
+        var eax = GetRegister(Registers.RAX with { Size = width }, (ulong)instr.Address);
+        var edx = GetRegister(Registers.RDX with { Size = width }, (ulong)instr.Address);
+        if (TryGetConst(eax, out var low) && TryGetConst(edx, out var high) && TryGetConst(source, out var divisor) && divisor != 0)
+        {
+            var bits = width * 8;
+            var numerator = (new BigInteger(unchecked((ulong)high)) << bits) | new BigInteger(unchecked((ulong)low));
+            if (signed)
+            {
+                var sign = BigInteger.One << (bits * 2 - 1);
+                if ((numerator & sign) != 0) numerator -= BigInteger.One << (bits * 2);
+            }
+            var divisorBig = signed ? new BigInteger(divisor) : new BigInteger(unchecked((ulong)divisor));
+            var quotient = numerator / divisorBig;
+            var remainder = numerator % divisorBig;
+            WriteRegister(Registers.RAX with { Size = width }, CreateConstValue(signed, width, (long)quotient), (ulong)instr.Address);
+            WriteRegister(Registers.RDX with { Size = width }, CreateConstValue(signed, width, (long)remainder), (ulong)instr.Address);
+        }
+        else
+        {
+            WriteRegister(Registers.RAX with { Size = width }, UnknownRegister(Registers.RAX), (ulong)instr.Address);
+            WriteRegister(Registers.RDX with { Size = width }, UnknownRegister(Registers.RDX), (ulong)instr.Address);
+        }
+
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
+    private Value LoadOperand(X86Operand operand, X86Instruction instr)
+    {
+        var address = ComputeMemAddr(operand.Memory, instr);
+        var value = CreateNamedValue("load", new UnknownType(operand.Size));
+        Add(new Load(value, address), address, (ulong)instr.Address);
+        return value;
+    }
+
+    private static bool OverflowHigh(long lhs, long rhs, byte size, bool signed)
+    {
+        var bits = size * 8;
+        if (!signed)
+            return (new BigInteger(unchecked((ulong)lhs)) * new BigInteger(unchecked((ulong)rhs))) >= (BigInteger.One << bits);
+
+        var product = new BigInteger(lhs) * new BigInteger(rhs);
+        var min = -(BigInteger.One << (bits - 1));
+        var max = (BigInteger.One << (bits - 1)) - 1;
+        return product < min || product > max;
+    }
+
     private Value GetRegister(CapstoneX86Register csReg, X86Instruction instr)
     {
         if (csReg.Id == X86RegisterId.X86_REG_RIP)
             return CreateConstValue(false, TypeInfo.Bit64, instr.Address + instr.Bytes.Length);
-        
+
         return GetRegister(Registers.GetRegister(csReg), (ulong)instr.Address);
     }
 
@@ -125,27 +277,16 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         if (mem.Index != null)
         {
             var index = GetRegister(mem.Index, instr);
-            // Capstone exposes the SIB scale as a multiplier (1, 2, 4 or 8),
-            // while the IR shift operation expects the logarithm of that
-            // multiplier.  A scale of one is the common unscaled-index case.
-            var scale = mem.Scale switch
-            {
-                1 => 0,
-                2 => 1,
-                4 => 2,
-                8 => 3,
-                _ => throw new InvalidEncodingException(mem),
-            };
 
-            if (scale == 0)
+            if (mem.Scale == 1)
             {
                 values[idx++] = index;
             }
             else
             {
-                var shift = CreateConstValue(false, TypeInfo.Bit8, scale);
-                values[idx] = CreateNamedValue("lshift_mem", new IntType(false, PointerSize));
-                Add(new BinaryOperation(BinaryOperation.Operator.LShift, (NamedValue)values[idx++], index, shift), [index, shift], addr);
+                var shift = CreateConstValue(true, TypeInfo.Bit8, mem.Scale);
+                values[idx] = CreateNamedValue("mul_mem", new IntType(false, PointerSize));
+                Add(new BinaryOperation(BinaryOperation.Operator.Mul, (NamedValue)values[idx++], index, shift), [index, shift], addr);
             }
         }
 
@@ -514,7 +655,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                                 var res = CreateNamedValue(destReg.ToString(), new UnknownType(src.Size));
 
                                 Add(new Copy(res, srcValue), srcValue, addr);
-                                SetRegister(destReg, srcValue);
+                                WriteRegister(destReg, srcValue, addr);
                                 break;
 
                             default:
@@ -533,7 +674,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
 
                         // The call result is saved in RAX
-                        SetRegister(CallConvs[0].Output, result);
+                        WriteRegister(CallConvs[0].Output, result, addr);
                         ClobberCallerSaved();
                         break;
                     }
@@ -568,12 +709,49 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         if (dest.Type != X86OperandType.Register)
                             throw new InvalidEncodingException(instr);
 
-                        SetRegister(Registers.GetRegister(dest.Register), ComputeMemAddr(src.Memory, instr));
+                        WriteRegister(Registers.GetRegister(dest.Register), ComputeMemAddr(src.Memory, instr), (ulong)instr.Address);
                         break;
                     }
 
                 case X86InstructionId.X86_INS_XADD:
                     ParseXadd(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_IMUL:
+                    ParseImul(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_MUL:
+                    ParseMul(instr, false);
+                    break;
+
+                case X86InstructionId.X86_INS_DIV:
+                    ParseDiv(instr, false);
+                    break;
+
+                case X86InstructionId.X86_INS_IDIV:
+                    ParseDiv(instr, true);
+                    break;
+
+                case X86InstructionId.X86_INS_SETO:
+                case X86InstructionId.X86_INS_SETNO:
+                case X86InstructionId.X86_INS_SETE:
+                case X86InstructionId.X86_INS_SETNE:
+                    {
+                        var destination = details.Operands[0];
+                        if (destination.Type != X86OperandType.Register)
+                            throw new InvalidEncodingException(instr);
+                        SetConditionCode(instr, instr.Id, Registers.GetRegister(destination.Register));
+                        break;
+                    }
+
+                case X86InstructionId.X86_INS_CMOVE:
+                case X86InstructionId.X86_INS_CMOVNE:
+                    ParseConditionalMove(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_SHLD:
+                    ParseShiftDouble(instr);
                     break;
 
                 default:
@@ -633,7 +811,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             ? new SignExtend(result, sourceValue, destination.Size)
             : new ZeroExtend(result, sourceValue, destination.Size);
         Add(extension, sourceValue, (ulong)instr.Address);
-        SetRegister(destinationRegister, result);
+        WriteRegister(destinationRegister, result, (ulong)instr.Address);
     }
 
     private void InvalidateUnsupportedInstruction(X86Instruction instr)
@@ -646,7 +824,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 continue;
 
             var register = Registers.GetRegister(operand.Register);
-            SetRegister(register, CreateNamedValue(null, new UnknownType(register.Size)));
+            WriteRegister(register, UnknownRegister(register), (ulong)instr.Address);
         }
 
         switch (instr.Id)
@@ -655,8 +833,8 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             case X86InstructionId.X86_INS_IMUL:
             case X86InstructionId.X86_INS_DIV:
             case X86InstructionId.X86_INS_IDIV:
-                SetRegister(Registers.RAX, CreateNamedValue(null, new UnknownType(Registers.RAX.Size)));
-                SetRegister(Registers.RDX, CreateNamedValue(null, new UnknownType(Registers.RDX.Size)));
+                WriteRegister(Registers.RAX, UnknownRegister(Registers.RAX), (ulong)instr.Address);
+                WriteRegister(Registers.RDX, UnknownRegister(Registers.RDX), (ulong)instr.Address);
                 break;
         }
     }
@@ -680,22 +858,98 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             new BinaryOperation(BinaryOperation.Operator.Add, destinationResult, oldDestination, oldSource),
             [oldDestination, oldSource],
             address);
-        SetRegister(Registers.GetRegister(dest.Register), destinationResult);
+        WriteRegister(Registers.GetRegister(dest.Register), destinationResult, address);
 
         var sourceResult = CreateNamedValue("xadd", new IntType(null, source.Size));
         Add(new Copy(sourceResult, oldDestination), oldDestination, address);
-        SetRegister(Registers.GetRegister(source.Register), sourceResult);
+        WriteRegister(Registers.GetRegister(source.Register), sourceResult, address);
 
         _lastComparison = null;
     }
 
-    public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op)
+    private void ParseConditionalMove(X86Instruction instr)
+    {
+        var destination = instr.Details.Operands[0];
+        var source = instr.Details.Operands[1];
+        if (destination.Type != X86OperandType.Register)
+            throw new InvalidEncodingException(instr);
+
+        var destinationRegister = Registers.GetRegister(destination.Register);
+        var oldValue = GetRegister(destinationRegister, (ulong)instr.Address);
+        var sourceValue = source.Type switch
+        {
+            X86OperandType.Register => GetRegister(source.Register, instr),
+            X86OperandType.Memory => LoadOperand(source, instr),
+            _ => throw new InvalidEncodingException(instr)
+        };
+
+        Value selected = UnknownRegister(destinationRegister);
+        if (_lastComparison is { } comparison
+            && TryGetConst(comparison.Lhs, out var lhs)
+            && TryGetConst(comparison.Rhs, out var rhs))
+        {
+            var take = instr.Id == X86InstructionId.X86_INS_CMOVE ? lhs == rhs : lhs != rhs;
+            selected = take ? sourceValue : oldValue;
+        }
+
+        WriteRegister(destinationRegister, selected, (ulong)instr.Address);
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
+    private void ParseShiftDouble(X86Instruction instr)
+    {
+        var operands = instr.Details.Operands;
+        if (operands.Length != 3
+            || operands[0].Type != X86OperandType.Register
+            || operands[1].Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var destination = Registers.GetRegister(operands[0].Register);
+        var lhs = GetRegister(operands[0].Register, instr);
+        var rhs = GetRegister(operands[1].Register, instr);
+        var count = operands[2].Type switch
+        {
+            X86OperandType.Immediate => CreateConstValue(false, operands[2].Size, operands[2].Immediate),
+            X86OperandType.Register => GetRegister(operands[2].Register, instr),
+            _ => throw new InvalidEncodingException(instr)
+        };
+
+        if (TryGetConst(lhs, out var left)
+            && TryGetConst(rhs, out var right)
+            && TryGetConst(count, out var amount))
+        {
+            var bits = destination.Size * 8;
+            var shift = (int)(amount & (bits - 1));
+            var result = shift == 0
+                ? left
+                : (long)((unchecked((ulong)left) << shift)
+                         | (unchecked((ulong)right) >> (bits - shift)));
+            WriteRegister(destination, CreateConstValue(false, destination.Size, result), (ulong)instr.Address);
+        }
+        else
+        {
+            WriteRegister(destination, UnknownRegister(destination), (ulong)instr.Address);
+        }
+
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
+    public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op, bool createFlags = true)
     {
         var addr = (ulong)instr.Address;
         var details = instr.Details;
 
         var src = instr.Details.Operands[1]; // source operand
         var dest = instr.Details.Operands[0]; // destination operand
+        var selfOperation = dest.Type == X86OperandType.Register
+                            && src.Type == X86OperandType.Register
+                            && dest.Register.Id == src.Register.Id
+                            && op is BinaryOperation.Operator.Xor or BinaryOperation.Operator.Sub;
 
         Value srcValue;
         switch (src.Type)
@@ -728,7 +982,10 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
 
                     X86InstructionId.X86_INS_SAL => false,
+                    X86InstructionId.X86_INS_SHL => false,
+                    X86InstructionId.X86_INS_SHR => false,
                     X86InstructionId.X86_INS_SAR => false,
+                    X86InstructionId.X86_INS_IMUL => false,
 
                     _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
                 };
@@ -750,15 +1007,25 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
         Value destValue;
         NamedValue resultValue;
+        Value? flagResult = null;
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
-                    destValue = GetRegister(dest.Register, instr);
+                    destValue = selfOperation ? srcValue : GetRegister(dest.Register, instr);
                     resultValue = CreateNamedValue("arith", type);
 
-                    Add(new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue], addr);
-                    SetRegister(Registers.GetRegister(dest.Register), resultValue);
+                    Value produced = resultValue;
+
+                    if (selfOperation)
+                        produced = CreateConstValue(false, dest.Size, 0);
+                    else
+                        Add(new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue], addr);
+
+                    WriteRegister(Registers.GetRegister(dest.Register), produced, addr);
+
+                    flagResult = produced;
+                    resultValue = produced as NamedValue ?? resultValue;
                     break;
                 }
             case X86OperandType.Memory:
@@ -782,19 +1049,31 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 throw new InvalidEncodingException(instr);
         }
 
+        if (!createFlags)
+        {
+            _lastComparison = null;
+            _lastOverflow = null;
+            return;
+        }
+
         switch (instr.Id)
         {
             case X86InstructionId.X86_INS_ADD:
             case X86InstructionId.X86_INS_SUB:
             case X86InstructionId.X86_INS_SAL:
             case X86InstructionId.X86_INS_SAR:
-                CreateComparison(destValue, srcValue, addr);
+            case X86InstructionId.X86_INS_SHL:
+            case X86InstructionId.X86_INS_SHR:
+                CreateComparison(
+                    flagResult ?? resultValue,
+                    CreateConstValue(false, dest.Size, 0),
+                    addr);
                 break;
             case X86InstructionId.X86_INS_AND:
             case X86InstructionId.X86_INS_OR:
             case X86InstructionId.X86_INS_XOR:
                 CreateComparison(
-                    resultValue,
+                    flagResult ?? resultValue,
                     CreateConstValue(null, dest.Size, 0),
                     addr);
                 break;
@@ -816,9 +1095,11 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 
         if (_lastComparison == null)
         {
-            // Unmodeled flag producers: keep control flow as an unconditional branch.
-            var (fallbackTarget, fallbackValue) = GetOperatorTarget(instr, dest);
-            AddBlock(new Branch(fallbackTarget, null), [fallbackValue], addr);
+            // Unmodeled flag producers still leave a conditional edge. Preserve both
+            // paths instead of inventing an unconditional branch.
+            var fallbackJump = CreateConstValue(true, dest.Size, dest.Immediate);
+            var condition = CreateNamedValue("flag", new BooleanType());
+            AddBlock(new CBranch(condition, new TargetAbsolute(fallbackJump), null, null), [condition, fallbackJump], addr);
             return;
         }
 
