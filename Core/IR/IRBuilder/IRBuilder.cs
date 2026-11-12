@@ -15,6 +15,7 @@ public abstract class IrBuilder
     // Kept separate from the instructions: optimizations can remove the first one.
     private ulong? _blockEntryAddress;
     private readonly Dictionary<string, uint> _vars = [];
+    private readonly Dictionary<(string Name, byte Offset, byte Size), Const> _partialConstants = [];
 
     private const string GenericValueName = "x";
 
@@ -56,6 +57,10 @@ public abstract class IrBuilder
 
     protected Value GetRegister(Register reg, ulong address)
     {
+        if ((reg.Offset != 0 || reg.Size != TypeInfo.Bit64)
+            && _partialConstants.TryGetValue((reg.Name, reg.Offset, reg.Size), out var partial))
+            return partial;
+
         if (TryGetRegisterAlias(Regs, reg, out var stored, out var alias))
             return ReadRegisterAlias(reg, stored, alias, address);
 
@@ -110,11 +115,25 @@ public abstract class IrBuilder
         var full = CanonicalRegister(register);
         if (register.Offset == 0 && register.Size == full.Size)
         {
+            RemovePartialConstants(full);
             SetRegister(full, value);
             return;
         }
 
         var current = GetRegister(full, address);
+
+        // In 64-bit mode every write to a 32-bit register zero-extends into
+        // its canonical 64-bit register, even when the instruction is a
+        // conditional move whose condition is false.  Handle constants before
+        // the generic partial-register merge so stale high bits cannot leak
+        // into the new value.
+        if (register is { Offset: 0, Size: TypeInfo.Bit32 } && value is Const constant32)
+        {
+            SetRegister(full, new Const(false, full.Size, unchecked((uint)constant32.Immediate)));
+            RemovePartialConstants(full);
+            return;
+        }
+
         if (value is Const part && current is Const whole)
         {
             var partBits = register.Size * 8;
@@ -124,16 +143,12 @@ public abstract class IrBuilder
                                  | ((unchecked((ulong)part.Immediate) << (register.Offset * 8))
                                     & unchecked((ulong)shiftedMask));
             SetRegister(full, new Const(false, full.Size, unchecked((long)mergedConstant)));
+            RememberPartialConstant(register, part);
             return;
         }
 
         if (register is { Offset: 0, Size: TypeInfo.Bit32 })
         {
-            if (value is Const constant32)
-            {
-                SetRegister(full, new Const(false, full.Size, unchecked((uint)constant32.Immediate)));
-                return;
-            }
             var widened = CreateNamedValue("zext", new IntType(false, full.Size));
             Add(new ZeroExtend(widened, value, full.Size), value, address);
             SetRegister(full, widened);
@@ -174,6 +189,25 @@ public abstract class IrBuilder
         var merged = CreateNamedValue("reg", new IntType(false, full.Size));
         Add(new BinaryOperation(BinaryOperation.Operator.Or, merged, clear, extended), [clear, extended], address);
         SetRegister(full, merged);
+        if (value is Const partialValue)
+            RememberPartialConstant(register, partialValue);
+    }
+
+    private void RememberPartialConstant(Register register, Const value)
+    {
+        RemovePartialConstants(register, except: register);
+        _partialConstants[(register.Name, register.Offset, register.Size)] = value;
+    }
+
+    private void RemovePartialConstants(Register register, Register? except = null)
+    {
+        foreach (var key in _partialConstants.Keys
+                     .Where(key => key.Name == register.Name
+                                   && (except == null
+                                       || key.Offset != except.Value.Offset
+                                       || key.Size != except.Value.Size))
+                     .ToArray())
+            _partialConstants.Remove(key);
     }
 
     protected void SetRegister(Register register, Value value)
@@ -256,6 +290,7 @@ public abstract class IrBuilder
         var savedRegs = Regs;
         AddBlock(new Branch(target, null), [targetValue], address);
         Regs = savedRegs;
+        _partialConstants.Clear();
     }
 
     protected void BeginBlock(ulong address)

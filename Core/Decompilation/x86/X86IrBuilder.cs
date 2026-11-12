@@ -32,6 +32,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 
     private LastComparison? _lastComparison;
     private Value? _lastOverflow;
+    private Value? _lastCarry;
 
     public static readonly FrozenDictionary<X86InstructionId, BinaryOperation.Operator> BinaryOperators =
          new Dictionary<X86InstructionId, BinaryOperation.Operator>
@@ -96,6 +97,35 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         return false;
     }
 
+    private static bool TryFoldBinary(BinaryOperation.Operator op, Value lhs, Value rhs, byte size, out long result)
+    {
+        if (lhs is not Const left || rhs is not Const right)
+        {
+            result = 0;
+            return false;
+        }
+
+        var bits = size * 8;
+        var mask = bits >= 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var l = unchecked((ulong)left.Immediate) & mask;
+        var r = unchecked((ulong)right.Immediate) & mask;
+        var value = op switch
+        {
+            BinaryOperation.Operator.Add => l + r,
+            BinaryOperation.Operator.Sub => l - r,
+            BinaryOperation.Operator.Mul => l * r,
+            BinaryOperation.Operator.And => l & r,
+            BinaryOperation.Operator.Or => l | r,
+            BinaryOperation.Operator.Xor => l ^ r,
+            BinaryOperation.Operator.LShift => l << (int)(r & (ulong)(bits - 1)),
+            BinaryOperation.Operator.RShiftLogical => l >> (int)(r & (ulong)(bits - 1)),
+            BinaryOperation.Operator.RShift => unchecked((ulong)((long)(l << (64 - bits)) >> (int)(r & (ulong)(bits - 1)))),
+            _ => 0,
+        } & mask;
+        result = unchecked((long)value);
+        return op != BinaryOperation.Operator.Div;
+    }
+
     private Value UnknownRegister(Register register)
         => CreateInitialRegisterValue(register with { Size = TypeInfo.Bit64, Offset = 0 }, new UnknownType(TypeInfo.Bit64));
 
@@ -115,6 +145,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             {
                 X86InstructionId.X86_INS_SETE or X86InstructionId.X86_INS_CMOVE => equal,
                 X86InstructionId.X86_INS_SETNE or X86InstructionId.X86_INS_CMOVNE => !equal,
+                X86InstructionId.X86_INS_SETNP => !HasEvenParity((byte)lhs),
                 _ => (bool?)null
             };
             result = condition.HasValue
@@ -129,6 +160,304 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         WriteRegister(destination, result, (ulong)instr.Address);
         _lastComparison = null;
         _lastOverflow = null;
+        _lastCarry = null;
+    }
+
+    private void ParseCmpxchg(X86Instruction instr)
+    {
+        var operands = instr.Details.Operands;
+        if (operands.Length != 2
+            || operands[0].Type != X86OperandType.Register
+            || operands[1].Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var destination = Registers.GetRegister(operands[0].Register);
+        var source = GetRegister(operands[1].Register, instr);
+        var accumulator = Registers.RAX with { Size = destination.Size };
+        var accumulatorValue = GetRegister(accumulator, (ulong)instr.Address);
+        var destinationValue = GetRegister(destination, (ulong)instr.Address);
+        _lastComparison = new LastComparison(accumulatorValue, destinationValue, (ulong)instr.Address);
+
+        if (!TryGetConst(accumulatorValue, out var lhs)
+            || !TryGetConst(destinationValue, out var rhs))
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        _lastCarry = CreateConstValue(false, TypeInfo.Bit8, UnsignedLess(lhs, rhs, destination.Size) ? 1 : 0);
+        if (lhs == rhs)
+            WriteRegister(destination, source, (ulong)instr.Address);
+        else
+            WriteRegister(accumulator, destinationValue, (ulong)instr.Address);
+    }
+
+    private static bool UnsignedLess(long lhs, long rhs, byte size)
+    {
+        var mask = size >= 8 ? ulong.MaxValue : (1UL << (size * 8)) - 1;
+        return (unchecked((ulong)lhs) & mask) < (unchecked((ulong)rhs) & mask);
+    }
+
+    private static bool SignedOverflow(BinaryOperation.Operator op, long lhs, long rhs, byte size)
+    {
+        var bits = size * 8;
+        var mask = bits >= 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var sign = 1UL << (bits - 1);
+
+        var left = unchecked((ulong)lhs) & mask;
+        var right = unchecked((ulong)rhs) & mask;
+
+        var leftSigned = (long)((left ^ sign) - sign);
+        var rightSigned = (long)((right ^ sign) - sign);
+
+        var result = op == BinaryOperation.Operator.Add
+            ? leftSigned + rightSigned
+            : leftSigned - rightSigned;
+
+        var min = -(1L << (bits - 1));
+        var max = (1L << (bits - 1)) - 1;
+
+        return result < min || result > max;
+    }
+
+    private void ParseSbb(X86Instruction instr)
+    {
+        var dest = instr.Details.Operands[0];
+        var src = instr.Details.Operands[1];
+
+        if (dest.Type != X86OperandType.Register || src.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var destination = Registers.GetRegister(dest.Register);
+        var carry = _lastCarry as Const;
+
+        if (carry == null && _lastComparison is { } comparison
+            && TryGetConst(comparison.Lhs, out var cmpLhs)
+            && TryGetConst(comparison.Rhs, out var cmpRhs))
+            carry = CreateConstValue(false, TypeInfo.Bit8, UnsignedLess(cmpLhs, cmpRhs, dest.Size) ? 1 : 0);
+
+        if (dest.Register.Id == src.Register.Id && carry is not null)
+        {
+            var result = carry.Immediate == 0 ? 0L : -1L;
+            WriteRegister(destination, CreateConstValue(false, destination.Size, result), (ulong)instr.Address);
+        }
+        else
+        {
+            InvalidateUnsupportedInstruction(instr);
+        }
+
+        _lastComparison = null;
+        _lastOverflow = null;
+        _lastCarry = null;
+    }
+
+    private void ParseRotate(X86Instruction instr)
+    {
+        var destination = instr.Details.Operands[0];
+        var countOperand = instr.Details.Operands[1];
+
+        if (destination.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var dest = Registers.GetRegister(destination.Register);
+        var value = GetRegister(destination.Register, instr);
+        var count = countOperand.Type == X86OperandType.Immediate
+            ? CreateConstValue(false, countOperand.Size, countOperand.Immediate)
+            : GetRegister(countOperand.Register, instr);
+
+        if (!TryGetConst(value, out var raw) || !TryGetConst(count, out var amount))
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var bits = destination.Size * 8;
+        var shift = (int)(amount & (bits - 1));
+        var mask = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var rotated = shift == 0
+            ? unchecked((ulong)raw) & mask
+            : ((unchecked((ulong)raw) >> shift) | (unchecked((ulong)raw) << (bits - shift))) & mask;
+
+        WriteRegister(dest, CreateConstValue(false, destination.Size, unchecked((long)rotated)), (ulong)instr.Address);
+        _lastOverflow = CreateConstValue(false, TypeInfo.Bit8,
+            shift == 1 ? (long)(((rotated >> (bits - 1)) ^ (rotated >> (bits - 2))) & 1) : 0);
+        _lastComparison = null;
+        _lastCarry = shift == 0 ? _lastCarry : CreateConstValue(false, TypeInfo.Bit8, (long)(rotated >> (bits - 1)));
+    }
+
+    private void ParseRotateThroughCarry(X86Instruction instr)
+    {
+        var destination = instr.Details.Operands[0];
+        var countOperand = instr.Details.Operands[1];
+        if (destination.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var dest = Registers.GetRegister(destination.Register);
+        var value = GetRegister(destination.Register, instr);
+        var count = countOperand.Type == X86OperandType.Immediate
+            ? CreateConstValue(false, countOperand.Size, countOperand.Immediate)
+            : GetRegister(countOperand.Register, instr);
+        if (!TryGetConst(value, out var raw) || !TryGetConst(count, out var amount))
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var bits = destination.Size * 8;
+        var shift = (int)(amount & 0x1f);
+        var effective = shift % (bits + 1);
+        if (effective == 0)
+        {
+            _lastComparison = null;
+            return;
+        }
+
+        var carry = _lastCarry is Const c && c.Immediate != 0 ? 1UL : 0UL;
+        var extended = (carry << bits) | (unchecked((ulong)raw) & ((1UL << bits) - 1));
+        extended = ((extended << effective) | (extended >> (bits + 1 - effective))) & ((1UL << (bits + 1)) - 1);
+        WriteRegister(dest, CreateConstValue(false, destination.Size, unchecked((long)(extended & ((1UL << bits) - 1)))), (ulong)instr.Address);
+
+        _lastCarry = CreateConstValue(false, TypeInfo.Bit8, (long)(extended >> bits));
+        _lastOverflow = effective == 1
+            ? CreateConstValue(false, TypeInfo.Bit8, (long)(((extended >> (bits - 1)) ^ (extended >> (bits - 2))) & 1))
+            : null;
+
+        _lastComparison = null;
+    }
+
+    private static bool HasEvenParity(byte value)
+        => (BitOperations.PopCount(value) & 1) == 0;
+
+    private void ParseBitScan(X86Instruction instr, bool leading)
+    {
+        var destination = instr.Details.Operands[0];
+        var source = instr.Details.Operands[1];
+
+        if (destination.Type != X86OperandType.Register || source.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var dest = Registers.GetRegister(destination.Register);
+        var old = GetRegister(destination.Register, instr);
+        var input = GetRegister(source.Register, instr);
+        var result = old;
+
+        if (TryGetConst(input, out var raw))
+        {
+            var bits = source.Size * 8;
+            var value = unchecked((ulong)raw);
+            if (value != 0)
+            {
+                var index = leading
+                    ? BitOperations.LeadingZeroCount(value) - (64 - bits)
+                    : BitOperations.TrailingZeroCount(value);
+                result = CreateConstValue(false, destination.Size, index);
+            }
+        }
+
+        WriteRegister(dest, result, (ulong)instr.Address);
+        _lastComparison = new LastComparison(input, CreateConstValue(false, source.Size, 0), (ulong)instr.Address);
+        _lastOverflow = null;
+    }
+
+    private void ParseLzcnt(X86Instruction instr)
+    {
+        var destination = instr.Details.Operands[0];
+        var source = instr.Details.Operands[1];
+
+        if (destination.Type != X86OperandType.Register || source.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var input = GetRegister(source.Register, instr);
+
+        if (!TryGetConst(input, out var raw))
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var bits = source.Size * 8;
+        var value = unchecked((ulong)raw);
+        var count = value == 0 ? bits : BitOperations.LeadingZeroCount(value) - (64 - bits);
+
+        WriteRegister(Registers.GetRegister(destination.Register),
+            CreateConstValue(false, destination.Size, count), (ulong)instr.Address);
+
+        _lastComparison = null;
+        _lastOverflow = null;
+        _lastCarry = CreateConstValue(false, TypeInfo.Bit8, value == 0 ? 1 : 0);
+    }
+
+    private void ParseUnaryConstant(X86Instruction instr, Func<long, long> operation)
+    {
+        var destination = instr.Details.Operands[0];
+
+        if (destination.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var register = Registers.GetRegister(destination.Register);
+        var value = GetRegister(destination.Register, instr);
+
+        if (!TryGetConst(value, out var raw))
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var bits = destination.Size * 8;
+        var mask = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+
+        var result = operation(raw) & (long)mask;
+        WriteRegister(register, CreateConstValue(false, destination.Size, result), (ulong)instr.Address);
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
+    private void StoreConstantBytes(Value address, Const value, byte size, ulong instructionAddress)
+    {
+        var raw = unchecked((ulong)value.Immediate);
+
+        if (raw == 0)
+        {
+            Add(new Store(address, value), [address, value], instructionAddress);
+            return;
+        }
+
+        for (byte offset = 0; offset < size; offset++)
+        {
+            var byteAddress = address;
+            if (offset != 0)
+            {
+                var indexed = CreateNamedValue("arith", new IntType(false, PointerSize));
+                var displacement = CreateConstValue(false, PointerSize, offset);
+                Add(new BinaryOperation(BinaryOperation.Operator.Add, indexed, address, displacement),
+                    [address, displacement], instructionAddress);
+                byteAddress = indexed;
+            }
+
+            var data = CreateConstValue(false, TypeInfo.Bit8, (long)((raw >> (offset * 8)) & 0xFF));
+            Add(new Store(byteAddress, data), [byteAddress, data], instructionAddress);
+        }
     }
 
     private void ParseImul(X86Instruction instr)
@@ -593,6 +922,11 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         }
 
                         CreateComparison(lhsValue, rhsValue, addr);
+                        _lastCarry = TryGetConst(lhsValue, out var compareLhs)
+                                     && TryGetConst(rhsValue, out var compareRhs)
+                            ? CreateConstValue(false, TypeInfo.Bit8,
+                                UnsignedLess(compareLhs, compareRhs, lhs.Size) ? 1 : 0)
+                            : null;
                         break;
                     }
 
@@ -604,6 +938,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                     ParseMoveExtend(instr, instr.Id != X86InstructionId.X86_INS_MOVZX);
                     break;
 
+                case X86InstructionId.X86_INS_MOVABS:
                 case X86InstructionId.X86_INS_MOV:
                     {
                         var dest = details.Operands[0];
@@ -646,8 +981,10 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                         {
                             case X86OperandType.Memory:
                                 var memAddr = ComputeMemAddr(dest.Memory, instr);
-
-                                Add(new Store(memAddr, srcValue), [memAddr, srcValue], addr);
+                                if (srcValue is Const constant && dest.Size > 1)
+                                    StoreConstantBytes(memAddr, constant, dest.Size, addr);
+                                else
+                                    Add(new Store(memAddr, srcValue), [memAddr, srcValue], addr);
                                 break;
 
                             case X86OperandType.Register:
@@ -717,6 +1054,38 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                     ParseXadd(instr);
                     break;
 
+                case X86InstructionId.X86_INS_CMPXCHG:
+                    ParseCmpxchg(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_SBB:
+                    ParseSbb(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_ROR:
+                    ParseRotate(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_RCL:
+                    ParseRotateThroughCarry(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_LZCNT:
+                    ParseLzcnt(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_NEG:
+                    ParseUnaryConstant(instr, value => unchecked(-value));
+                    break;
+
+                case X86InstructionId.X86_INS_NOT:
+                    ParseUnaryConstant(instr, value => unchecked(~value));
+                    break;
+
+                case X86InstructionId.X86_INS_STC:
+                    _lastCarry = CreateConstValue(false, TypeInfo.Bit8, 1);
+                    break;
+
                 case X86InstructionId.X86_INS_IMUL:
                     ParseImul(instr);
                     break;
@@ -737,6 +1106,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 case X86InstructionId.X86_INS_SETNO:
                 case X86InstructionId.X86_INS_SETE:
                 case X86InstructionId.X86_INS_SETNE:
+                case X86InstructionId.X86_INS_SETNP:
                     {
                         var destination = details.Operands[0];
                         if (destination.Type != X86OperandType.Register)
@@ -752,6 +1122,14 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 
                 case X86InstructionId.X86_INS_SHLD:
                     ParseShiftDouble(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_BSF:
+                    ParseBitScan(instr, false);
+                    break;
+
+                case X86InstructionId.X86_INS_BSR:
+                    ParseBitScan(instr, true);
                     break;
 
                 default:
@@ -804,6 +1182,19 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         }
 
         var destinationRegister = Registers.GetRegister(destination.Register);
+        if (sourceValue is Const constant)
+        {
+            var bits = source.Size * 8;
+            var raw = unchecked((ulong)constant.Immediate);
+            var value = signed && bits < 64
+                ? unchecked((long)((raw ^ (1UL << (bits - 1))) - (1UL << (bits - 1))))
+                : unchecked((long)raw);
+            if (destination.Size < 8)
+                value = unchecked((long)((ulong)value & ((1UL << (destination.Size * 8)) - 1)));
+            WriteRegister(destinationRegister,
+                CreateConstValue(signed, destination.Size, value), (ulong)instr.Address);
+            return;
+        }
         var result = CreateNamedValue(
             destinationRegister.ToString(),
             new IntType(signed, destination.Size));
@@ -1003,7 +1394,6 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 throw new InvalidEncodingException(instr);
         }
 
-
         IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
         Value destValue;
         NamedValue resultValue;
@@ -1019,9 +1409,17 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
 
                     if (selfOperation)
                         produced = CreateConstValue(false, dest.Size, 0);
+                    else if (TryFoldBinary(op, destValue, srcValue, dest.Size, out var folded))
+                        produced = CreateConstValue(false, dest.Size, folded);
                     else
                         Add(new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue], addr);
 
+                    _lastOverflow = op is BinaryOperation.Operator.Add or BinaryOperation.Operator.Sub
+                                     && TryGetConst(destValue, out var overflowLhs)
+                                     && TryGetConst(srcValue, out var overflowRhs)
+                        ? CreateConstValue(false, TypeInfo.Bit8,
+                            SignedOverflow(op, overflowLhs, overflowRhs, dest.Size) ? 1 : 0)
+                        : null;
                     WriteRegister(Registers.GetRegister(dest.Register), produced, addr);
 
                     flagResult = produced;
