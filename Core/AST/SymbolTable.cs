@@ -23,6 +23,7 @@ public class SymbolTable(SymbolTable? previous)
 {
     private readonly HashSet<Symbol> symbols = [];
     private readonly Dictionary<string, Symbol> symbolsByName = [];
+    private readonly Dictionary<string, Symbol> aliasesByName = [];
 
     public SymbolTable? Previous { get; init; } = previous;
 
@@ -39,11 +40,17 @@ public class SymbolTable(SymbolTable? previous)
         if (symbolsByName.TryGetValue(name, out var symbol))
             return symbol;
 
+        if (aliasesByName.TryGetValue(name, out symbol))
+            return symbol;
+
         if (Previous != null)
             return Previous.Get(name);
 
         return null;
     }
+
+    public void AddAlias(string name, Symbol symbol)
+        => aliasesByName.TryAdd(name, symbol);
 
     public bool ContainsLocal(string name)
         => symbolsByName.ContainsKey(name);

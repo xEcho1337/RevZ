@@ -35,8 +35,7 @@ public static class SelfLoopPhiRepair
                 .Where(pair => pair.Item1 is BinaryOperation
                     {
                         Op: BinaryOperation.Operator.Add,
-                        Lhs: NamedValue,
-                        Rhs: Const { Immediate: 4 }
+                        Rhs: Const { Immediate: > 0 }
                     })
                 .LastOrDefault();
             if (pointerUpdate.Item1 is not BinaryOperation pointerOperation
@@ -49,32 +48,39 @@ public static class SelfLoopPhiRepair
                 .FirstOrDefault(operation => operation.Op == BinaryOperation.Operator.Xor
                     && operation.Lhs is Const
                     && operation.Rhs is not Const);
-            if (accumulatorSeed == null)
-                continue;
-
             var terminal = block.Instructions
                 .Take(pointerUpdate.index)
                 .Select(pair => pair.Item1)
                 .OfType<BinaryOperation>()
                 .LastOrDefault();
-            if (terminal == null)
+            if (accumulatorSeed != null && terminal == null)
                 continue;
 
-            var pointerPhi = CreatePhiValue(function, "phi_loop_ptr", pointer.Type);
-            var accumulatorPhi = CreatePhiValue(function, "phi_loop_acc", terminal.Result.Type);
-            var pointerPhiInstruction = new Phi(
+            var pointerPhi = CreatePhiValue(
+                function,
+                "phi_loop_ptr",
+                pointer.Type);
+            var phiInstructions = new List<Instruction>
+            {
+                new Phi(
                 pointerPhi,
                 [preheader, block],
-                [pointer, pointerOperation.Result]);
-            var accumulatorPhiInstruction = new Phi(
-                accumulatorPhi,
-                [preheader, block],
-                [accumulatorSeed.Lhs, terminal.Result]);
+                [pointer, pointerOperation.Result])
+            };
 
             ReplaceValueUses(block, pointer, pointerPhi);
-            ReplaceValueUses(block, accumulatorSeed.Lhs, accumulatorPhi, accumulatorSeed);
-            block.Instructions.Insert(0, (pointerPhiInstruction, block.EntryAddress));
-            block.Instructions.Insert(1, (accumulatorPhiInstruction, block.EntryAddress));
+            if (accumulatorSeed != null && terminal != null)
+            {
+                var accumulatorPhi = CreatePhiValue(function, "phi_loop_acc", terminal.Result.Type);
+                phiInstructions.Add(new Phi(
+                    accumulatorPhi,
+                    [preheader, block],
+                    [accumulatorSeed.Lhs, terminal.Result]));
+                ReplaceValueUses(block, accumulatorSeed.Lhs, accumulatorPhi, accumulatorSeed);
+            }
+
+            for (var index = phiInstructions.Count - 1; index >= 0; index--)
+                block.Instructions.Insert(0, (phiInstructions[index], block.EntryAddress));
         }
     }
 

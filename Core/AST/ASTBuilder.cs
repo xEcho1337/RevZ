@@ -1218,8 +1218,14 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     private FunctionNode BuildFunc(IR.Function func)
     {
         SymbolTable syms = new(_rootSyms);
-        foreach (var param in func.Parameters)
-            syms.Add(new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1));
+        for (var index = 0; index < func.Parameters.Length; index++)
+        {
+            var param = func.Parameters[index];
+            var symbol = new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1);
+            syms.Add(symbol);
+            if (func.CallConv is { } callConv && index < callConv.Arguments.Length)
+                syms.AddAlias(callConv.Arguments[index].Name, symbol);
+        }
 
         var nodes = new List<Node>();
         AddUnboundValueDeclarations(syms, func, nodes);
@@ -1228,6 +1234,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 
         var references = CollectLabelReferences(body);
         body = StructureBlock(body, syms, references, true);
+        body = CollapseConsecutiveLabels(body);
         body = InlineUniqueGotoTargets(body);
         body = InlineTerminalLabels(body);
 
@@ -1237,6 +1244,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         body = RemoveDeadPhiAssignments(body);
         body = RemoveRedundantTerminalBlock(body);
         body = ConditionSimplification.Run(body);
+        body = RepairPointerWalkLoops(body);
 
         return new FunctionNode(
             _rootSyms.Get(func.Name)!,
@@ -1244,6 +1252,68 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             func.CallConv!,
             body
         );
+    }
+
+    private static BlockNode RepairPointerWalkLoops(BlockNode block)
+    {
+        var nodes = block.Nodes.Select(node => node switch
+        {
+            WhileStmtNode loop => RepairPointerWalkLoop(loop),
+            IfStmtNode statement => statement with
+            {
+                True = statement.True is BlockNode t ? RepairPointerWalkLoops(t) : statement.True,
+                False = statement.False is BlockNode f ? RepairPointerWalkLoops(f) : statement.False,
+            },
+            _ => node,
+        }).ToImmutableArray();
+        return block with { Nodes = nodes };
+    }
+
+    private static WhileStmtNode RepairPointerWalkLoop(WhileStmtNode loop)
+    {
+        var body = RepairPointerWalkLoops(loop.Body);
+        if (body.Nodes is not [IfStmtNode
+            {
+                Condition: ConditionNode condition,
+                True: BreakStmtNode,
+                False: null
+            }])
+            return loop with { Body = body };
+
+        if (!TryGetSingleStepAddress(condition.Lhs, out var baseSymbol)
+            && !TryGetSingleStepAddress(condition.Rhs, out baseSymbol))
+            return loop with { Body = body };
+
+        var update = new AssignNode(
+            new IdentifierNode(baseSymbol),
+            new BinaryOperationNode(
+                IR.BinaryOperation.Operator.Add,
+                new IdentifierNode(baseSymbol),
+                new NumberLiteral(1)));
+        return loop with
+        {
+            Body = body with { Nodes = body.Nodes.Add(update) }
+        };
+    }
+
+    private static bool TryGetSingleStepAddress(Node node, out Symbol symbol)
+    {
+        if (node is MemAddressNode
+            {
+                Value: BinaryOperationNode
+                {
+                    Op: IR.BinaryOperation.Operator.Add,
+                    Lhs: IdentifierNode { Symbol: var baseSymbol },
+                    Rhs: NumberLiteral { Number: 1 }
+                }
+            })
+        {
+            symbol = baseSymbol;
+            return true;
+        }
+
+        symbol = null!;
+        return false;
     }
 
     private static BlockNode RemoveRedundantTerminalBlock(BlockNode body)
@@ -1544,6 +1614,57 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
     // A label with one explicit incoming edge can be folded into that edge when
     // it is a forward, terminal block.  Requiring the preceding node to end
     // control flow prevents us from changing an implicit fall-through edge.
+    private static BlockNode CollapseConsecutiveLabels(BlockNode blockNode)
+    {
+        var nodes = blockNode.Nodes
+            .Select(node => node switch
+            {
+                IfStmtNode statement => statement with
+                {
+                    True = statement.True is BlockNode t ? CollapseConsecutiveLabels(t) : statement.True,
+                    False = statement.False is BlockNode f ? CollapseConsecutiveLabels(f) : statement.False,
+                },
+                WhileStmtNode loop => loop with { Body = CollapseConsecutiveLabels(loop.Body) },
+                _ => node,
+            })
+            .ToList();
+
+        for (var index = 0; index + 1 < nodes.Count; index++)
+        {
+            if (nodes[index] is not LabelNode { Symbol: var first }
+                || nodes[index + 1] is not LabelNode { Symbol: var second })
+                continue;
+
+            nodes = nodes
+                .Select(node => ReplaceLabel(node, first, second))
+                .ToList();
+            nodes.RemoveAt(index);
+            index--;
+        }
+
+        return blockNode with { Nodes = nodes.ToImmutableArray() };
+    }
+
+    private static Node ReplaceLabel(Node node, Symbol oldLabel, Symbol newLabel)
+        => node switch
+        {
+            IdentifierNode { Symbol: var symbol } identifier when Equals(symbol, oldLabel)
+                => new IdentifierNode(newLabel),
+            GotoNode @goto => new GotoNode(ReplaceLabel(@goto.Node, oldLabel, newLabel)),
+            IfStmtNode statement => statement with
+            {
+                Condition = ReplaceLabel(statement.Condition, oldLabel, newLabel),
+                True = ReplaceLabel(statement.True, oldLabel, newLabel),
+                False = statement.False == null ? null : ReplaceLabel(statement.False, oldLabel, newLabel),
+            },
+            BlockNode block => block with
+            {
+                Nodes = block.Nodes.Select(child => ReplaceLabel(child, oldLabel, newLabel)).ToImmutableArray()
+            },
+            WhileStmtNode loop => loop with { Body = (BlockNode)ReplaceLabel(loop.Body, oldLabel, newLabel) },
+            _ => node,
+        };
+
     private static BlockNode InlineUniqueGotoTargets(BlockNode blockNode)
     {
         var nodes = blockNode.Nodes
@@ -1580,6 +1701,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                 if (targetNodes.Count == 0
                     || ContainsLabel(targetNodes)
                     || targetNodes.Any(ContainsLoop)
+                        && !(targetNodes.Count == 1 && targetNodes[0] is WhileStmtNode)
                     || !CanInlineTarget(nodes, end, blockNode.SymbolTable, targetNodes))
                     continue;
 
@@ -1654,6 +1776,9 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         SymbolTable syms,
         List<Node> targetNodes)
     {
+        if (targetNodes.Count == 1 && targetNodes[0] is WhileStmtNode)
+            return true;
+
         if (EndsControlFlow(new BlockNode(syms, targetNodes.ToImmutableArray())))
             return true;
 

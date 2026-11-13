@@ -10,6 +10,7 @@ public class FunctionResolver(List<Function> functions, ImmutableArray<CallingCo
     {
         var initialRegisters = func.Values
             .OfType<InitialRegisterValue>()
+            .Where(value => value.UsedBy.Count > 0)
             .Select(v => v.Register)
             .Distinct()
             .ToHashSet();
