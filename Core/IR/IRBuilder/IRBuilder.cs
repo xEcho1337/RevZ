@@ -120,8 +120,6 @@ public abstract class IrBuilder
             return;
         }
 
-        var current = GetRegister(full, address);
-
         // In 64-bit mode every write to a 32-bit register zero-extends into
         // its canonical 64-bit register, even when the instruction is a
         // conditional move whose condition is false.  Handle constants before
@@ -133,6 +131,8 @@ public abstract class IrBuilder
             RemovePartialConstants(full);
             return;
         }
+
+        var current = GetRegister(full, address);
 
         if (value is Const part && current is Const whole)
         {

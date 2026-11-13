@@ -6,11 +6,21 @@ namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public class FunctionResolver(List<Function> functions, ImmutableArray<CallingConvention> callConvs)
 {
+    private static bool IsSemanticInitialUse(Instruction user)
+        => user switch
+        {
+            // Register-width reconstruction creates these helper nodes while
+            // merging a byte write with the old full register. They are not a
+            // read of a function argument.
+            BinaryOperation { Result.Name: "reg" or "zext" } => false,
+            _ => true,
+        };
+
     private (CallingConvention, byte) FindCallConv(Function func)
     {
         var initialRegisters = func.Values
             .OfType<InitialRegisterValue>()
-            .Where(value => value.UsedBy.Count > 0)
+            .Where(value => value.UsedBy.Any(IsSemanticInitialUse))
             .Select(v => v.Register)
             .Distinct()
             .ToHashSet();

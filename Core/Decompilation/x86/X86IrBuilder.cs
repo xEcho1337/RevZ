@@ -134,7 +134,11 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
     }
 
     private Value UnknownRegister(Register register)
-        => CreateInitialRegisterValue(register with { Size = TypeInfo.Bit64, Offset = 0 }, new UnknownType(TypeInfo.Bit64));
+        // An unknown value produced by an instruction is an SSA definition,
+        // not an unresolved function input. Using an InitialRegisterValue here
+        // makes the calling-convention pass mistake clobbered registers (for
+        // example MUL's RDX or a callee-saved PUSH) for parameters.
+        => CreateNamedValue($"unknown_{register.Name}", new UnknownType(TypeInfo.Bit64));
 
     private void SetConditionCode(X86Instruction instr, X86InstructionId id, Register destination)
     {
@@ -1282,15 +1286,21 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         };
 
         Value selected = UnknownRegister(destinationRegister);
+        bool? takeCondition = null;
         if (_lastComparison is { } comparison
             && TryGetConst(comparison.Lhs, out var lhs)
             && TryGetConst(comparison.Rhs, out var rhs))
         {
-            var take = instr.Id == X86InstructionId.X86_INS_CMOVE ? lhs == rhs : lhs != rhs;
-            selected = take ? sourceValue : oldValue;
+            takeCondition = instr.Id == X86InstructionId.X86_INS_CMOVE ? lhs == rhs : lhs != rhs;
+            selected = takeCondition.Value ? sourceValue : oldValue;
         }
 
-        WriteRegister(destinationRegister, selected, (ulong)instr.Address);
+        // A conditional move that is not taken does not perform a register
+        // write. This distinction matters for 32-bit destinations: writing
+        // EAX normally zero-extends RAX, while a not-taken CMOVNE EAX, ...
+        // leaves the previous 64-bit RAX value untouched.
+        if (takeCondition != false)
+            WriteRegister(destinationRegister, selected, (ulong)instr.Address);
         _lastComparison = null;
         _lastOverflow = null;
     }

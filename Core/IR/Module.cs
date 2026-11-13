@@ -32,7 +32,6 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         Console.WriteLine($"[IR] Control-flow graph completed in {phase.Elapsed.TotalSeconds:F3}s");
 
         SelfLoopPhiRepair.Run(_functions);
-        StaticLoopConstants.Run(_functions);
 
         phase.Restart();
         Console.WriteLine("[IR] Resolving calling conventions...");
@@ -62,14 +61,15 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         PhiElimination.Run(_functions);
         Console.WriteLine($"[IR] Phi elimination completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-        // Phi elimination materializes the selected incoming value in each
-        // predecessor. Those copies can expose new constant expressions (for
-        // example an opaque predicate selecting 0xFFFFFFFF); fold them before
-        // translating the IR to AST so the source output does not retain the
-        // now-constant arithmetic tree.
+        // Phi elimination introduces edge-local copies. Running the general
+        // copy-propagation pipeline on a loop would treat the multiple
+        // definitions of a loop-carried value as one SSA definition and can
+        // move a use before its definition. Functions without loops are still
+        // safe to finish here (and benefit from folding their branch-local
+        // materialized strings).
         phase.Restart();
         Console.WriteLine("[IR] Finalizing post-phi constants...");
-        Parallel.ForEach(_functions, OptimizeFunction);
+        Parallel.ForEach(_functions.Where(function => function.Loops.Count == 0), OptimizeFunction);
         Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
     }

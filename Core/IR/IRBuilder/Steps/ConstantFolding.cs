@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
@@ -151,6 +152,14 @@ public static class ConstantFolding
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
                 if (block.Instructions[i].Item1 is not InstructionValue instruction)
+                    continue;
+
+                // Keep branch predicates as explicit comparisons. Folding a
+                // predicate that feeds a terminator lets the later CFG pass
+                // erase real paths from the recovered control flow, even when
+                // the current operands happen to be constants.
+                if (function.Loops.Count > 0
+                    && instruction.Result.UsedBy.Any(user => user is CBranch))
                     continue;
 
                 long value = 0;

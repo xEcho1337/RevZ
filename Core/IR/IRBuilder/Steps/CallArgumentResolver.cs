@@ -33,6 +33,13 @@ public class CallArgumentResolver(List<Function> functions, ImmutableArray<Calli
     private static void Resolve(Call call, CallingConvention callConv)
     {
         var count = GetArgumentCount(call, callConv);
+        // Once a direct target is resolved, its recovered signature is a
+        // stronger bound than the set of registers that happen to be live at
+        // the call site. In particular, a one-argument function such as
+        // `out` must not receive every defined SysV argument register.
+        if (call.FunctionTarget is { Parameters.Length: var parameterCount })
+            count = Math.Min(count, parameterCount);
+
         var arguments = new Value[count];
 
         for (var i = 0; i < count; i++)

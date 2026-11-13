@@ -655,6 +655,14 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     new IdentifierNode(baseSymbol));
 
             nodes[declarationIndex] = new AssignNode(new IdentifierNode(baseSymbol), update);
+            // Phi lowering may leave the edge copy immediately after the
+            // carried update. Once the update has been rewritten onto the
+            // carried symbol, that copy becomes a no-op assignment.
+            nodes.RemoveAll(node => node is AssignNode
+                {
+                    Lhs: IdentifierNode { Symbol: var lhs },
+                    Rhs: IdentifierNode { Symbol: var rhs }
+                } && lhs == rhs);
             initializer = RewriteSelfLoopAccumulator(nodes);
             break;
         }
