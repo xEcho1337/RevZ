@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RevZ.Core.AI.MCP;
+using RevZ.Core;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
@@ -36,6 +37,7 @@ sealed class Program
             {
                 var path = args[1];
                 var invertConditionals = args.Skip(2).Contains("--invert-ifs");
+                var printDisassembly = args.Skip(2).Contains("--disasm");
                 Console.WriteLine("Parsing elf...");
                 var parser = new ElfParser(path);
                 var stopwatch = new Stopwatch();
@@ -54,6 +56,9 @@ sealed class Program
                 decompiler.Run();
                 stopwatch.Stop();
                 Console.WriteLine($"Decompiled in {stopwatch.Elapsed.TotalSeconds:F3}s");
+
+                if (printDisassembly)
+                    PrintDisassembly(decompiler);
                 
                 var types = decompiler.File.Architecture == ElfArch.x64
                     ? CTypes.IntTypesX64
@@ -73,6 +78,34 @@ sealed class Program
                 BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
                 break;
         }
+    }
+
+    private static void PrintDisassembly(Decompiler decompiler)
+    {
+        Console.WriteLine("\n===== DISASSEMBLY =====");
+
+        foreach (var (function, instructions) in decompiler.Asm
+                     .OrderBy(entry => entry.Key.Address))
+        {
+            Console.WriteLine($"\n{function.Name}:");
+            foreach (var instruction in instructions)
+            {
+                var operands = string.Join(", ", instruction.Operands.Select(operand => operand switch
+                {
+                    RegisterOperand register => register.Formatted,
+                    ImmediateOperand immediate => immediate.Formatted,
+                    MemoryOperand memory => memory.Formatted,
+                    LabelOperand label => label.Formatted,
+                    _ => operand.ToString() ?? string.Empty,
+                }));
+                var suffix = string.IsNullOrWhiteSpace(instruction.Comment)
+                    ? string.Empty
+                    : $" ; {instruction.Comment}";
+                Console.WriteLine($"  0x{instruction.Address:X8}  {instruction.Mnemonic,-8} {operands}{suffix}");
+            }
+        }
+
+        Console.WriteLine("===== END DISASSEMBLY =====\n");
     }
     
     private static async Task RunMcpAsync(string[] args)
