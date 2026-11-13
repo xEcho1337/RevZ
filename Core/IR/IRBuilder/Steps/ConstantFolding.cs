@@ -158,7 +158,11 @@ public static class ConstantFolding
                 // predicate that feeds a terminator lets the later CFG pass
                 // erase real paths from the recovered control flow, even when
                 // the current operands happen to be constants.
-                if (function.Loops.Count > 0
+                // Keep predicates in non-trivial functions as well. Folding
+                // every opaque check before AST construction can remove all
+                // alternate paths of a challenge and make a common sink look
+                // as if it had only one input (the old `sentient` regression).
+                if ((function.Loops.Count > 0 || function.Blocks.Count > 8)
                     && instruction.Result.UsedBy.Any(user => user is CBranch))
                     continue;
 

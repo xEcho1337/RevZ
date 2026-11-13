@@ -147,6 +147,14 @@ public static class StringSimplifier
                             && entry.Offset == callAddress.Offset)
             .ToArray();
 
+        // A call in a common successor may receive buffers built by several
+        // distinct predecessor blocks. Choosing the first candidate would
+        // silently discard those paths. Calls local to the materialization
+        // block (the usual short error-string case) remain eligible.
+        if (possible.Select(entry => entry.Block).Distinct(ReferenceComparer<BasicBlock>.Instance).Count() > 1
+            && possible.Any(entry => function.Blocks.IndexOf(entry.Block) < callBlockIndex))
+            return null;
+
         foreach (var first in possible)
         {
             if (!TryReadString(stores, first, callAddress, out var text, out var entries))
