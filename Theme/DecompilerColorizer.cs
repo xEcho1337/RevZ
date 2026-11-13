@@ -65,7 +65,7 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         
         // Primitive types
         Match(lineStart, text,
-            @"\b(undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\b",
+            @"\b(const|undefined|stdin|stdout|stderr|int|void|char|short|long|float|double|unsigned|signed|bool|uint\d+_t|int\d+_t|size_t|uintptr_t)\b",
             theme.Types);
         
         // Keywords
