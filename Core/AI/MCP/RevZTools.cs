@@ -113,13 +113,13 @@ public class RevZTools
         return $"Renamed '{oldName}' to '{newName}' in function '{functionName}'.";
     }
 
-    private static bool TryRenameStackVariable(Decompiler decompiler, Function function, string functionName,
+    private static bool TryRenameStackVariable(Decompiler decompiler, FunctionNode functionNode, string functionName,
         string oldName, string newName, out string result)
     {
         result = string.Empty;
         var renames = decompiler.StackRenames.TryGetValue(functionName, out var existing) ? existing : null;
         var original = renames?.FirstOrDefault(pair => pair.Value == oldName).Key ?? oldName;
-        if (!original.StartsWith("stack_", StringComparison.Ordinal) || !ContainsStackName(function.Body, original))
+        if (!original.StartsWith("stack_", StringComparison.Ordinal) || !ContainsStackName(functionNode.Body, original))
             return false;
 
         if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
@@ -128,8 +128,8 @@ public class RevZTools
             return true;
         }
 
-        var nameTaken = SymbolRenamer.IsRenameable(function, newName)
-                        || ContainsStackName(function.Body, newName)
+        var nameTaken = SymbolRenamer.IsRenameable(functionNode, newName)
+                        || ContainsStackName(functionNode.Body, newName)
                         || (renames?.Any(pair => pair.Key != original && pair.Value == newName) ?? false);
         if (nameTaken)
         {
@@ -147,32 +147,32 @@ public class RevZTools
 
     private static bool ContainsStackName(Node node, string name)
     {
-        if (node is StackSlot slot && StackSlot.TryGetName(slot.Address, out var direct) && direct == name)
+        if (node is StackSlotNode slot && StackSlotNode.TryGetName(slot.Address, out var direct) && direct == name)
             return true;
-        if (node is MemAddress address && StackSlot.TryGetName(address.Value, out var memory) && memory == name)
+        if (node is MemAddressNode address && StackSlotNode.TryGetName(address.Value, out var memory) && memory == name)
             return true;
-        if (node is BinaryOperation binary && StackSlot.TryGetName(binary, out var expression) && expression == name)
+        if (node is BinaryOperationNode binary && StackSlotNode.TryGetName(binary, out var expression) && expression == name)
             return true;
 
         return node switch
         {
-            Block block => block.Nodes.Any(child => ContainsStackName(child, name)),
-            VarDecl declaration => ContainsStackName(declaration.Value, name),
-            Assign assign => ContainsStackName(assign.Lhs, name) || ContainsStackName(assign.Rhs, name),
-            Condition condition => ContainsStackName(condition.Lhs, name) || ContainsStackName(condition.Rhs, name),
-            BinaryOperation binaryNode => ContainsStackName(binaryNode.Lhs, name) || ContainsStackName(binaryNode.Rhs, name),
-            IfStmt statement => ContainsStackName(statement.Condition, name)
+            BlockNode block => block.Nodes.Any(child => ContainsStackName(child, name)),
+            VarDeclNode declaration => ContainsStackName(declaration.Value, name),
+            AssignNode assign => ContainsStackName(assign.Lhs, name) || ContainsStackName(assign.Rhs, name),
+            ConditionNode condition => ContainsStackName(condition.Lhs, name) || ContainsStackName(condition.Rhs, name),
+            BinaryOperationNode binaryNode => ContainsStackName(binaryNode.Lhs, name) || ContainsStackName(binaryNode.Rhs, name),
+            IfStmtNode statement => ContainsStackName(statement.Condition, name)
                                 || ContainsStackName(statement.True, name)
                                 || (statement.False is not null && ContainsStackName(statement.False, name)),
-            WhileStmt loop => (loop.Condition is not null && ContainsStackName(loop.Condition, name))
+            WhileStmtNode loop => (loop.Condition is not null && ContainsStackName(loop.Condition, name))
                               || ContainsStackName(loop.Body, name),
-            LogicalNot logical => ContainsStackName(logical.Value, name),
-            CallFunction call => (call.Node is not null && ContainsStackName(call.Node, name))
+            LogicalNotNode logical => ContainsStackName(logical.Value, name),
+            CallFunctionNode call => (call.Node is not null && ContainsStackName(call.Node, name))
                                  || call.Arguments.Any(argument => ContainsStackName(argument, name)),
-            Return ret => ret.Value is not null && ContainsStackName(ret.Value, name),
-            Goto go => ContainsStackName(go.Node, name),
-            MemAddress memoryNode => ContainsStackName(memoryNode.Value, name),
-            StackSlot slotNode => ContainsStackName(slotNode.Address, name),
+            ReturnNode ret => ret.Value is not null && ContainsStackName(ret.Value, name),
+            GotoNode go => ContainsStackName(go.Node, name),
+            MemAddressNode memoryNode => ContainsStackName(memoryNode.Value, name),
+            StackSlotNode slotNode => ContainsStackName(slotNode.Address, name),
             _ => false
         };
     }
@@ -201,7 +201,7 @@ public class RevZTools
     {
         var decompiler = RequireDecompiler(out _);
         return decompiler?.Ast.RootNodes
-            .OfType<Function>()
+            .OfType<FunctionNode>()
             .OrderBy(f => f.Symbol.Name)
             .Select(f => f.Symbol.Name)
             .ToList() ?? [];

@@ -7,8 +7,6 @@ using RevZ.Core.AST;
 using RevZ.Core.IR;
 using RevZ.Core.Utils;
 using BinaryOperation = RevZ.Core.IR.BinaryOperation;
-using Return = RevZ.Core.AST.Return;
-using Unreachable = RevZ.Core.AST.Unreachable;
 
 namespace RevZ.Core.Decompilation;
 
@@ -50,7 +48,7 @@ public class SourceCodeBuilder
 
     private void PrintConditionOperand(Node node, int indent)
     {
-        if (node is AST.BinaryOperation)
+        if (node is AST.BinaryOperationNode)
         {
             Write("(", 0);
             Print(node, indent, true);
@@ -97,34 +95,34 @@ public class SourceCodeBuilder
 
         switch (node)
         {
-            case Block v:
+            case BlockNode v:
                 WriteLine('{', i);
                 foreach (var n in v.Nodes)
                     Print(n, indent + 1, false);
                 WriteLine('}', i);
                 break;
-            case AST.Function v:
+            case FunctionNode v:
                 Write($"{Stringify(v.Symbol.Type)} {v.Symbol.Name}({string.Join(", ", v.Parameters.Select(p => $"{Stringify(p.Item1)} {p.Item2}"))}) ", i);
                 PrintFunctionBody(v.Body, i);
                 break;
 
-            case Identifier v:
+            case IdentifierNode v:
                 Write(v.Symbol.Name, i);
                 break;
 
-            case Condition v:
+            case ConditionNode v:
                 PrintConditionOperand(v.Lhs, i);
                 Write($" {Comparison.GetOpChars(v.Op)} ", 0);
                 PrintConditionOperand(v.Rhs, i);
                 break;
-            case AST.BinaryOperation v:
-                if (StackSlot.TryGetName(v, out var stackName))
+            case BinaryOperationNode v:
+                if (StackSlotNode.TryGetName(v, out var stackName))
                 {
                     Write(RenameStackName(stackName), i);
                     break;
                 }
 
-                Print(v.Lhs, i, false);
+                PrintBinaryOperand(v.Lhs, v.Op, false, i);
 
                 if (v.Rhs is NumberLiteral { Number: < 0 } negative
                     && (v.Op == BinaryOperation.Operator.Add || v.Op == BinaryOperation.Operator.Sub))
@@ -139,30 +137,56 @@ public class SourceCodeBuilder
                 else
                 {
                     Write($" {BinaryOperation.GetOpChars(v.Op)} ", 0);
-                    Print(v.Rhs, i, true);
+                    PrintBinaryOperand(v.Rhs, v.Op, true, i);
                 }
                 break;
 
-            case VarDecl v:
+            case VarDeclNode v:
                 Write($"{(v.Constant ? "const " : "")}{Stringify(v.Symbol.Type)} {v.Symbol.Name} = ", i);
-                Print(v.Value, i, true);
-                WriteLine(';', 0);
+                if (v.Symbol.Type is PointerType && IsStackAddressValue(v.Value))
+                    Write("&", 0);
+                
+                // Simplifies x = x + y or x = y + x
+                if (v.Value is BinaryOperationNode opNode) 
+                {
+                    // x = x + y => x += y
+                    if (opNode.Lhs.ToString().Equals(v.Symbol.Name))
+                    {
+                        Write($" {BinaryOperation.GetOpChars(opNode.Op)}= ", 0);
+                        Print(opNode.Rhs, i, true);
+                    }
+                    // x = y + x => x += y
+                    else if (opNode.Rhs.ToString().Equals(v.Symbol.Name))
+                    {
+                        Write($" {BinaryOperation.GetOpChars(opNode.Op)}= ", 0);
+                        Print(opNode.Lhs, i, true);
+                    }
+                    else
+                    {
+                        Print(v.Value, i, true);
+                    }
+                }
+                else
+                {
+                    Print(v.Value, i, true);
+                }
+                WriteLine(';', 0);   
                 break;
-            case Assign v:
+            case AssignNode v:
                 Print(v.Lhs, i, false);
                 Write(" = ", 0);
                 Print(v.Rhs, i, true);
                 WriteLine(";", 0);
                 break;
 
-            case IfStmt v:
+            case IfStmtNode v:
                 if (Settings.InvertConditionals
                     && v.False != null
                     && EndsControlFlow(v.False)
                     && !EndsControlFlow(v.True))
                 {
                     Write("if (", i);
-                    Print(ConditionSimplification.SimplifyCondition(new LogicalNot(v.Condition)), i, true);
+                    Print(ConditionSimplification.SimplifyCondition(new LogicalNotNode(v.Condition)), i, true);
                     Write(") ", 0);
                     PrintConditionalBody(v.False, i);
                     PrintBodyWithoutBraces(v.True, i);
@@ -173,11 +197,11 @@ public class SourceCodeBuilder
                 var condition = v.Condition;
 
                 // Converts if (a & a == b) to if (a == b)
-                if (v.Condition is Condition sameCond 
-                    && sameCond.Lhs is RevZ.Core.AST.BinaryOperation { Op: BinaryOperation.Operator.And } binaryOp
+                if (v.Condition is ConditionNode sameCond 
+                    && sameCond.Lhs is BinaryOperationNode { Op: BinaryOperation.Operator.And } binaryOp
                     && binaryOp.Rhs == binaryOp.Lhs)
                 {
-                    condition = new Condition(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);
+                    condition = new ConditionNode(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);
                 }
 
                 condition = ConditionSimplification.SimplifyCondition(condition);
@@ -193,7 +217,7 @@ public class SourceCodeBuilder
                 }
                 break;
 
-            case WhileStmt v:
+            case WhileStmtNode v:
                 Write("while (", i);
                 if (v.Condition != null)
                     Print(v.Condition, i, true);
@@ -206,13 +230,13 @@ public class SourceCodeBuilder
                 WriteLine('}', i);
                 break;
 
-            case BreakStmt:
+            case BreakStmtNode:
                 WriteLine("break;", i);
                 break;
 
-            case LogicalNot v:
+            case LogicalNotNode v:
                 Write("!", i);
-                if (v.Value is Identifier)
+                if (v.Value is IdentifierNode)
                 {
                     Print(v.Value, i, true);
                 }
@@ -224,7 +248,7 @@ public class SourceCodeBuilder
                 }
                 break;
 
-            case CallFunction v:
+            case CallFunctionNode v:
                 if (v.Result != null)
                     Write($"{Stringify(v.Result.Type)} {v.Result.Name} = ", i);
 
@@ -248,7 +272,7 @@ public class SourceCodeBuilder
                 else
                     WriteLine(");", 0);
                 break;
-            case Return v:
+            case ReturnNode v:
                 if (v.Value != null)
                 {
                     Write("return ", i);
@@ -260,21 +284,21 @@ public class SourceCodeBuilder
                     WriteLine("return;", i);
                 }
                 break;
-            case Unreachable:
+            case UnreachableNode:
                 WriteLine("__unreachable();", i);
                 break;
 
-            case Label v:
+            case LabelNode v:
                 WriteLine($"{v.Symbol.Name}:", 0 /* function base indentation */);
                 break;
-            case Goto v:
+            case GotoNode v:
                 Write("goto ", i);
                 Print(v.Node, i, true);
                 WriteLine(";", 0);
                 break;
 
-            case MemAddress v:
-                if (StackSlot.TryGetIndexedName(v.Value, out var indexedStackName, out var index))
+            case MemAddressNode v:
+                if (StackSlotNode.TryGetIndexedName(v.Value, out var indexedStackName, out var index))
                 {
                     Write(RenameStackName(indexedStackName), i);
                     Write("[", 0);
@@ -283,14 +307,14 @@ public class SourceCodeBuilder
                     break;
                 }
 
-                if (StackSlot.TryGetName(v.Value, out var memStackSlotName))
+                if (StackSlotNode.TryGetName(v.Value, out var memStackSlotName))
                 {
                     Write(RenameStackName(memStackSlotName), i);
                     break;
                 }
 
                 Write("*", i);
-                var needsParentheses = v.Value is not Identifier and not NumberLiteral;
+                var needsParentheses = v.Value is not IdentifierNode and not NumberLiteral;
                 if (needsParentheses)
                     Write("(", 0);
                 Print(v.Value, 0, true);
@@ -298,7 +322,7 @@ public class SourceCodeBuilder
                     Write(")", 0);
                 break;
 
-            case SegmentMemory v:
+            case SegmentMemoryNode v:
                 if (v is { Segment: "fs", Address: NumberLiteral { Number: 0x28 } })
                 {
                     Write("__stack_chk_guard", i);
@@ -310,8 +334,8 @@ public class SourceCodeBuilder
                 Write(")", 0);
                 break;
 
-            case StackSlot v:
-                if (StackSlot.TryGetIndexedName(v.Address, out var indexedStackSlotName, out var stackIndex))
+            case StackSlotNode v:
+                if (StackSlotNode.TryGetIndexedName(v.Address, out var indexedStackSlotName, out var stackIndex))
                 {
                     Write(RenameStackName(indexedStackSlotName), i);
                     Write("[", 0);
@@ -320,7 +344,7 @@ public class SourceCodeBuilder
                     break;
                 }
 
-                if (StackSlot.TryGetName(v.Address, out var stackSlotName))
+                if (StackSlotNode.TryGetName(v.Address, out var stackSlotName))
                     Write(RenameStackName(stackSlotName), i);
                 else
                     Print(v.Address, i, inline);
@@ -344,12 +368,50 @@ public class SourceCodeBuilder
         }
     }
 
-    private void PrintFunctionBody(Block body, int indent)
+    private void PrintBinaryOperand(
+        Node node,
+        BinaryOperation.Operator parent,
+        bool right,
+        int indent)
+    {
+        var needsParentheses = node is BinaryOperationNode child
+            && (BinaryPrecedence(child.Op) < BinaryPrecedence(parent)
+                || right && BinaryPrecedence(child.Op) == BinaryPrecedence(parent)
+                    && parent is not (BinaryOperation.Operator.Add or BinaryOperation.Operator.Mul));
+        if (needsParentheses)
+            Write("(", 0);
+
+        Print(node, indent, true);
+
+        if (needsParentheses)
+            Write(")", 0);
+    }
+
+    private static int BinaryPrecedence(BinaryOperation.Operator op)
+        => op switch
+        {
+            BinaryOperation.Operator.Mul or BinaryOperation.Operator.Div => 6,
+            BinaryOperation.Operator.Add or BinaryOperation.Operator.Sub => 5,
+            BinaryOperation.Operator.LShift or BinaryOperation.Operator.RShift
+                or BinaryOperation.Operator.RShiftLogical => 4,
+            BinaryOperation.Operator.And => 3,
+            BinaryOperation.Operator.Xor => 2,
+            BinaryOperation.Operator.Or => 1,
+            _ => 0,
+        };
+
+    private static bool IsStackAddressValue(Node node)
+        => node is StackSlotNode
+            || StackSlotNode.IsAddress(node)
+            || node is MemAddressNode { Value: var value }
+                && (value is StackSlotNode || StackSlotNode.IsAddress(value));
+
+    private void PrintFunctionBody(BlockNode body, int indent)
     {
         WriteLine('{', indent);
 
         var lastNode = body.Nodes.Length - 1;
-        if (lastNode >= 0 && body.Nodes[lastNode] is Return { Value: null })
+        if (lastNode >= 0 && body.Nodes[lastNode] is ReturnNode { Value: null })
             lastNode--;
 
         for (var index = 0; index <= lastNode; index++)
@@ -360,7 +422,7 @@ public class SourceCodeBuilder
 
     private void PrintBodyWithoutBraces(Node node, int indent)
     {
-        if (node is Block block)
+        if (node is BlockNode block)
         {
             foreach (var child in block.Nodes)
                 Print(child, indent, false);
@@ -373,24 +435,24 @@ public class SourceCodeBuilder
     private static bool EndsControlFlow(Node node)
         => node switch
         {
-            Block block => block.Nodes.Length > 0 && EndsControlFlow(block.Nodes[^1]),
-            Return or Unreachable or Goto or BreakStmt => true,
-            IfStmt v => EndsControlFlow(v.True)
+            BlockNode block => block.Nodes.Length > 0 && EndsControlFlow(block.Nodes[^1]),
+            ReturnNode or UnreachableNode or GotoNode or BreakStmtNode => true,
+            IfStmtNode v => EndsControlFlow(v.True)
                 && v.False != null
                 && EndsControlFlow(v.False),
-            CallFunction call => call.Symbol?.Name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail",
+            CallFunctionNode call => call.Symbol?.Name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail",
             _ => false,
         };
 
     private void PrintConditionalBody(Node node, int indent)
     {
-        if (node is BreakStmt)
+        if (node is BreakStmtNode)
         {
             WriteLine("break;", 0);
             return;
         }
 
-        if (node is Block block)
+        if (node is BlockNode block)
         {
             WriteLine("{", 0);
             foreach (var child in block.Nodes)
@@ -401,7 +463,7 @@ public class SourceCodeBuilder
 
         WriteLine("", 0);
 
-        if (node is Identifier)
+        if (node is IdentifierNode)
         {
             Write("goto ", indent + 1);
             Print(node, indent + 1, true);

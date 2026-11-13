@@ -256,9 +256,8 @@ public class ControlFlowGraphBuilder(List<Function> functions)
                 }
             }
 
-            if (body.Count == 1)
-                continue;
-
+            // Keep single-block self loops as well; their body is the block
+            // containing the update and the conditional back edge.
             // Reject loops with extra entries.
             var isClosed = true;
             foreach (var blockIndex in body)

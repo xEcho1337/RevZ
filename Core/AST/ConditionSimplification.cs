@@ -7,12 +7,12 @@ namespace RevZ.Core.AST;
 
 public static class ConditionSimplification
 {
-    public static Block Run(Block block)
-        => (Block)SimplifyNode(block);
+    public static BlockNode Run(BlockNode blockNode)
+        => (BlockNode)SimplifyNode(blockNode);
 
     public static Node SimplifyCondition(Node condition)
     {
-        if (condition is not LogicalNot { Value: Condition comparison })
+        if (condition is not LogicalNotNode { Value: ConditionNode comparison })
             return condition;
 
         return comparison with { Op = Negate(comparison.Op) };
@@ -21,17 +21,17 @@ public static class ConditionSimplification
     private static Node SimplifyNode(Node node)
         => node switch
         {
-            Block block => block with
+            BlockNode block => block with
             {
                 Nodes = block.Nodes.Select(SimplifyNode).ToImmutableArray()
             },
-            IfStmt statement => statement with
+            IfStmtNode statement => statement with
             {
                 Condition = SimplifyCondition(statement.Condition),
                 True = SimplifyNode(statement.True),
                 False = statement.False is null ? null : SimplifyNode(statement.False)
             },
-            WhileStmt statement => statement with
+            WhileStmtNode statement => statement with
             {
                 Condition = statement.Condition is null
                     ? null

@@ -7,17 +7,17 @@ namespace RevZ.Core.AST;
 
 public static class SymbolRenamer
 {
-    public static bool IsRenameable(Function function, string name)
+    public static bool IsRenameable(FunctionNode functionNode, string name)
     {
         var symbols = new HashSet<Symbol>();
-        Collect(function.Body, symbols);
+        Collect(functionNode.Body, symbols);
         return symbols.Any(s => s.Name == name &&
                                s.Kind is SymbolKind.Variable or SymbolKind.FunctionParam);
     }
 
-    public static bool TryRename(Function function, string oldName, string newName, out Function renamed, out string error)
+    public static bool TryRename(FunctionNode functionNode, string oldName, string newName, out FunctionNode renamed, out string error)
     {
-        renamed = function;
+        renamed = functionNode;
         error = string.Empty;
         if (string.IsNullOrWhiteSpace(newName) || !IsIdentifier(newName))
         {
@@ -26,7 +26,7 @@ public static class SymbolRenamer
         }
 
         var symbols = new HashSet<Symbol>();
-        Collect(function.Body, symbols);
+        Collect(functionNode.Body, symbols);
 
         var matches = symbols.Where(s => s.Name == oldName &&
                                          s.Kind is SymbolKind.Variable or SymbolKind.FunctionParam).ToArray();
@@ -45,10 +45,10 @@ public static class SymbolRenamer
 
         var oldSymbol = matches[0];
         var replacement = oldSymbol with { Name = newName };
-        var parameters = function.Parameters.Select(p => p.Item2 == oldName
+        var parameters = functionNode.Parameters.Select(p => p.Item2 == oldName
             ? (p.Item1, newName)
             : p).ToImmutableArray();
-        renamed = function with { Parameters = parameters, Body = ReplaceBlock(function.Body, oldSymbol, replacement) };
+        renamed = functionNode with { Parameters = parameters, Body = ReplaceBlock(functionNode.Body, oldSymbol, replacement) };
         return true;
     }
 
@@ -89,110 +89,110 @@ public static class SymbolRenamer
     {
         switch (node)
         {
-            case Identifier identifier:
+            case IdentifierNode identifier:
                 symbols.Add(identifier.Symbol); break;
-            case Block block:
+            case BlockNode block:
                 foreach (var child in block.Nodes) Collect(child, symbols);
                 break;
-            case VarDecl decl:
+            case VarDeclNode decl:
                 symbols.Add(decl.Symbol); Collect(decl.Value, symbols); break;
-            case Assign assign:
+            case AssignNode assign:
                 Collect(assign.Lhs, symbols); Collect(assign.Rhs, symbols); break;
-            case IfStmt stmt:
+            case IfStmtNode stmt:
                 Collect(stmt.Condition, symbols); Collect(stmt.True, symbols);
                 if (stmt.False != null) Collect(stmt.False, symbols); break;
-            case WhileStmt loop:
+            case WhileStmtNode loop:
                 if (loop.Condition != null) Collect(loop.Condition, symbols);
                 Collect(loop.Body, symbols); break;
-            case Condition condition:
+            case ConditionNode condition:
                 Collect(condition.Lhs, symbols); Collect(condition.Rhs, symbols); break;
-            case BinaryOperation binary:
+            case BinaryOperationNode binary:
                 Collect(binary.Lhs, symbols); Collect(binary.Rhs, symbols); break;
-            case LogicalNot logical: Collect(logical.Value, symbols); break;
-            case CallFunction call:
+            case LogicalNotNode logical: Collect(logical.Value, symbols); break;
+            case CallFunctionNode call:
                 if (call.Result != null) symbols.Add(call.Result);
                 if (call.Node != null) Collect(call.Node, symbols);
                 foreach (var arg in call.Arguments) Collect(arg, symbols); break;
-            case Return { Value: not null } ret: Collect(ret.Value, symbols); break;
-            case Goto go: Collect(go.Node, symbols); break;
-            case MemAddress address: Collect(address.Value, symbols); break;
-            case StackSlot slot: Collect(slot.Address, symbols); break;
+            case ReturnNode { Value: not null } ret: Collect(ret.Value, symbols); break;
+            case GotoNode go: Collect(go.Node, symbols); break;
+            case MemAddressNode address: Collect(address.Value, symbols); break;
+            case StackSlotNode slot: Collect(slot.Address, symbols); break;
         }
     }
 
-    private static Block ReplaceBlock(Block block, Symbol oldSymbol, Symbol replacement)
-        => block with { Nodes = block.Nodes.Select(n => Replace(n, oldSymbol, replacement)).ToImmutableArray() };
+    private static BlockNode ReplaceBlock(BlockNode blockNode, Symbol oldSymbol, Symbol replacement)
+        => blockNode with { Nodes = blockNode.Nodes.Select(n => Replace(n, oldSymbol, replacement)).ToImmutableArray() };
 
     private static Node Replace(Node node, Symbol oldSymbol, Symbol replacement)
         => node switch
         {
-            Function function => function with
+            FunctionNode function => function with
             {
                 Symbol = SameSymbol(function.Symbol, oldSymbol) ? replacement : function.Symbol,
                 Body = ReplaceBlock(function.Body, oldSymbol, replacement)
             },
-            Identifier id when SameSymbol(id.Symbol, oldSymbol) => id with
+            IdentifierNode id when SameSymbol(id.Symbol, oldSymbol) => id with
             {
                 Symbol = replacement
             },
-            VarDecl decl => decl with {
+            VarDeclNode decl => decl with {
                 Symbol = SameSymbol(decl.Symbol, oldSymbol) ? replacement : decl.Symbol,
                 Value = Replace(decl.Value, oldSymbol, replacement)
                 
             },
-            Assign assign => assign with
+            AssignNode assign => assign with
             {
                 Lhs = Replace(assign.Lhs, oldSymbol, replacement),
                 Rhs = Replace(assign.Rhs, oldSymbol, replacement)
             },
-            Condition condition => condition with
+            ConditionNode condition => condition with
             {
                 Lhs = Replace(condition.Lhs, oldSymbol, replacement),
                 Rhs = Replace(condition.Rhs, oldSymbol, replacement)
             },
-            BinaryOperation binary => binary with
+            BinaryOperationNode binary => binary with
             {
                 Lhs = Replace(binary.Lhs, oldSymbol, replacement),
                 Rhs = Replace(binary.Rhs, oldSymbol, replacement)
             },
-            IfStmt stmt => stmt with
+            IfStmtNode stmt => stmt with
             {
                 Condition = Replace(stmt.Condition, oldSymbol, replacement),
                 True = Replace(stmt.True, oldSymbol, replacement),
                 False = stmt.False == null ? null : Replace(stmt.False, oldSymbol, replacement)
             },
-            WhileStmt loop => loop with
+            WhileStmtNode loop => loop with
             {
                 Condition = loop.Condition == null ? null : Replace(loop.Condition, oldSymbol, replacement),
                 Body = ReplaceBlock(loop.Body, oldSymbol, replacement)
             },
-            LogicalNot logical => logical with
+            LogicalNotNode logical => logical with
             {
                 Value = Replace(logical.Value, oldSymbol, replacement)
             },
-            CallFunction call => call with
+            CallFunctionNode call => call with
             {
                 Result = call.Result is not null && SameSymbol(call.Result, oldSymbol) ? replacement : call.Result,
                 Node = call.Node == null ? null : Replace(call.Node, oldSymbol, replacement),
                 Arguments = call.Arguments.Select(a => Replace(a, oldSymbol, replacement)).ToImmutableArray()
             },
-            Return ret => ret with
+            ReturnNode ret => ret with
             {
                 Value = ret.Value == null ? null : Replace(ret.Value, oldSymbol, replacement)
             },
-            Goto go => go with
+            GotoNode go => go with
             {
                 Node = Replace(go.Node, oldSymbol, replacement)
             },
-            MemAddress address => address with
+            MemAddressNode address => address with
             {
                 Value = Replace(address.Value, oldSymbol, replacement)
             },
-            StackSlot slot => slot with
+            StackSlotNode slot => slot with
             {
                 Address = Replace(slot.Address, oldSymbol, replacement)
             },
-            Block nested => ReplaceBlock(nested, oldSymbol, replacement),
+            BlockNode nested => ReplaceBlock(nested, oldSymbol, replacement),
             _ => node
         };
 

@@ -10,33 +10,33 @@ namespace RevZ.Core.AST;
 // TODO: when C# 15 will be released use a union
 public abstract record Node;
 
-public record Block(SymbolTable SymbolTable, ImmutableArray<Node> Nodes) : Node;
-public record Function(Symbol Symbol, ImmutableArray<(TypeInfo, string)> Parameters, CallingConvention CallConv, Block Body) : Node;
+public record BlockNode(SymbolTable SymbolTable, ImmutableArray<Node> Nodes) : Node;
+public record FunctionNode(Symbol Symbol, ImmutableArray<(TypeInfo, string)> Parameters, CallingConvention CallConv, BlockNode Body) : Node;
 
-public record Identifier(Symbol Symbol) : Node;
-public record Condition(IR.Comparison.Operand Op, Node Lhs, Node Rhs) : Node;
-public record BinaryOperation(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs) : Node;
-public record VarDecl(Symbol Symbol, bool Constant, Node Value) : Node;
-public record Assign(Node Lhs, Node Rhs) : Node;
-public record IfStmt(Node Condition, Node True, Node? False) : Node;
+public record IdentifierNode(Symbol Symbol) : Node;
+public record ConditionNode(IR.Comparison.Operand Op, Node Lhs, Node Rhs) : Node;
+public record BinaryOperationNode(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs) : Node;
+public record VarDeclNode(Symbol Symbol, bool Constant, Node Value) : Node;
+public record AssignNode(Node Lhs, Node Rhs) : Node;
+public record IfStmtNode(Node Condition, Node True, Node? False) : Node;
 // A null condition represents an infinite loop (`while (1)`).
-public record WhileStmt(Node? Condition, Block Body) : Node;
-public record BreakStmt : Node;
-public record LogicalNot(Node Value) : Node;
+public record WhileStmtNode(Node? Condition, BlockNode Body) : Node;
+public record BreakStmtNode : Node;
+public record LogicalNotNode(Node Value) : Node;
 
-public record CallFunction(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node;
+public record CallFunctionNode(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node;
 
-public record Return(Node? Value) : Node;
-public record Unreachable : Node;
+public record ReturnNode(Node? Value) : Node;
+public record UnreachableNode : Node;
 
-public record Label(Symbol Symbol) : Node;
-public record Goto(Node Node) : Node;
+public record LabelNode(Symbol Symbol) : Node;
+public record GotoNode(Node Node) : Node;
 
-public record MemAddress(Node Value) : Node;
-public record SegmentMemory(Node Address, string Segment) : Node;
+public record MemAddressNode(Node Value) : Node;
+public record SegmentMemoryNode(Node Address, string Segment) : Node;
 // A stack slot is represented as a named storage location in the source
 // output. It is distinct from a pointer value that happens to point to it.
-public record StackSlot(Node Address) : Node
+public record StackSlotNode(Node Address) : Node
 {
     public static bool IsAddress(Node address)
         => TryGetOffset(address, out _);
@@ -58,7 +58,7 @@ public record StackSlot(Node Address) : Node
         name = string.Empty;
         index = null!;
 
-        if (address is not BinaryOperation
+        if (address is not BinaryOperationNode
             {
                 Op: var op,
                 Lhs: var prefix,
@@ -76,7 +76,7 @@ public record StackSlot(Node Address) : Node
             ? unchecked(-displacement)
             : displacement;
         return TryGetName(
-            new BinaryOperation(
+            new BinaryOperationNode(
                 RevZ.Core.IR.BinaryOperation.Operator.Add,
                 baseAddress,
                 new NumberLiteral(stackDisplacement)),
@@ -85,20 +85,14 @@ public record StackSlot(Node Address) : Node
 
     private static bool TryGetOffset(Node address, out long offset)
     {
-        if (address is Identifier { Symbol.Name: var baseName }
+        if (address is IdentifierNode { Symbol.Name: var baseName }
             && IsStackBase(baseName))
         {
             offset = 0;
             return true;
         }
 
-        if (address is not BinaryOperation
-            {
-                Op: var op,
-                Lhs: Identifier { Symbol.Name: var binaryBaseName },
-                Rhs: NumberLiteral { Number: var displacement }
-            }
-            || !IsStackBase(binaryBaseName)
+        if (address is not BinaryOperationNode { Op: var op, Lhs: var lhs, Rhs: var rhs }
             || (op != RevZ.Core.IR.BinaryOperation.Operator.Add
                 && op != RevZ.Core.IR.BinaryOperation.Operator.Sub))
         {
@@ -106,25 +100,40 @@ public record StackSlot(Node Address) : Node
             return false;
         }
 
-        offset = op == RevZ.Core.IR.BinaryOperation.Operator.Sub
-            ? unchecked(-displacement)
-            : displacement;
-        return true;
+        if (rhs is NumberLiteral { Number: var displacement }
+            && TryGetOffset(lhs, out var baseOffset))
+        {
+            offset = op == RevZ.Core.IR.BinaryOperation.Operator.Sub
+                ? unchecked(baseOffset - displacement)
+                : unchecked(baseOffset + displacement);
+            return true;
+        }
+
+        if (op == RevZ.Core.IR.BinaryOperation.Operator.Add
+            && lhs is NumberLiteral { Number: var prefix }
+            && TryGetOffset(rhs, out var suffixOffset))
+        {
+            offset = unchecked(prefix + suffixOffset);
+            return true;
+        }
+
+        offset = 0;
+        return false;
     }
 
     private static bool TryGetStackBaseAndIndex(
         Node address,
-        out Identifier baseAddress,
+        out IdentifierNode baseAddress,
         out Node index)
     {
-        if (address is Identifier identifier && IsStackBase(identifier.Symbol.Name))
+        if (address is IdentifierNode identifier && IsStackBase(identifier.Symbol.Name))
         {
             baseAddress = identifier;
             index = new NumberLiteral(0);
             return true;
         }
 
-        if (address is not BinaryOperation
+        if (address is not BinaryOperationNode
             {
                 Op: var op,
                 Lhs: var lhs,
@@ -143,15 +152,15 @@ public record StackSlot(Node Address) : Node
             index = lhsIndex is NumberLiteral { Number: 0 }
                 ? op == RevZ.Core.IR.BinaryOperation.Operator.Add
                     ? rhs
-                    : new BinaryOperation(op, lhsIndex, rhs)
-                : new BinaryOperation(op, lhsIndex, rhs);
+                    : new BinaryOperationNode(op, lhsIndex, rhs)
+                : new BinaryOperationNode(op, lhsIndex, rhs);
             return true;
         }
 
         if (op == RevZ.Core.IR.BinaryOperation.Operator.Add
             && TryGetStackBaseAndIndex(rhs, out baseAddress, out var rhsIndex))
         {
-            index = rhsIndex is NumberLiteral { Number: 0 } ? lhs : new BinaryOperation(op, lhs, rhsIndex);
+            index = rhsIndex is NumberLiteral { Number: 0 } ? lhs : new BinaryOperationNode(op, lhs, rhsIndex);
             return true;
         }
 
@@ -164,12 +173,13 @@ public record StackSlot(Node Address) : Node
         => node switch
         {
             NumberLiteral => false,
-            BinaryOperation v => ContainsDynamicTerm(v.Lhs) || ContainsDynamicTerm(v.Rhs),
+            BinaryOperationNode v => ContainsDynamicTerm(v.Lhs) || ContainsDynamicTerm(v.Rhs),
             _ => true,
         };
 
     private static bool IsStackBase(string name)
         => name is "rsp" or "rbp"
+            || name.StartsWith("stack_", StringComparison.Ordinal)
             || name.StartsWith("rsp_", StringComparison.Ordinal)
             || name.StartsWith("rbp_", StringComparison.Ordinal)
             || name.StartsWith("phi_rsp", StringComparison.Ordinal)
@@ -193,11 +203,11 @@ public class Ast(SymbolTable syms)
     public SymbolTable RootSyms = syms;
     public List<Node> RootNodes = [];
 
-    public Function? GetFunctionNode(string name)
+    public FunctionNode? GetFunctionNode(string name)
     {
-        var node = RootNodes.Find(n => n is Function && ((Function)n).Symbol.Name == name);
+        var node = RootNodes.Find(n => n is FunctionNode && ((FunctionNode)n).Symbol.Name == name);
         if (node != null)
-            return (Function)node;
+            return (FunctionNode)node;
         else
             return null;
     }
@@ -221,12 +231,12 @@ public class Ast(SymbolTable syms)
 
         switch (n)
         {
-            case Block v:
+            case BlockNode v:
                 PrintIndent($"|> nodes {v.Nodes.Length}", i);
                 foreach (var bn in v.Nodes)
                     PrintNode(bn, i);
                 break;
-            case Function v:
+            case FunctionNode v:
                 PrintIndent($"|> name: {v.Symbol.Name}", i);
                 PrintIndent($"|  type: {v.Symbol.Type}", i);
                 PrintIndent($"|  parameters {v.Parameters.Length}: {string.Join(", ", v.Parameters.Select(p => $"{p.Item1} {p.Item2}"))}", i);
@@ -234,19 +244,19 @@ public class Ast(SymbolTable syms)
                 PrintNode(v.Body, i);
                 break;
 
-            case Identifier v:
+            case IdentifierNode v:
                 PrintIndent($"|> name: {v.Symbol.Name}", i);
                 PrintIndent($"|  type: {v.Symbol.Type}", i);
                 break;
 
-            case Condition v:
+            case ConditionNode v:
                 PrintIndent($"|> operator: {v.Op}", i);
                 PrintIndent("|  LHS:", i);
                 PrintNode(v.Lhs, i);
                 PrintIndent("|  RHS:", i);
                 PrintNode(v.Rhs, i);
                 break;
-            case BinaryOperation v:
+            case BinaryOperationNode v:
                 PrintIndent($"|> operator: {v.Op}", i);
                 PrintIndent("|  LHS:", i);
                 PrintNode(v.Lhs, i);
@@ -254,21 +264,21 @@ public class Ast(SymbolTable syms)
                 PrintNode(v.Rhs, i);
                 break;
 
-            case VarDecl v:
+            case VarDeclNode v:
                 PrintIndent($"|> costant: {v.Constant}", i);
                 PrintIndent($"|  name: {v.Symbol.Name}", i);
                 PrintIndent($"|  type: {v.Symbol.Type}", i);
                 PrintIndent("|  Value:", i);
                 PrintNode(v.Value, i);
                 break;
-            case Assign v:
+            case AssignNode v:
                 PrintIndent("|> LHS:", i);
                 PrintNode(v.Lhs, i);
                 PrintIndent("|  RHS:", i);
                 PrintNode(v.Rhs, i);
                 break;
 
-            case IfStmt v:
+            case IfStmtNode v:
                 PrintIndent("|> condition:", i);
                 PrintNode(v.Condition, i);
                 PrintIndent("|  true branch:", i);
@@ -280,7 +290,7 @@ public class Ast(SymbolTable syms)
                 }
                 break;
 
-            case WhileStmt v:
+            case WhileStmtNode v:
                 if (v.Condition != null)
                 {
                     PrintIndent("|> condition:", i);
@@ -294,16 +304,16 @@ public class Ast(SymbolTable syms)
                 PrintNode(v.Body, i);
                 break;
 
-            case BreakStmt:
+            case BreakStmtNode:
                 PrintIndent("|> break", i);
                 break;
 
-            case LogicalNot v:
+            case LogicalNotNode v:
                 PrintIndent("|> logical not:", i);
                 PrintNode(v.Value, i);
                 break;
 
-            case CallFunction v:
+            case CallFunctionNode v:
                 if (v.Symbol != null)
                 {
                     PrintIndent($"|> target name: {v.Symbol.Name}", i);
@@ -314,24 +324,24 @@ public class Ast(SymbolTable syms)
                     PrintNode(v.Node!, i);
                 }
                 break;
-            case Return v:
+            case ReturnNode v:
                 if (v.Value != null)
                 {
                     PrintIndent("|> value:", i);
                     PrintNode(v.Value, i);
                 }
                 break;
-            case Unreachable:
+            case UnreachableNode:
                 break;
 
-            case Label v:
+            case LabelNode v:
                 PrintIndent($"|> name: {v.Symbol.Name}", i);
                 break;
-            case Goto v:
+            case GotoNode v:
                 PrintNode(v.Node, i);
                 break;
 
-            case MemAddress v:
+            case MemAddressNode v:
                 PrintNode(v.Value, i);
                 break;
 

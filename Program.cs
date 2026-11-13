@@ -58,7 +58,7 @@ sealed class Program
                 var types = decompiler.File.Architecture == ElfArch.x64
                     ? CTypes.IntTypesX64
                     : CTypes.IntTypesX86;
-                foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.Function>())
+                foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.FunctionNode>())
                 {
                     var builder = new SourceCodeBuilder
                     {
