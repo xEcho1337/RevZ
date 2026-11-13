@@ -299,8 +299,13 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             : ((unchecked((ulong)raw) >> shift) | (unchecked((ulong)raw) << (bits - shift))) & mask;
 
         WriteRegister(dest, CreateConstValue(false, destination.Size, unchecked((long)rotated)), (ulong)instr.Address);
-        _lastOverflow = CreateConstValue(false, TypeInfo.Bit8,
-            shift == 1 ? (long)(((rotated >> (bits - 1)) ^ (rotated >> (bits - 2))) & 1) : 0);
+        // For ROR, OF is defined only for a one-bit rotate. For every other
+        // count Intel and AMD leave it undefined; do not manufacture a zero
+        // that can later force a SETO/Jcc path.
+        _lastOverflow = shift == 1
+            ? CreateConstValue(false, TypeInfo.Bit8,
+                (long)(((rotated >> (bits - 1)) ^ (rotated >> (bits - 2))) & 1))
+            : null;
         _lastComparison = null;
         _lastCarry = shift == 0 ? _lastCarry : CreateConstValue(false, TypeInfo.Bit8, (long)(rotated >> (bits - 1)));
     }
@@ -377,6 +382,13 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                     ? BitOperations.LeadingZeroCount(value) - (64 - bits)
                     : BitOperations.TrailingZeroCount(value);
                 result = CreateConstValue(false, destination.Size, index);
+            }
+            else
+            {
+                // BSF/BSR set ZF when the source is zero, but leave the
+                // destination undefined. Keeping the old value here makes
+                // the decompiler accidentally select one CPU-specific path.
+                result = UnknownRegister(dest);
             }
         }
 
