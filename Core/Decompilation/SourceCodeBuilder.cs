@@ -145,37 +145,16 @@ public class SourceCodeBuilder
                 Write($"{(v.Constant ? "const " : "")}{Stringify(v.Symbol.Type)} {v.Symbol.Name} = ", i);
                 if (v.Symbol.Type is PointerType && IsStackAddressValue(v.Value))
                     Write("&", 0);
-                
-                // Simplifies x = x + y or x = y + x
-                if (v.Value is BinaryOperationNode opNode) 
-                {
-                    // x = x + y => x += y
-                    if (opNode.Lhs.ToString().Equals(v.Symbol.Name))
-                    {
-                        Write($" {BinaryOperation.GetOpChars(opNode.Op)}= ", 0);
-                        Print(opNode.Rhs, i, true);
-                    }
-                    // x = y + x => x += y
-                    else if (opNode.Rhs.ToString().Equals(v.Symbol.Name))
-                    {
-                        Write($" {BinaryOperation.GetOpChars(opNode.Op)}= ", 0);
-                        Print(opNode.Lhs, i, true);
-                    }
-                    else
-                    {
-                        Print(v.Value, i, true);
-                    }
-                }
-                else
-                {
-                    Print(v.Value, i, true);
-                }
-                WriteLine(';', 0);   
+                Print(v.Value, i, true);
+                WriteLine(';', 0);
                 break;
             case AssignNode v:
                 Print(v.Lhs, i, false);
-                Write(" = ", 0);
-                Print(v.Rhs, i, true);
+                if (!TryPrintCompoundAssignment(v.Lhs, v.Rhs, i))
+                {
+                    Write(" = ", 0);
+                    Print(v.Rhs, i, true);
+                }
                 WriteLine(";", 0);
                 break;
 
@@ -367,6 +346,58 @@ public class SourceCodeBuilder
                 throw new NotImplementedException($"{node.GetType().Name}");
         }
     }
+
+    /// <summary>
+    /// Prints <c>target op= value</c> when the assigned value is
+    /// <c>target op value</c>, or a commutative reordering of it, and returns
+    /// whether it printed the compound form.
+    /// </summary>
+    private bool TryPrintCompoundAssignment(Node target, Node value, int indent)
+    {
+        if (value is not BinaryOperationNode operation)
+            return false;
+
+        Node? operand;
+        if (IsSameStorage(target, operation.Lhs))
+            operand = operation.Rhs;
+        else if (IsCommutative(operation.Op) && IsSameStorage(target, operation.Rhs))
+            operand = operation.Lhs;
+        else
+            return false;
+
+        Write($" {BinaryOperation.GetOpChars(operation.Op)}= ", 0);
+        Print(operand, indent, true);
+        return true;
+    }
+
+    private static bool IsSameStorage(Node a, Node b)
+        => TryGetStorageName(a, out var aName)
+            && TryGetStorageName(b, out var bName)
+            && aName == bName;
+
+    private static bool TryGetStorageName(Node node, out string name)
+    {
+        switch (node)
+        {
+            case IdentifierNode identifier:
+                name = identifier.Symbol.Name;
+                return true;
+            case StackSlotNode slot when StackSlotNode.TryGetName(slot.Address, out name):
+                return true;
+            default:
+                name = string.Empty;
+                return false;
+        }
+    }
+
+    // Only these operators can be reordered when the assigned storage is the
+    // right operand (for example x = y + x => x += y).
+    private static bool IsCommutative(BinaryOperation.Operator op)
+        => op is BinaryOperation.Operator.Add
+            or BinaryOperation.Operator.Mul
+            or BinaryOperation.Operator.And
+            or BinaryOperation.Operator.Or
+            or BinaryOperation.Operator.Xor;
 
     private void PrintBinaryOperand(
         Node node,
