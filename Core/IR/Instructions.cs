@@ -31,13 +31,14 @@ public abstract class Instruction(Value[] operands, bool hasSideEffects = false)
         _ = UpdateOperandGetIndex(oldValue, newValue);
     }
     
+    // TODO: Move this into it's own code builder
     public sealed override string ToString()
         => this switch
         {
             Phi v => $"{v.Result.Type} {v.Result} = PHI({string.Join(", ", v.Inputs)})",
             Copy v => $"{v.Result.Type} {v.Result} = {v.Src}",
             Load v => $"{v.Result.Type} {v.Result} = LOAD({v.Address})",
-            Store v => $"{v.Address} = STORE({v.Data})",
+            Store v => $"STORE({v.Address}, {v.Data})",
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.Lhs} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.Rhs})",
@@ -83,8 +84,6 @@ public class Copy(NamedValue result, Value src) : InstructionValue(result, [src]
     public Value Src => Operands[0];
 }
 
-// Loads are pure for the purposes of decompilation. A volatile-memory model can
-// be added later if a target needs reads with observable side effects.
 public class Load(NamedValue result, Value address) : InstructionValue(result, [address])
 {
     public Value Address => Operands[0];
@@ -136,11 +135,10 @@ public class Comparison(NamedValue result, Value lhs, Value rhs, Comparison.Oper
             Operand.GreaterEqual => ">=",
             Operand.Less => "<",
             Operand.LessEqual => "<=",
+            _ => throw new ArgumentOutOfRangeException(nameof(op), op, null)
         };
 }
 
-// Not an InstructionValue: Result is nullable and unused by copy propagation.
-// Operand 0 is the target; arguments follow.
 public class Call(
     Value? result,
     OperatorTarget target,

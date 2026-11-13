@@ -22,12 +22,19 @@ sealed class InvalidEncodingException : Exception
     { }
 }
 
+// TODO: Abstract IR builder to support more architectures
 public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? callConvs = null) : IrBuilder
 {
     // TODO: when C# 15 will be released use a union
     private record LastComparison(Value Lhs, Value Rhs, ulong Address);
 
     public byte PointerSize { get; init; } = pointerSize;
+
+    private PointerType AddressType
+        => new(new IntType(false, PointerSize), PointerSize);
+
+    private static bool IsStackPointer(CapstoneX86Register register)
+        => register.Id is X86RegisterId.X86_REG_RSP or X86RegisterId.X86_REG_RBP;
     public ImmutableArray<CallingConvention> CallConvs { get; init; } = callConvs ?? CallingConventions.Conventions;
 
     private LastComparison? _lastComparison;
@@ -448,7 +455,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             var byteAddress = address;
             if (offset != 0)
             {
-                var indexed = CreateNamedValue("arith", new IntType(false, PointerSize));
+                var indexed = CreateNamedValue("arith", AddressType);
                 var displacement = CreateConstValue(false, PointerSize, offset);
                 Add(new BinaryOperation(BinaryOperation.Operator.Add, indexed, address, displacement),
                     [address, displacement], instructionAddress);
@@ -645,7 +652,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 }
             case 3:
                 {
-                    var v1 = CreateNamedValue("comp_mem", new IntType(false, PointerSize));
+                    var v1 = CreateNamedValue("comp_mem", AddressType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]),
                         [values[0], values[1]],
@@ -663,14 +670,14 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 }
             case 4:
                 {
-                    var v1 = CreateNamedValue("comp_mem", new IntType(false, PointerSize));
+                    var v1 = CreateNamedValue("comp_mem", AddressType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, v1, values[0], values[1]),
                         [values[0], values[1]],
                         addr
                     );
 
-                    var v2 = CreateNamedValue("comp_mem", new IntType(false, PointerSize));
+                    var v2 = CreateNamedValue("comp_mem", AddressType);
                     Add(
                         new BinaryOperation(BinaryOperation.Operator.Add, v2, v1, values[2]),
                         [v1, values[2]],
@@ -1394,15 +1401,23 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                 throw new InvalidEncodingException(instr);
         }
 
-        IntType type = new(src.Type == X86OperandType.Immediate, dest.Size);
         Value destValue;
         NamedValue resultValue;
         Value? flagResult = null;
+        TypeInfo type = new IntType(src.Type == X86OperandType.Immediate, dest.Size);
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
                     destValue = selfOperation ? srcValue : GetRegister(dest.Register, instr);
+                    // Stack-pointer updates are address arithmetic. Preserve the
+                    // pointer type so later stores and AST emission keep the
+                    // distinction between an address and an integer value.
+                    var isPointerArithmetic = op is BinaryOperation.Operator.Add or BinaryOperation.Operator.Sub
+                                              && (destValue.Type is PointerType || IsStackPointer(dest.Register));
+                    type = isPointerArithmetic
+                        ? AddressType
+                        : new IntType(src.Type == X86OperandType.Immediate, dest.Size);
                     resultValue = CreateNamedValue("arith", type);
 
                     Value produced = resultValue;

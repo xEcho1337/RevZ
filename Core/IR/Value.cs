@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RevZ.Core.IR.IRBuilder;
+using RevZ.Core.Utils;
 
 namespace RevZ.Core.IR;
 
@@ -47,4 +48,11 @@ public sealed record SegmentMemoryAddress(string Segment, long Displacement, Typ
 public sealed record InlineCallValue(Call Call, TypeInfo Type) : Value(Type)
 {
     public override string ToString() => $"CALL({Call})";
+}
+
+/// <summary>A string literal materialized as an IR pointer value.</summary>
+public sealed record StringLiteralValue(string Text, byte PointerSize)
+    : Value(new PointerType(new IntType(true, 1), PointerSize))
+{
+    public override string ToString() => $"STRING(\"{TextEscaper.StringLiteral(Text)}\")";
 }

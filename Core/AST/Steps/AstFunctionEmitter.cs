@@ -46,6 +46,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     ? new CallFunctionNode(symbolTable.Get(call.FunctionTarget.Name), null, arguments)
                     : new CallFunctionNode(null, Translate(symbolTable, call.Target), arguments);
 
+            case StringLiteralValue v:
+                return new StringLiteral(v.Text);
+
             case Const v:
                 switch (v.Type)
                 {
@@ -95,12 +98,30 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         }
     }
 
-    private Node TranslateArgument(SymbolTable syms, Value argument)
+    private Node TranslateArgument(SymbolTable syms, Value argument, List<Node>? declarations = null)
     {
         if (argument is Const { Immediate: >= 0 } constant
             && resolveString?.Invoke((ulong)constant.Immediate) is { } text)
         {
             return new StringLiteral(text);
+        }
+
+        if (argument is StringLiteralValue stringValue)
+        {
+            if (declarations == null)
+                return new StringLiteral(stringValue.Text);
+
+            var name = "text";
+            for (var suffix = 2; syms.Get(name) != null; suffix++)
+                name = $"text{suffix}";
+
+            var symbol = new Symbol(SymbolKind.Variable, name, stringValue.Type);
+            syms.Add(symbol);
+            declarations.Add(new VarDeclNode(
+                symbol,
+                true,
+                new StringLiteral(stringValue.Text)));
+            return new IdentifierNode(symbol);
         }
 
         return Translate(syms, argument);
@@ -180,8 +201,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                 }
             case Call v:
                 {
+                    var declarations = new List<Node>();
                     var arguments = v.Arguments
-                        .Select(argument => TranslateArgument(symbolTable, argument))
+                        .Select(argument => TranslateArgument(symbolTable, argument, declarations))
                         .ToImmutableArray();
 
                     Symbol? result = null;
@@ -194,10 +216,15 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                             value.Type));
                     }
 
-                    if (v.FunctionTarget != null)
-                        return new CallFunctionNode(symbolTable.Get(v.FunctionTarget.Name), null, arguments, result);
+                    Node call = v.FunctionTarget != null
+                        ? new CallFunctionNode(symbolTable.Get(v.FunctionTarget.Name), null, arguments, result)
+                        : new CallFunctionNode(null, Translate(symbolTable, v.Target), arguments, result);
 
-                    return new CallFunctionNode(null, Translate(symbolTable, v.Target), arguments, result);
+                    if (declarations.Count == 0)
+                        return call;
+
+                    declarations.Add(call);
+                    return new BlockNode(symbolTable, declarations.ToImmutableArray());
                 }
             case IR.BinaryOperation v:
                 {
@@ -534,7 +561,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         if (loop.Infinite)
         {
             // Header instructions stay before the while so their symbols remain visible.
-            nodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+            AddTranslatedInstructions(nodes, syms, header.Instructions);
             bodyNodes.Add(Translate(syms, branch));
 
             if (header == func.Blocks[loop.Start])
@@ -555,7 +582,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             && header == func.Blocks[loop.Start]
             && header.Instructions.Count > 0)
         {
-            bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+            AddTranslatedInstructions(bodyNodes, syms, header.Instructions);
             VarDeclNode? loopInitializer = null;
             if (loop.Start == loop.End)
                 loopInitializer = AddSelfLoopCarriedUpdate(bodyNodes);
@@ -572,7 +599,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             return;
         }
 
-        nodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+        AddTranslatedInstructions(nodes, syms, header.Instructions);
 
         if (header == func.Blocks[loop.Start])
             EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
@@ -581,7 +608,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 
         // Re-evaluate the header at the end of the body.
         if (loop.ImplicitBackEdge != null)
-            bodyNodes.AddRange(header.Instructions.Select(instr => Translate(syms, instr.Item1)));
+            AddTranslatedInstructions(bodyNodes, syms, header.Instructions);
 
         nodes.Add(new WhileStmtNode(condition, new BlockNode(syms, bodyNodes.ToImmutableArray())));
 
@@ -839,7 +866,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 
         var loopSyms = new SymbolTable(syms);
         var bodyNodes = new List<Node>();
-        bodyNodes.AddRange(header.Instructions.Select(instr => Translate(loopSyms, instr.Item1)));
+        AddTranslatedInstructions(bodyNodes, loopSyms, header.Instructions);
 
         var allowed = new HashSet<BasicBlock>();
         for (var i = loop.Start + 1; i < loop.End; i++)
@@ -866,7 +893,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             condition,
             new BlockNode(loopSyms, branchNodes.ToImmutableArray()),
             null));
-        bodyNodes.AddRange(latch.Instructions.Select(instr => Translate(loopSyms, instr.Item1)));
+        AddTranslatedInstructions(bodyNodes, loopSyms, latch.Instructions);
 
         statement = new WhileStmtNode(null, new BlockNode(loopSyms, bodyNodes.ToImmutableArray()));
         return true;
@@ -897,7 +924,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         }
 
         var firstNode = nodes.Count;
-        nodes.AddRange(current.Instructions.Select(instr => Translate(syms, instr.Item1)));
+        AddTranslatedInstructions(nodes, syms, current.Instructions);
 
         var success = current.Terminator.Item1 switch
         {
@@ -1175,6 +1202,26 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         return true;
     }
 
+    private void AddTranslatedInstructions(
+        List<Node> nodes,
+        SymbolTable syms,
+        IEnumerable<(Instruction, ulong)> instructions)
+    {
+        foreach (var (instruction, _) in instructions)
+        {
+            var translated = Translate(syms, instruction);
+            if (translated is BlockNode { SymbolTable: var blockSymbols }
+                && ReferenceEquals(blockSymbols, syms))
+            {
+                nodes.AddRange(((BlockNode)translated).Nodes);
+            }
+            else
+            {
+                nodes.Add(translated);
+            }
+        }
+    }
+
     private void EmitBlock(
         SymbolTable syms,
         IR.Function func,
@@ -1187,7 +1234,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
     {
         var block = func.Blocks[blockIndex];
         nodes.Add(CreateLabel(syms, block));
-        nodes.AddRange(block.Instructions.Select(instr => Translate(syms, instr.Item1)));
+        AddTranslatedInstructions(nodes, syms, block.Instructions);
 
         // The latch falls through to the re-emitted header.
         if (ReferenceEquals(block, implicitBackEdge))
