@@ -5,6 +5,9 @@ namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class ConstantFolding
 {
+    private static bool IsLoopBlock(Function function, BasicBlock block)
+        => function.Loops.Any(loop => loop.Body.Contains(block));
+
     private static bool TryGetConstant(BinaryOperation operation, out long value)
     {
         if (operation.Lhs is Const lhs && operation.Rhs is Const rhs)
@@ -158,11 +161,12 @@ public static class ConstantFolding
                 // predicate that feeds a terminator lets the later CFG pass
                 // erase real paths from the recovered control flow, even when
                 // the current operands happen to be constants.
-                // Keep predicates in non-trivial functions as well. Folding
-                // every opaque check before AST construction can remove all
-                // alternate paths of a challenge and make a common sink look
-                // as if it had only one input (the old `sentient` regression).
-                if ((function.Loops.Count > 0 || function.Blocks.Count > 8)
+                // Loop-carried predicates must remain explicit until the loop
+                // is structured; otherwise the back edge can be folded using
+                // the wrong iteration value. Other provably constant branch
+                // predicates are safe to fold and let CFG/DCE remove the
+                // impossible path.
+                if (IsLoopBlock(function, block)
                     && instruction.Result.UsedBy.Any(user => user is CBranch))
                     continue;
 
