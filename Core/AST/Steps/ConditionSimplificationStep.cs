@@ -3,12 +3,15 @@ using System.Collections.Immutable;
 using System.Linq;
 using RevZ.Core.IR;
 
-namespace RevZ.Core.AST;
+namespace RevZ.Core.AST.Steps;
 
-public static class ConditionSimplification
+public sealed class ConditionSimplificationStep : IAstStep
 {
-    public static BlockNode Run(BlockNode blockNode)
-        => (BlockNode)SimplifyNode(blockNode);
+    public void Run(AstFunctionContext context)
+    {
+        // The outer block is always a BlockNode, so we can safely cast
+        context.Body = (BlockNode) SimplifyNode(context.Body);
+    }
 
     public static Node SimplifyCondition(Node condition)
     {
@@ -36,7 +39,7 @@ public static class ConditionSimplification
                 Condition = statement.Condition is null
                     ? null
                     : SimplifyCondition(statement.Condition),
-                Body = Run(statement.Body)
+                Body = (BlockNode) SimplifyNode(statement.Body)
             },
             _ => node
         };

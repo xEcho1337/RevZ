@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using RevZ.Core.AST;
+using RevZ.Core.AST.Steps;
 using RevZ.Core.IR;
 using RevZ.Core.Utils;
 using BinaryOperation = RevZ.Core.IR.BinaryOperation;
@@ -165,7 +166,7 @@ public class SourceCodeBuilder
                     && !EndsControlFlow(v.True))
                 {
                     Write("if (", i);
-                    Print(ConditionSimplification.SimplifyCondition(new LogicalNotNode(v.Condition)), i, true);
+                    Print(ConditionSimplificationStep.SimplifyCondition(new LogicalNotNode(v.Condition)), i, true);
                     Write(") ", 0);
                     PrintConditionalBody(v.False, i);
                     PrintBodyWithoutBraces(v.True, i);
@@ -183,8 +184,6 @@ public class SourceCodeBuilder
                     condition = new ConditionNode(sameCond.Op, binaryOp.Lhs, sameCond.Rhs);
                 }
 
-                condition = ConditionSimplification.SimplifyCondition(condition);
-                
                 Print(condition, i, true);
                 Write(") ", 0);
                 PrintConditionalBody(v.True, i);
