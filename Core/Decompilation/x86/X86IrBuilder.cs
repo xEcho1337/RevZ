@@ -1367,7 +1367,14 @@ public class X86IrBuilder(
             selected = takeCondition.Value ? sourceValue : oldValue;
         }
 
-        if (takeCondition != false)
+        if (takeCondition == false)
+        {
+            // In 64-bit mode a not-taken CMOV with a 32-bit destination still
+            // clears the upper half of the canonical register.
+            if (PointerSize == 8 && destinationRegister.Size == TypeInfo.Bit32)
+                WriteRegister(destinationRegister, oldValue, (ulong)instr.Address);
+        }
+        else
             WriteRegister(destinationRegister, selected, (ulong)instr.Address);
         _lastComparison = null;
         _lastOverflow = null;
