@@ -177,6 +177,10 @@ public class SourceCodeBuilder
                     Write(") ", 0);
                     PrintConditionalBody(v.False, i);
                     PrintBodyWithoutBraces(v.True, i);
+                    
+                    if (!inline && hasInstructionsAfter)
+                        WriteLine("", 0);
+                    
                     break;
                 }
 
