@@ -298,4 +298,15 @@ public class ElfFile
 
         return list.ToArray();
     }
+
+    public ElfFunction? FindEntryPoint()
+    {
+        return Functions.FirstOrDefault(function => function.Address == EntryPoint)
+               ?? Functions
+                   .Where(function => function.Address <= EntryPoint
+                                      && (function.Size == 0
+                                          || EntryPoint < function.Address + function.Size))
+                   .OrderByDescending(function => function.Address)
+                   .FirstOrDefault();
+    }
 }

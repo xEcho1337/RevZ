@@ -962,7 +962,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             pane.SetHexDocument(hexDocument);
         }
 
-        var entryFunction = FindEntryFunction(decompiler);
+        var entryFunction = decompiler.File.FindEntryPoint();
         if (entryFunction is not null)
         {
             foreach (var pane in _workspacePanes)
@@ -974,23 +974,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (FindFunctionNode(nodes, entryFunction.Name) is { } entryNode)
                 FunctionsTree.SelectedItem = entryNode;
         }
-    }
-
-    private static ElfFunction? FindEntryFunction(Decompiler decompiler)
-    {
-        var entryPoint = decompiler.File.EntryPoint;
-        var functions = decompiler.File.Functions
-            .ToArray();
-
-        Console.WriteLine($"Entry point: 0x{entryPoint:X8}");
-
-        return functions.FirstOrDefault(function => function.Address == entryPoint)
-            ?? functions
-                .Where(function => function.Address <= entryPoint
-                                    && (function.Size == 0
-                                        || entryPoint < function.Address + function.Size))
-                .OrderByDescending(function => function.Address)
-                .FirstOrDefault();
     }
 
     private static TreeNode? FindFunctionNode(IEnumerable<TreeNode> nodes, string name)

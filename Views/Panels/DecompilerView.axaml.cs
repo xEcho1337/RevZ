@@ -106,10 +106,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _decompiler.StackRenames.Clear();
         ClearTabs();
 
-        var defaultFunction = decompiler.File.Functions.FirstOrDefault(
-                                  f => f.Name == "main" && decompiler.Ast.GetFunctionNode(f.Name) is not null)
-                              ?? decompiler.File.Functions.FirstOrDefault(
-                                  f => decompiler.Ast.GetFunctionNode(f.Name) is not null);
+        var defaultFunction = decompiler.File.FindEntryPoint();
 
         if (defaultFunction is not null)
             ShowFunction(defaultFunction.Name);
