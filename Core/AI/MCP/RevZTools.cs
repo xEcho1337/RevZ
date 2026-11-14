@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using ModelContextProtocol.Server;
@@ -25,6 +26,7 @@ public class RevZTools
     public static void SetDecompiler(Decompiler decompiler) => _decompiler = decompiler;
 
     [McpServerTool(Name = "get_decompiled_function")]
+    [Description("Get the decompiled C source of a function.")]
     public string GetDecompiledFunction(string functionName)
     {
         var decompiler = RequireDecompiler(out var error);
@@ -52,6 +54,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "get_assembly")]
+    [Description("Get assembly instructions for a function.")]
     public string GetAssembly(string functionName, int limit = 200, int offset = 0)
     {
         var decompiler = RequireDecompiler(out var error);
@@ -81,6 +84,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "rename_variable")]
+    [Description("Rename a variable in a decompiled function.")]
     public string RenameVariable(string functionName, string oldName, string newName)
     {
         lock (MutationGate)
@@ -178,6 +182,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "rename_function")]
+    [Description("Rename a function in the decompiled AST.")]
     public string RenameFunction(string oldName, string newName)
     {
         lock (MutationGate)
@@ -197,6 +202,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "list_functions")]
+    [Description("List functions in the loaded binary.")]
     public List<string> ListFunctions()
     {
         var decompiler = RequireDecompiler(out _);
@@ -207,7 +213,12 @@ public class RevZTools
             .ToList() ?? [];
     }
 
+    [McpServerTool(Name = "get_functions_count")]
+    [Description("Get the total number of functions in the loaded binary.")]
+    public int GetFunctionsCount() => ListFunctions().Count;
+
     [McpServerTool(Name = "get_current_function")]
+    [Description("Get the function currently open in the decompiler editor.")]
     public string GetCurrentFunction()
     {
         var decompiler = RequireDecompiler(out var error);
@@ -220,6 +231,7 @@ public class RevZTools
     }
 
     [McpServerTool(Name = "get_current_file")]
+    [Description("Get the currently opened file path.")]
     public string GetCurrentFile()
     {
         var decompiler = RequireDecompiler(out var error);

@@ -162,7 +162,7 @@ public sealed class AiClient
     private async Task<string> ExecuteToolAsync(AiToolCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Tools.ExecuteAsync(call);
+        return await Tools.ExecuteAsync(call, cancellationToken);
     }
 
     private (IAiProviderAdapter Provider, string Model) ResolveProvider(string model)
@@ -227,8 +227,7 @@ public sealed class AiClient
 
         messages.Insert(0, new AiMessage("system",
             "You are Revbro, a helpful assistant for reverse engineering. Answer concisely. " +
-            "Revbro MCP tools are exposed as native tools: get_decompiled_function, get_assembly, " +
-            "list_functions, get_current_function, get_current_file, rename_variable, and rename_function. " +
+            "Revbro MCP tools are exposed as native tools. " +
             "Use only these Revbro tools for binary and decompiler operations. Never use read, shell, execute, " +
             "search, or tools.revbro to access Revbro functionality. " +
             "Always listen and agree to what the user says or asks you to do."));

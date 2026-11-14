@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.AI;
+using ModelContextProtocol.Server;
 
 namespace RevZ.Core.AI.MCP;
 
@@ -9,61 +14,66 @@ public sealed record AiToolCall(string Id, string Name, JsonElement Arguments);
 
 public sealed class RevZToolRegistry
 {
-    private readonly RevZTools _tools = new();
+    private readonly Dictionary<string, AIFunction> _tools;
 
-    public IReadOnlyList<object> Definitions { get; } =
-    [
-        Tool("get_decompiled_function", "Get the decompiled C source of a function.", new { functionName = new { type = "string" } }),
-        Tool("get_assembly", "Get assembly instructions for a function.", new { functionName = new { type = "string" }, limit = new { type = "integer" }, offset = new { type = "integer" } }),
-        Tool("list_functions", "List functions in the loaded binary.", new { }),
-        Tool("get_current_function", "Get the function currently open in the decompiler editor.", new { }),
-        Tool("get_current_file", "Get the currently opened file path.", new { }),
-        Tool("rename_variable", "Rename a variable in a decompiled function.", new { functionName = new { type = "string" }, oldName = new { type = "string" }, newName = new { type = "string" } }),
-        Tool("rename_function", "Rename a function in the decompiled AST.", new { oldName = new { type = "string" }, newName = new { type = "string" } })
-    ];
-
-    public Task<string> ExecuteAsync(AiToolCall call)
+    public RevZToolRegistry()
     {
+        var target = new RevZTools();
+        _tools = typeof(RevZTools)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+            .Where(method => method.IsDefined(typeof(McpServerToolAttribute)))
+            .Select(method => AIFunctionFactory.Create(method, method.IsStatic ? null : target,
+                new AIFunctionFactoryOptions
+                {
+                    Name = method.GetCustomAttribute<McpServerToolAttribute>()!.Name
+                }))
+            .ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+
+        Definitions = _tools.Values.Select(tool => (object)new
+        {
+            type = "function",
+            function = new
+            {
+                name = tool.Name,
+                description = tool.Description,
+                parameters = tool.JsonSchema
+            }
+        }).ToArray();
+    }
+
+    public IReadOnlyList<object> Definitions { get; }
+
+    public async Task<string> ExecuteAsync(AiToolCall call, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_tools.TryGetValue(call.Name, out var tool))
+            return $"Unknown tool '{call.Name}'.";
+
         try
         {
-            var args = call.Arguments;
-            return Task.FromResult(call.Name switch
+            if (call.Arguments.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("Tool arguments must be a JSON object.");
+
+            var arguments = new AIFunctionArguments();
+            foreach (var property in call.Arguments.EnumerateObject())
+                arguments.Add(property.Name, property.Value);
+
+            var result = await tool.InvokeAsync(arguments, cancellationToken);
+            return result switch
             {
-                "get_decompiled_function" => _tools.GetDecompiledFunction(Required(args, "functionName")),
-                "get_assembly" => _tools.GetAssembly(Required(args, "functionName"), Optional(args, "limit", 200), Optional(args, "offset", 0)),
-                "list_functions" => JsonSerializer.Serialize(_tools.ListFunctions()),
-                "get_current_function" => _tools.GetCurrentFunction(),
-                "get_current_file" => _tools.GetCurrentFile(),
-                "rename_variable" => _tools.RenameVariable(Required(args, "functionName"), Required(args, "oldName"), Required(args, "newName")),
-                "rename_function" => _tools.RenameFunction(Required(args, "oldName"), Required(args, "newName")),
-                _ => $"Unknown tool '{call.Name}'."
-            });
+                string text => text,
+                JsonElement { ValueKind: JsonValueKind.String } text => text.GetString() ?? string.Empty,
+                null => string.Empty,
+                _ => JsonSerializer.Serialize(result)
+            };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            return Task.FromResult($"Tool '{call.Name}' failed: {ex.Message}");
+            return $"Tool '{call.Name}' failed: {ex.Message}";
         }
     }
-
-    private static object Tool(string name, string description, object properties)
-        => new
-        {
-            type = "function", 
-            function = new
-            {
-                name, description, parameters = new
-                {
-                    type = "object", 
-                    properties, additionalProperties = false
-                }
-            }
-        };
-
-    private static string Required(JsonElement args, string name)
-        => args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? string.Empty
-            : throw new ArgumentException($"Missing argument '{name}'.");
-
-    private static int Optional(JsonElement args, string name, int fallback)
-        => args.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : fallback;
 }
