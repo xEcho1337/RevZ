@@ -46,11 +46,14 @@ public sealed class InlineAddressAliasesStep : IAstStep
             var isStaticAddressAlias = symbol is not null && IsStaticAddressAlias(value);
             var pointerAliasIsStoreAddress = symbol is { Type: PointerType }
                 && PointerAliasOnlyUsedAsStoreAddress(source, i + 1, symbol);
+            var staticPointerAlias = symbol is { Type: PointerType }
+                && isStaticAddressAlias
+                && !PointerAliasHasReassignment(source, i + 1, symbol);
             var canInlineAlias = symbol is { Type: PointerType }
-                ? pointerAliasIsStoreAddress
+                ? staticPointerAlias
+                    || pointerAliasIsStoreAddress
                     || references == 1
                     && IsInlineSafe(value)
-                    && !PointerAliasHasUnsafeUse(source, i + 1, symbol)
                 : isStaticAddressAlias || IsInlineSafe(value);
 
             if (canInlineAlias
@@ -101,55 +104,20 @@ public sealed class InlineAddressAliasesStep : IAstStep
         return true;
     }
 
+    private static bool PointerAliasHasReassignment(
+        IReadOnlyList<Node> nodes,
+        int start,
+        Symbol symbol)
+        => nodes.Skip(start).Any(node => node is AssignNode
+            {
+                Lhs: IdentifierNode { Symbol: var lhs }
+            } && ReferenceEquals(lhs, symbol));
+
     private static bool ContainsStoreAddressUse(Node node, Symbol symbol)
         => node switch
         {
             MemAddressNode address => AstNodeAnalysis.CountReferences(address.Value, symbol) != 0,
             SegmentMemoryNode memory => AstNodeAnalysis.CountReferences(memory.Address, symbol) != 0,
-            _ => false,
-        };
-
-    private static bool PointerAliasHasUnsafeUse(
-        IReadOnlyList<Node> nodes,
-        int start,
-        Symbol symbol)
-    {
-        for (var i = start; i < nodes.Count; i++)
-        {
-            var node = nodes[i];
-            if (AstNodeAnalysis.CountReferences(node, symbol) == 0)
-                continue;
-
-            switch (node)
-            {
-                case AssignNode assignment:
-                    if (AstNodeAnalysis.CountReferences(assignment.Lhs, symbol) != 0
-                        && !ContainsStoreAddressUse(assignment.Lhs, symbol))
-                        return true;
-                    if (ContainsMemoryRead(assignment.Rhs, symbol))
-                        return true;
-                    break;
-                case VarDeclNode declaration:
-                    if (ContainsMemoryRead(declaration.Value, symbol))
-                        return true;
-                    break;
-                default:
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool ContainsMemoryRead(Node node, Symbol symbol)
-        => node switch
-        {
-            MemAddressNode address => AstNodeAnalysis.CountReferences(address.Value, symbol) != 0,
-            SegmentMemoryNode memory => AstNodeAnalysis.CountReferences(memory.Address, symbol) != 0,
-            BinaryOperationNode operation => ContainsMemoryRead(operation.Lhs, symbol)
-                || ContainsMemoryRead(operation.Rhs, symbol),
-            ConditionNode condition => AstNodeAnalysis.CountReferences(condition, symbol) != 0,
-            LogicalNotNode logicalNot => ContainsMemoryRead(logicalNot.Value, symbol),
             _ => false,
         };
 

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -6,12 +5,6 @@ using System.Text;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
-/// <summary>
-/// Replaces a constant byte buffer which is passed to a call with an IR string
-/// literal. The rewrite is deliberately conservative: stores must describe a
-/// complete, printable, NUL-terminated string and no memory operation may
-/// observe the buffer while it is being built.
-/// </summary>
 public static class StringSimplifier
 {
     private sealed record StoreEntry(

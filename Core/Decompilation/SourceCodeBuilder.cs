@@ -90,7 +90,12 @@ public class SourceCodeBuilder
         }
     }
 
-    private void Print(Node node, int indent, bool inline)
+    private void Print(
+        Node node,
+        int indent,
+        bool inline,
+        bool hasInstructionsBefore = false,
+        bool hasInstructionsAfter = false)
     {
         var i = inline ? 0 : indent;
 
@@ -98,8 +103,7 @@ public class SourceCodeBuilder
         {
             case BlockNode v:
                 WriteLine('{', i);
-                foreach (var n in v.Nodes)
-                    Print(n, indent + 1, false);
+                PrintBlockNodes(v.Nodes, indent + 1);
                 WriteLine('}', i);
                 break;
             case FunctionNode v:
@@ -160,6 +164,9 @@ public class SourceCodeBuilder
                 break;
 
             case IfStmtNode v:
+                if (!inline && hasInstructionsBefore)
+                    WriteLine("", 0);
+
                 if (Settings.InvertConditionals
                     && v.False != null
                     && EndsControlFlow(v.False)
@@ -193,9 +200,15 @@ public class SourceCodeBuilder
                     Write("else ", i);
                     PrintConditionalBody(v.False, i);
                 }
+
+                if (!inline && hasInstructionsAfter)
+                    WriteLine("", 0);
+
                 break;
 
             case WhileStmtNode v:
+                if (!inline && hasInstructionsBefore)
+                    WriteLine("", 0);
                 Write("while (", i);
                 if (v.Condition != null)
                     Print(v.Condition, i, true);
@@ -203,9 +216,10 @@ public class SourceCodeBuilder
                     Write("1", 0);
                 Write(") ", 0);
                 WriteLine('{', 0);
-                foreach (var bodyNode in v.Body.Nodes)
-                    Print(bodyNode, i + 1, false);
+                PrintBlockNodes(v.Body.Nodes, i + 1);
                 WriteLine('}', i);
+                if (!inline && hasInstructionsAfter)
+                    WriteLine("", 0);
                 break;
 
             case BreakStmtNode:
@@ -242,6 +256,8 @@ public class SourceCodeBuilder
                     if (argIdx > 0)
                         Write(", ", 0);
 
+                    if (IsStackAddressValue(v.Arguments[argIdx]))
+                        Write("&", 0);
                     Print(v.Arguments[argIdx], i, true);
                 }
 
@@ -434,7 +450,36 @@ public class SourceCodeBuilder
         => node is StackSlotNode
             || StackSlotNode.IsAddress(node)
             || node is MemAddressNode { Value: var value }
-                && (value is StackSlotNode || StackSlotNode.IsAddress(value));
+                && (value is StackSlotNode
+                    || StackSlotNode.IsAddress(value)
+                    || StackSlotNode.TryGetName(value, out _)
+                    || StackSlotNode.TryGetIndexedName(value, out _, out _));
+
+    private void PrintBlockNodes(IReadOnlyList<Node> nodes, int indent)
+    {
+        var hasInstructionAfter = new bool[nodes.Count];
+        var seenInstruction = false;
+        for (var index = nodes.Count - 1; index >= 0; index--)
+        {
+            hasInstructionAfter[index] = seenInstruction;
+            seenInstruction |= IsInstructionForSpacing(nodes[index]);
+        }
+
+        var hasInstructionBefore = false;
+        for (var index = 0; index < nodes.Count; index++)
+        {
+            Print(nodes[index], indent, false, hasInstructionBefore, hasInstructionAfter[index]);
+            hasInstructionBefore |= IsInstructionForSpacing(nodes[index]);
+        }
+    }
+
+    private static bool IsInstructionForSpacing(Node node)
+        => node switch
+        {
+            LabelNode => false,
+            BlockNode block => block.Nodes.Any(IsInstructionForSpacing),
+            _ => true,
+        };
 
     private void PrintFunctionBody(BlockNode body, int indent)
     {
@@ -444,8 +489,7 @@ public class SourceCodeBuilder
         if (lastNode >= 0 && body.Nodes[lastNode] is ReturnNode { Value: null })
             lastNode--;
 
-        for (var index = 0; index <= lastNode; index++)
-            Print(body.Nodes[index], indent + 1, false);
+        PrintBlockNodes(body.Nodes[..(lastNode + 1)], indent + 1);
 
         WriteLine('}', indent);
     }
@@ -454,8 +498,7 @@ public class SourceCodeBuilder
     {
         if (node is BlockNode block)
         {
-            foreach (var child in block.Nodes)
-                Print(child, indent, false);
+            PrintBlockNodes(block.Nodes, indent);
             return;
         }
 
@@ -485,8 +528,7 @@ public class SourceCodeBuilder
         if (node is BlockNode block)
         {
             WriteLine("{", 0);
-            foreach (var child in block.Nodes)
-                Print(child, indent + 1, false);
+            PrintBlockNodes(block.Nodes, indent + 1);
             WriteLine("}", indent);
             return;
         }

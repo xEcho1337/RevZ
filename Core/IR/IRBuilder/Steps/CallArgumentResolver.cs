@@ -37,8 +37,10 @@ public class CallArgumentResolver(List<Function> functions, ImmutableArray<Calli
         // stronger bound than the set of registers that happen to be live at
         // the call site. In particular, a one-argument function such as
         // `out` must not receive every defined SysV argument register.
-        if (call.FunctionTarget is { Parameters.Length: var parameterCount })
+        if (call.FunctionTarget is { IsExternal: false, Parameters.Length: var parameterCount })
             count = Math.Min(count, parameterCount);
+        else if (call.FunctionTarget is { HasSignature: true } target && !target.IsVariadic)
+            count = Math.Min(count, target.Parameters.Length);
 
         var arguments = new Value[count];
 

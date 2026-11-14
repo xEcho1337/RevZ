@@ -83,11 +83,6 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     if (sym != null)
                         return new IdentifierNode(sym);
 
-                    // Values coming from an SSA back-edge (in particular memory
-                    // temporaries) can be encountered while emitting a structured
-                    // loop before the block that first assigns them.  Treat the
-                    // value like an initial register and install it in the current
-                    // scope so translation remains order-independent.
                     sym = new Symbol(SymbolKind.Variable, v.ToString(), v.Type);
                     symbolTable.Add(sym);
                     return new IdentifierNode(sym);

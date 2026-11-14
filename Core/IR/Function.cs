@@ -13,9 +13,12 @@ public class Function(string name, ulong startAddress)
 
     public string Name { get; } = name;
     public TypeInfo Type { get; } = new VoidType();
+    public TypeInfo ReturnType { get; set; } = new UnknownType(TypeInfo.Bit64);
     public ImmutableArray<(TypeInfo, string)> Parameters = [];
     public CallingConvention? CallConv;
-    public bool IsExternal { get; init; }
+    public bool IsExternal { get; set; }
+    public bool HasSignature { get; set; }
+    public bool IsVariadic { get; set; }
     public List<BasicBlock> Blocks { get; set; } = [];
     // TODO: remove
     public List<Value> Values { get; set; } = [];

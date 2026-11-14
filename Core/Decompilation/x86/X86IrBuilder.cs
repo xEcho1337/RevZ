@@ -529,11 +529,43 @@ public class X86IrBuilder(
         var low = CreateNamedValue("mul", new IntType(signed, operand.Size));
         Add(new BinaryOperation(BinaryOperation.Operator.Mul, low, rax, source), [rax, source], (ulong)instr.Address);
         WriteRegister(Registers.RAX with { Size = operand.Size }, low, (ulong)instr.Address);
-        _lastOverflow = TryGetConst(rax, out var lhs) && TryGetConst(source, out var rhs)
-            ? CreateConstValue(false, TypeInfo.Bit8, OverflowHigh(lhs, rhs, operand.Size, signed) ? 1 : 0)
-            : UnknownRegister(Registers.RAX);
-        WriteRegister(Registers.RDX with { Size = operand.Size }, UnknownRegister(Registers.RDX), (ulong)instr.Address);
+        if (TryGetConst(rax, out var lhs) && TryGetConst(source, out var rhs))
+        {
+            var bits = operand.Size * 8;
+            var left = ToMultiplyInteger(lhs, operand.Size, signed);
+            var right = ToMultiplyInteger(rhs, operand.Size, signed);
+            var product = left * right;
+            var high = product >> bits;
+
+            _lastOverflow = CreateConstValue(
+                false,
+                TypeInfo.Bit8,
+                OverflowHigh(lhs, rhs, operand.Size, signed) ? 1 : 0);
+            WriteRegister(
+                Registers.RDX with { Size = operand.Size },
+                CreateConstValue(signed, operand.Size, (long)high),
+                (ulong)instr.Address);
+        }
+        else
+        {
+            _lastOverflow = UnknownRegister(Registers.RAX);
+            WriteRegister(Registers.RDX with { Size = operand.Size }, UnknownRegister(Registers.RDX), (ulong)instr.Address);
+        }
         _lastComparison = null;
+    }
+
+    private static BigInteger ToMultiplyInteger(long value, byte size, bool signed)
+    {
+        var bits = size * 8;
+        var mask = bits >= 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var raw = unchecked((ulong)value) & mask;
+        if (!signed)
+            return new BigInteger(raw);
+
+        var sign = 1UL << (bits - 1);
+        return (raw & sign) == 0
+            ? new BigInteger(raw)
+            : new BigInteger(raw) - (BigInteger.One << bits);
     }
 
     private void ParseDiv(X86Instruction instr, bool signed)
@@ -1318,13 +1350,7 @@ public class X86IrBuilder(
             selected = takeCondition.Value ? sourceValue : oldValue;
         }
 
-        if (takeCondition == false
-            && UsesRyzenSemantics
-            && destinationRegister.Size < TypeInfo.Bit64)
-        {
-            WriteRegister(destinationRegister, oldValue, (ulong)instr.Address);
-        }
-        else if (takeCondition != false)
+        if (takeCondition != false)
             WriteRegister(destinationRegister, selected, (ulong)instr.Address);
         _lastComparison = null;
         _lastOverflow = null;

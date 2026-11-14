@@ -8,12 +8,9 @@ public static class AlgebraicSimplification
         {
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
-                // TODO: support more than just the AND operator
                 if (block.Instructions[i].Item1 is not BinaryOperation
-                    {
-                        Op: BinaryOperation.Operator.And
-                    } operation
-                    || !ReferenceEquals(operation.Lhs, operation.Rhs))
+                    { Op: BinaryOperation.Operator.And } operation
+                    || !IsIdentityAnd(operation))
                     continue;
 
                 // x & x is exactly x. Replace every consumer before removing
@@ -28,5 +25,26 @@ public static class AlgebraicSimplification
                 block.Instructions.RemoveAt(i);
             }
         }
+    }
+
+    private static bool IsIdentityAnd(BinaryOperation operation)
+    {
+        if (ReferenceEquals(operation.Lhs, operation.Rhs))
+            return true;
+
+        return IsFullWidthMask(operation.Lhs, operation.Rhs)
+            || IsFullWidthMask(operation.Rhs, operation.Lhs);
+    }
+
+    private static bool IsFullWidthMask(Value value, Value mask)
+    {
+        if (value.Type is not IntType { Size: var size }
+            || mask is not Const constant)
+            return false;
+
+        var bits = size * 8;
+        var expected = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var actual = unchecked((ulong)constant.Immediate);
+        return (actual & expected) == expected;
     }
 }

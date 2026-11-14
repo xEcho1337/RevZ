@@ -145,7 +145,7 @@ public class Call(
     FrozenDictionary<Register, Value> regs,
     FrozenSet<Register>? definedRegisters = null) : Instruction([target.Value], true)
 {
-    public Value? Result { get; } = result;
+    public Value? Result { get; set; } = result;
     public OperatorTarget Target { get; set; } = target;
     public FrozenDictionary<Register, Value> Regs { get; } = regs;
     public FrozenSet<Register> DefinedRegisters { get; } = definedRegisters ?? [];

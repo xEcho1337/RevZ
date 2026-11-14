@@ -53,6 +53,9 @@ public class FunctionResolver(List<Function> functions, ImmutableArray<CallingCo
             var res = FindCallConv(func);
             func.CallConv = res.Item1;
 
+            if (func.HasSignature)
+                continue;
+
             // TODO: create params in the right way. This is just a test
             var parameters = new (TypeInfo, string)[res.Item2];
             for (var i = 0; i < res.Item2; i++)

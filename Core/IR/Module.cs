@@ -31,6 +31,8 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         new ControlFlowGraphBuilder(_functions).Run();
         Console.WriteLine($"[IR] Control-flow graph completed in {phase.Elapsed.TotalSeconds:F3}s");
 
+        CallResultTypeResolver.Run(_functions);
+
         SelfLoopPhiRepair.Run(_functions);
 
         phase.Restart();

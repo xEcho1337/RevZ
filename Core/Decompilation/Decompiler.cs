@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using RevZ.Config;
@@ -270,6 +272,17 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
     private void ResolveCallTargets(Module mod)
     {
         var names = new Dictionary<ulong, string>();
+        var externalSignatures = File.GotFunctions
+            .GroupBy(function => function.Name, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Signature, StringComparer.Ordinal);
+        externalSignatures["memset"] = externalSignatures.GetValueOrDefault("memset")
+            ?? "void *memset(void *, int, size_t);";
+        externalSignatures["fgets"] = externalSignatures.GetValueOrDefault("fgets")
+            ?? "char *fgets(char *, int, FILE *);";
+        externalSignatures["__stack_chk_fail"] = externalSignatures.GetValueOrDefault("__stack_chk_fail")
+            ?? "void __stack_chk_fail(void);";
+        externalSignatures["strcmp"] = externalSignatures.GetValueOrDefault("strcmp")
+            ?? "int strcmp(const char *, const char *);";
 
         foreach (var function in File.Functions)
             names.TryAdd(function.Address, function.Name);
@@ -282,7 +295,16 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
 
         var externalFunctions = new Dictionary<ulong, IR.Function>();
         foreach (var function in mod.Functions)
+        {
+            if (IsPltFunction(function.StartAddress))
+            {
+                function.IsExternal = true;
+                if (externalSignatures.TryGetValue(function.Name, out var signature))
+                    ConfigureExternalFunction(function, signature);
+            }
+
             externalFunctions[function.StartAddress] = function;
+        }
 
         foreach (var function in mod.Functions.ToArray())
         {
@@ -306,9 +328,16 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                     if (!externalFunctions.TryGetValue(address.Value, out var external))
                     {
                         external = new IR.Function(name, address.Value) { IsExternal = true };
+                        if (externalSignatures.TryGetValue(name, out var signature))
+                            ConfigureExternalFunction(external, signature);
                         mod.Add(external);
                         externalFunctions[address.Value] = external;
                     }
+
+                    if (!external.IsExternal
+                        && externalSignatures.TryGetValue(name, out var internalSignature)
+                        && internalSignature is not null)
+                        ConfigureFunctionSignature(external, internalSignature, false);
 
                     call.FunctionTarget = external;
                 }
@@ -332,5 +361,111 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                 }
             }
         }
+    }
+
+    private bool IsPltFunction(ulong address)
+    {
+        var function = File.Functions.FirstOrDefault(candidate => candidate.Address == address);
+        if (function is null || function.SectionIndex >= File.Sections.Count)
+            return false;
+
+        var sectionName = File.Sections[function.SectionIndex].Name;
+        return sectionName is ".plt" or ".plt.sec";
+    }
+
+    private void ConfigureExternalFunction(IR.Function function, string? signature)
+    {
+        if (signature is null || !TryParseExternalSignature(signature, out var returnType, out var parameters, out var variadic))
+            return;
+
+        ConfigureFunctionSignature(function, returnType, parameters, variadic, true);
+    }
+
+    private void ConfigureFunctionSignature(IR.Function function, string signature, bool external)
+    {
+        if (!TryParseExternalSignature(signature, out var returnType, out var parameters, out var variadic))
+            return;
+
+        ConfigureFunctionSignature(function, returnType, parameters, variadic, external);
+    }
+
+    private static void ConfigureFunctionSignature(
+        IR.Function function,
+        TypeInfo returnType,
+        ImmutableArray<(TypeInfo, string)> parameters,
+        bool variadic,
+        bool external)
+    {
+        function.IsExternal |= external;
+        function.ReturnType = returnType;
+        function.Parameters = parameters;
+        function.IsVariadic = variadic;
+        function.HasSignature = true;
+    }
+
+    private bool TryParseExternalSignature(
+        string signature,
+        out TypeInfo returnType,
+        out ImmutableArray<(TypeInfo, string)> parameters,
+        out bool variadic)
+    {
+        returnType = new UnknownType((byte)(File.Architecture == ElfArch.x64 ? 8 : 4));
+        parameters = [];
+        variadic = false;
+
+        var match = Regex.Match(signature, @"^(?<return>.*?)\b[A-Za-z_]\w*\s*\((?<parameters>.*)\)\s*;?$");
+        if (!match.Success)
+            return false;
+
+        returnType = ParseCType(match.Groups["return"].Value);
+        var parameterText = match.Groups["parameters"].Value.Trim();
+        if (parameterText.Length == 0 || parameterText == "void")
+            return true;
+
+        var parsed = new List<(TypeInfo, string)>();
+        foreach (var rawParameter in parameterText.Split(','))
+        {
+            var parameter = rawParameter.Trim();
+            if (parameter == "...")
+            {
+                variadic = true;
+                continue;
+            }
+
+            parsed.Add((ParseCType(parameter), $"param{parsed.Count}"));
+        }
+
+        parameters = parsed.ToImmutableArray();
+        return true;
+    }
+
+    private TypeInfo ParseCType(string text)
+    {
+        var normalized = Regex.Replace(text, @"\b(const|volatile|restrict|__restrict)\b", "")
+            .Replace(" ", string.Empty)
+            .Trim();
+        var pointer = normalized.Contains('*');
+        var baseName = normalized.Replace("*", string.Empty, StringComparison.Ordinal);
+        var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
+
+        TypeInfo type = baseName switch
+        {
+            "void" => new VoidType(),
+            "char" or "signedchar" => new IntType(true, TypeInfo.Bit8),
+            "unsignedchar" => new IntType(false, TypeInfo.Bit8),
+            "short" or "signedshort" => new IntType(true, TypeInfo.Bit16),
+            "unsignedshort" => new IntType(false, TypeInfo.Bit16),
+            "int" or "signed" or "signedint" => new IntType(true, TypeInfo.Bit32),
+            "unsigned" or "unsignedint" => new IntType(false, TypeInfo.Bit32),
+            "long" or "signedlong" or "longlong" or "signedlonglong"
+                => new IntType(true, pointerSize),
+            "unsignedlong" or "unsignedlonglong" or "size_t" or "ssize_t" or "ptrdiff_t"
+                => new IntType(false, pointerSize),
+            _ => new UnknownType(pointerSize),
+        };
+
+        return pointer
+            ? new PointerType(type is VoidType ? new UnknownType(1) : type, pointerSize)
+            : type;
     }
 }
