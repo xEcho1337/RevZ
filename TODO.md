@@ -19,3 +19,7 @@ The listed items are from most important to least important. The first items in 
 - [ ] Graph view
 - [ ] Sorting for function list
 - [ ] Folders inside sections for functions
+- [ ] Prompt for analysis options when opening a file:
+  - [ ] Decompile all functions immediately or only when opening a function
+  - [ ] Treat every `sub rsp, const` as a function start
+  - [ ] Treat every `endbr64` as a function start

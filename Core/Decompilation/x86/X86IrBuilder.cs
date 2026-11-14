@@ -141,13 +141,9 @@ public class X86IrBuilder(
     }
 
     private Value UnknownRegister(Register register)
-        // An unknown value produced by an instruction is an SSA definition,
-        // not an unresolved function input. Using an InitialRegisterValue here
-        // makes the calling-convention pass mistake clobbered registers (for
-        // example MUL's RDX or a callee-saved PUSH) for parameters.
         => CreateNamedValue($"unknown_{register.Name}", new UnknownType(TypeInfo.Bit64));
 
-    private void SetConditionCode(X86Instruction instr, X86InstructionId id, Register destination)
+    private void SetConditionCode(X86Instruction instr, X86InstructionId id, X86Operand destination)
     {
         Value result;
         if (id == X86InstructionId.X86_INS_SETO && _lastOverflow is { } overflow)
@@ -168,14 +164,34 @@ public class X86IrBuilder(
             };
             result = condition.HasValue
                 ? CreateConstValue(false, TypeInfo.Bit8, condition.Value ? 1 : 0)
-                : UnknownRegister(destination);
+                : CreateNamedValue("setcc", new IntType(false, TypeInfo.Bit8));
         }
         else
         {
-            result = UnknownRegister(destination);
+            result = CreateNamedValue("setcc", new IntType(false, TypeInfo.Bit8));
         }
 
-        WriteRegister(destination, result, (ulong)instr.Address);
+        var address = (ulong)instr.Address;
+        switch (destination.Type)
+        {
+            case X86OperandType.Register:
+                WriteRegister(Registers.GetRegister(destination.Register), result, address);
+                break;
+            case X86OperandType.Memory:
+                var memory = ComputeMemAddr(destination.Memory, instr);
+                if (result.Type.Size != TypeInfo.Bit8)
+                {
+                    var narrowed = CreateNamedValue("setcc", new IntType(false, TypeInfo.Bit8));
+                    Add(new Copy(narrowed, result), result, address);
+                    result = narrowed;
+                }
+                Add(new Store(memory, result), [memory, result], address);
+                break;
+            case X86OperandType.Invalid:
+            case X86OperandType.Immediate:
+            default:
+                throw new InvalidEncodingException(instr);
+        }
         _lastComparison = null;
         _lastOverflow = null;
         _lastCarry = null;
@@ -497,6 +513,12 @@ public class X86IrBuilder(
     private void ParseImul(X86Instruction instr)
     {
         var operands = instr.Details.Operands;
+        if (operands.Length == 1)
+        {
+            ParseMul(instr, true);
+            return;
+        }
+
         if (operands.Length == 3
             && operands[0].Type == X86OperandType.Register
             && operands[1].Type == X86OperandType.Register
@@ -1173,13 +1195,8 @@ public class X86IrBuilder(
                 case X86InstructionId.X86_INS_SETE:
                 case X86InstructionId.X86_INS_SETNE:
                 case X86InstructionId.X86_INS_SETNP:
-                    {
-                        var destination = details.Operands[0];
-                        if (destination.Type != X86OperandType.Register)
-                            throw new InvalidEncodingException(instr);
-                        SetConditionCode(instr, instr.Id, Registers.GetRegister(destination.Register));
-                        break;
-                    }
+                    SetConditionCode(instr, instr.Id, details.Operands[0]);
+                    break;
 
                 case X86InstructionId.X86_INS_CMOVE:
                 case X86InstructionId.X86_INS_CMOVNE:

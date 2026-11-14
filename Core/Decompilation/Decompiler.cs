@@ -115,7 +115,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-                    EnsureFunctionsForStrippedBinary(disassembler);
+                    EnsureFunctionsForStrippedBinary();
                     var functions = File.Functions.OrderBy(f => f.Address).ToArray();
                     var disassemblyTimer = Stopwatch.StartNew();
                     Console.WriteLine($"[Decompiler] Disassembly + IR: {functions.Length} functions");
@@ -165,7 +165,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         Console.WriteLine($"[Decompiler] Completed in {total.Elapsed.TotalSeconds:F3}s");
     }
 
-    private void EnsureFunctionsForStrippedBinary(dynamic disassembler)
+    private void EnsureFunctionsForStrippedBinary()
     {
         const ulong executable = 0x4;
         var hasDefinedFunctions = File.Symbols.Any(symbol =>
@@ -176,6 +176,11 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
 
         if (hasDefinedFunctions || File.Architecture is not (ElfArch.x86 or ElfArch.x64))
             return;
+
+        using var disassembler = CapstoneDisassembler.CreateX86Disassembler(X86DisassembleMode.LittleEndian);
+        disassembler.EnableInstructionDetails = true;
+        // Function discovery must continue past data or undecodable bytes in executable sections.
+        disassembler.EnableSkipDataMode = true;
 
         var inferred = new List<(ulong Address, int SectionIndex)>();
 
@@ -201,6 +206,9 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
             var instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
             foreach (var instruction in instructions)
             {
+                if (string.Equals(instruction.Mnemonic, "endbr64", StringComparison.OrdinalIgnoreCase))
+                    inferred.Add(((ulong)instruction.Address, sectionIndex));
+
                 if (!string.Equals(instruction.Mnemonic, "call", StringComparison.OrdinalIgnoreCase))
                     continue;
 
