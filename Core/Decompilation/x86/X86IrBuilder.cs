@@ -23,12 +23,19 @@ sealed class InvalidEncodingException : Exception
 }
 
 // TODO: Abstract IR builder to support more architectures
-public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? callConvs = null) : IrBuilder
+public class X86IrBuilder(
+    byte pointerSize,
+    ImmutableArray<CallingConvention>? callConvs = null,
+    X86CpuProfile cpuProfile = X86CpuProfile.RyzenZen4) : IrBuilder
 {
     // TODO: when C# 15 will be released use a union
     private record LastComparison(Value Lhs, Value Rhs, ulong Address);
 
     public byte PointerSize { get; init; } = pointerSize;
+
+    public X86CpuProfile CpuProfile { get; init; } = cpuProfile;
+
+    private bool UsesRyzenSemantics => CpuProfile == X86CpuProfile.RyzenZen4;
 
     private PointerType AddressType
         => new(new IntType(false, PointerSize), PointerSize);
@@ -299,13 +306,15 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             : ((unchecked((ulong)raw) >> shift) | (unchecked((ulong)raw) << (bits - shift))) & mask;
 
         WriteRegister(dest, CreateConstValue(false, destination.Size, unchecked((long)rotated)), (ulong)instr.Address);
-        // For ROR, OF is defined only for a one-bit rotate. For every other
-        // count Intel and AMD leave it undefined; do not manufacture a zero
-        // that can later force a SETO/Jcc path.
-        _lastOverflow = shift == 1
-            ? CreateConstValue(false, TypeInfo.Bit8,
-                (long)(((rotated >> (bits - 1)) ^ (rotated >> (bits - 2))) & 1))
-            : null;
+        var previousOverflow = _lastOverflow;
+        _lastOverflow = shift switch
+        {
+            0 => previousOverflow,
+            1 => CreateConstValue(false, TypeInfo.Bit8,
+                (long)(((rotated >> (bits - 1)) ^ (rotated >> (bits - 2))) & 1)),
+            _ when UsesRyzenSemantics => previousOverflow,
+            _ => null,
+        };
         _lastComparison = null;
         _lastCarry = shift == 0 ? _lastCarry : CreateConstValue(false, TypeInfo.Bit8, (long)(rotated >> (bits - 1)));
     }
@@ -346,9 +355,14 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
         WriteRegister(dest, CreateConstValue(false, destination.Size, unchecked((long)(extended & ((1UL << bits) - 1)))), (ulong)instr.Address);
 
         _lastCarry = CreateConstValue(false, TypeInfo.Bit8, (long)(extended >> bits));
-        _lastOverflow = effective == 1
-            ? CreateConstValue(false, TypeInfo.Bit8, (long)(((extended >> (bits - 1)) ^ (extended >> (bits - 2))) & 1))
-            : null;
+        var previousOverflow = _lastOverflow;
+        _lastOverflow = effective switch
+        {
+            1 => CreateConstValue(false, TypeInfo.Bit8,
+                (long)(((extended >> (bits - 1)) ^ (extended >> (bits - 2))) & 1)),
+            _ when UsesRyzenSemantics => previousOverflow,
+            _ => null,
+        };
 
         _lastComparison = null;
     }
@@ -385,10 +399,7 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             }
             else
             {
-                // BSF/BSR set ZF when the source is zero, but leave the
-                // destination undefined. Keeping the old value here makes
-                // the decompiler accidentally select one CPU-specific path.
-                result = UnknownRegister(dest);
+                result = UsesRyzenSemantics ? old : UnknownRegister(dest);
             }
         }
 
@@ -1307,11 +1318,13 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
             selected = takeCondition.Value ? sourceValue : oldValue;
         }
 
-        // A conditional move that is not taken does not perform a register
-        // write. This distinction matters for 32-bit destinations: writing
-        // EAX normally zero-extends RAX, while a not-taken CMOVNE EAX, ...
-        // leaves the previous 64-bit RAX value untouched.
-        if (takeCondition != false)
+        if (takeCondition == false
+            && UsesRyzenSemantics
+            && destinationRegister.Size < TypeInfo.Bit64)
+        {
+            WriteRegister(destinationRegister, oldValue, (ulong)instr.Address);
+        }
+        else if (takeCondition != false)
             WriteRegister(destinationRegister, selected, (ulong)instr.Address);
         _lastComparison = null;
         _lastOverflow = null;
@@ -1456,7 +1469,11 @@ public class X86IrBuilder(byte pointerSize, ImmutableArray<CallingConvention>? c
                                      && TryGetConst(srcValue, out var overflowRhs)
                         ? CreateConstValue(false, TypeInfo.Bit8,
                             SignedOverflow(op, overflowLhs, overflowRhs, dest.Size) ? 1 : 0)
-                        : null;
+                        : op is BinaryOperation.Operator.And
+                            or BinaryOperation.Operator.Or
+                            or BinaryOperation.Operator.Xor
+                            ? CreateConstValue(false, TypeInfo.Bit8, 0)
+                            : null;
                     WriteRegister(Registers.GetRegister(dest.Register), produced, addr);
 
                     flagResult = produced;

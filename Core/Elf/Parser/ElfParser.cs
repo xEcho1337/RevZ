@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using RevZ.Core.Decompilation;
+using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf.Parser.Impl;
 
 namespace RevZ.Core.Elf.Parser;
@@ -58,8 +59,8 @@ public class ElfParser
         new RelocationProcessor().Process(_file, _binaryReader);
     }
 
-    public Decompiler CreateDecompiler()
+    public Decompiler CreateDecompiler(X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
     {
-        return new Decompiler(_file);
+        return new Decompiler(_file, x86CpuProfile);
     }
 }

@@ -38,6 +38,7 @@ sealed class Program
                 var path = args[1];
                 var invertConditionals = args.Skip(2).Contains("--invert-ifs");
                 var printDisassembly = args.Skip(2).Contains("--disasm");
+                var cpuProfile = ParseCpuProfile(args.Skip(2).ToArray());
                 Console.WriteLine("Parsing elf...");
                 var parser = new ElfParser(path);
                 var stopwatch = new Stopwatch();
@@ -47,7 +48,7 @@ sealed class Program
 
                 Console.WriteLine($"Traversed pipeline in {stopwatch.Elapsed.TotalSeconds:F3}s");
                 
-                var decompiler = parser.CreateDecompiler();
+                var decompiler = parser.CreateDecompiler(cpuProfile);
 
                 Console.WriteLine("Starting decompiler...");
                 stopwatch.Reset();
@@ -106,6 +107,32 @@ sealed class Program
         }
 
         Console.WriteLine("===== END DISASSEMBLY =====\n");
+    }
+
+    private static X86CpuProfile ParseCpuProfile(string[] options)
+    {
+        for (var index = 0; index < options.Length; index++)
+        {
+            var option = options[index];
+            var value = option.StartsWith("--cpu-profile=", StringComparison.Ordinal)
+                ? option["--cpu-profile=".Length..]
+                : option == "--cpu-profile" && index + 1 < options.Length
+                    ? options[++index]
+                    : null;
+
+            if (value == null)
+                continue;
+
+            return value.ToLowerInvariant() switch
+            {
+                "ryzen" or "ryzen-zen4" or "zen4" => X86CpuProfile.RyzenZen4,
+                "architectural" or "unknown" => X86CpuProfile.Architectural,
+                _ => throw new ArgumentException(
+                    $"Unknown CPU profile '{value}'. Use 'ryzen-zen4' or 'architectural'.")
+            };
+        }
+
+        return X86CpuProfile.RyzenZen4;
     }
     
     private static async Task RunMcpAsync(string[] args)

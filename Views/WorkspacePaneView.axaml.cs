@@ -18,23 +18,17 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
 {
     private const int ViewCount = 5;
     private WorkspaceViewKind _selectedView = WorkspaceViewKind.Disassembly;
-    private bool _isDisassemblyOpen = true;
-    private bool _isDecompilerOpen = true;
-    private bool _isGraphOpen = true;
-    private bool _isHexOpen = true;
-    private bool _isStackOpen = true;
-    private bool _canClosePane;
 
     public new event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? SplitRequested;
     public event EventHandler? CloseRequested;
 
-    public bool IsDisassemblyOpen => _isDisassemblyOpen;
-    public bool IsDecompilerOpen => _isDecompilerOpen;
-    public bool IsGraphOpen => _isGraphOpen;
-    public bool IsHexOpen => _isHexOpen;
-    public bool IsStackOpen => _isStackOpen;
-    public bool CanClosePane => _canClosePane;
+    public bool IsDisassemblyOpen { get; private set; } = true;
+    public bool IsDecompilerOpen { get; private set; } = true;
+    public bool IsGraphOpen { get; private set; } = true;
+    public bool IsHexOpen { get; private set; } = true;
+    public bool IsStackOpen { get; private set; } = true;
+    public bool CanClosePane { get; private set; }
 
     public bool IsDisassemblySelected => IsDisassemblyOpen && _selectedView == WorkspaceViewKind.Disassembly;
     public bool IsDecompilerSelected => IsDecompilerOpen && _selectedView == WorkspaceViewKind.Decompiler;
@@ -49,26 +43,15 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
         DataContext = this;
     }
 
-    public void ResetTabs()
-    {
-        _isDisassemblyOpen = true;
-        _isDecompilerOpen = true;
-        _isGraphOpen = true;
-        _isHexOpen = true;
-        _isStackOpen = true;
-        _selectedView = WorkspaceViewKind.Disassembly;
-        NotifyTabsChanged();
-    }
-
     public void SelectViewKind(WorkspaceViewKind view)
         => SelectView(view);
 
     public void SetCanClosePane(bool canClose)
     {
-        if (_canClosePane == canClose)
+        if (CanClosePane == canClose)
             return;
 
-        _canClosePane = canClose;
+        CanClosePane = canClose;
         OnPropertyChanged(nameof(CanClosePane));
     }
 

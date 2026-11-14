@@ -13,7 +13,7 @@ using RevZ.Core.Utils;
 
 namespace RevZ.Core.Decompilation;
 
-public class Decompiler(ElfFile file)
+public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
 {
     public ElfFile File { get; } = file;
 
@@ -129,7 +129,7 @@ public class Decompiler(ElfFile file)
                         );
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
-                        mod.Add(new X86IrBuilder(pointerSize).Build(func.Name, instructions));
+                        mod.Add(new X86IrBuilder(pointerSize, cpuProfile: x86CpuProfile).Build(func.Name, instructions));
 
                         if ((index + 1) % 1000 == 0 || index + 1 == functions.Length)
                             Console.WriteLine($"[Decompiler] Disassembly + IR: {index + 1}/{functions.Length} ({disassemblyTimer.Elapsed.TotalSeconds:F1}s)");
@@ -176,6 +176,20 @@ public class Decompiler(ElfFile file)
             return;
 
         var inferred = new List<(ulong Address, int SectionIndex)>();
+
+        if (File.EntryPoint != 0)
+        {
+            foreach (var (section, sectionIndex) in File.Sections.Select((section, index) => (section, index)))
+            {
+                if ((section.Header.Flags & executable) == 0
+                    || File.EntryPoint < section.Header.Address
+                    || File.EntryPoint >= section.Header.Address + (ulong)section.Data.Length)
+                    continue;
+
+                inferred.Add((File.EntryPoint, sectionIndex));
+                break;
+            }
+        }
 
         foreach (var (section, sectionIndex) in File.Sections.Select((section, index) => (section, index)))
         {

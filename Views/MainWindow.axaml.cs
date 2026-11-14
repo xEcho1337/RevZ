@@ -873,8 +873,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ShowWorkspacePanels()
     {
         IsFunctionsOpen = true;
-        foreach (var pane in _workspacePanes)
-            pane.ResetTabs();
     }
     
     private void RenameSymbol_OnClick(object? sender, EventArgs e) => RequestRename();
@@ -963,6 +961,51 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             pane.SetDecompiler(decompiler, InvertConditionals, TextWrapping);
             pane.SetHexDocument(hexDocument);
         }
+
+        var entryFunction = FindEntryFunction(decompiler);
+        if (entryFunction is not null)
+        {
+            foreach (var pane in _workspacePanes)
+            {
+                pane.ShowFunction(entryFunction.Name);
+                pane.ShowHexAddress(entryFunction.Address);
+            }
+
+            if (FindFunctionNode(nodes, entryFunction.Name) is { } entryNode)
+                FunctionsTree.SelectedItem = entryNode;
+        }
+    }
+
+    private static ElfFunction? FindEntryFunction(Decompiler decompiler)
+    {
+        var entryPoint = decompiler.File.EntryPoint;
+        var functions = decompiler.File.Functions
+            .ToArray();
+
+        Console.WriteLine($"Entry point: 0x{entryPoint:X8}");
+
+        return functions.FirstOrDefault(function => function.Address == entryPoint)
+            ?? functions
+                .Where(function => function.Address <= entryPoint
+                                    && (function.Size == 0
+                                        || entryPoint < function.Address + function.Size))
+                .OrderByDescending(function => function.Address)
+                .FirstOrDefault();
+    }
+
+    private static TreeNode? FindFunctionNode(IEnumerable<TreeNode> nodes, string name)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Kind == NodeKind.Function
+                && string.Equals(node.Name, name, StringComparison.Ordinal))
+                return node;
+
+            if (FindFunctionNode(node.Children, name) is { } match)
+                return match;
+        }
+
+        return null;
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)
