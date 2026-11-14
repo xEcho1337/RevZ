@@ -221,7 +221,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     declarations.Add(call);
                     return new BlockNode(symbolTable, declarations.ToImmutableArray());
                 }
-            case IR.BinaryOperation v:
+            case BinaryOperation v:
                 {
                     var sym = symbolTable.Get(v.Result.ToString());
                     var node = new BinaryOperationNode(
@@ -274,10 +274,10 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     );
                 }
 
-            case IR.Return:
-                return new ReturnNode(null);
+            case Return ir:
+                return new ReturnNode(ir.Value == null ? null : Translate(symbolTable, ir.Value));
 
-            case IR.Unreachable:
+            case Unreachable:
                 return new UnreachableNode();
 
             default:

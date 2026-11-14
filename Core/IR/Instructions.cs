@@ -264,4 +264,7 @@ public class CBranch(Value cmp, OperatorTarget target, BasicBlock? trueTarget, B
     }
 }
 
-public class Return() : Terminator([], true);
+public class Return(Value? value) : Terminator([], true)
+{
+    public Value? Value { get; } = value;
+}

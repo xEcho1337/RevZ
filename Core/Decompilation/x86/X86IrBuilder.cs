@@ -1104,7 +1104,8 @@ public class X86IrBuilder(
                         break;
                     }
                 case X86InstructionId.X86_INS_RET:
-                    AddBlock(new Return(), null, addr);
+                    var returnValue = GetRegister(Registers.RAX, (ulong)instr.Address);
+                    AddBlock(new Return(returnValue), null, (ulong)instr.Address);
                     break;
 
                 case X86InstructionId.X86_INS_INT:
