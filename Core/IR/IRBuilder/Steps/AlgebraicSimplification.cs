@@ -1,3 +1,6 @@
+using System;
+using System.Reflection.Metadata.Ecma335;
+
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
 public static class AlgebraicSimplification
@@ -8,15 +11,15 @@ public static class AlgebraicSimplification
         {
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {
-                if (block.Instructions[i].Item1 is not BinaryOperation
-                    { Op: BinaryOperation.Operator.And } operation
-                    || !IsIdentityAnd(operation))
+                if (block.Instructions[i].Item1 is not BinaryOperation operation)
                     continue;
 
-                // x & x is exactly x. Replace every consumer before removing
-                // the temporary result from the function and its use lists.
+                var replacement = TrySimplify(operation);
+                if (replacement == null)
+                    continue;
+
                 foreach (var used in operation.Result.UsedBy.ToArray())
-                    used.UpdateOperand(operation.Result, operation.Lhs);
+                    used.UpdateOperand(operation.Result, replacement);
 
                 foreach (var operand in operation.Operands)
                     operand.UsedBy.Remove(operation);
@@ -27,24 +30,159 @@ public static class AlgebraicSimplification
         }
     }
 
-    private static bool IsIdentityAnd(BinaryOperation operation)
+    private static Value? TrySimplify(BinaryOperation operation)
     {
-        if (ReferenceEquals(operation.Lhs, operation.Rhs))
-            return true;
+        var lhs = operation.Lhs;
+        var rhs = operation.Rhs;
 
-        return IsFullWidthMask(operation.Lhs, operation.Rhs)
-            || IsFullWidthMask(operation.Rhs, operation.Lhs);
+        if (ReferenceEquals(lhs, rhs))
+        {
+            return operation.Op switch
+            {
+                BinaryOperation.Operator.And or BinaryOperation.Operator.Or
+                    => CanReplaceWith(lhs, operation.Result) ? lhs : null,
+                BinaryOperation.Operator.Sub or BinaryOperation.Operator.Xor
+                    => CreateZero(operation.Result),
+                BinaryOperation.Operator.Div when IsKnownNonZero(lhs)
+                    => CreateOne(operation.Result),
+                _ => null,
+            };
+        }
+
+        var lhsZero = IsZero(lhs);
+        var rhsZero = IsZero(rhs);
+        var lhsOne = IsOne(lhs);
+        var rhsOne = IsOne(rhs);
+
+        if (lhsZero || rhsZero)
+        {
+            var identity = operation.Op switch
+            {
+                BinaryOperation.Operator.Add when lhsZero && CanReplaceWith(rhs, operation.Result)
+                    => rhs,
+                BinaryOperation.Operator.Add when rhsZero && CanReplaceWith(lhs, operation.Result)
+                    => lhs,
+                BinaryOperation.Operator.Sub when rhsZero && CanReplaceWith(lhs, operation.Result)
+                    => lhs,
+                BinaryOperation.Operator.Or or BinaryOperation.Operator.Xor when lhsZero
+                    && CanReplaceWith(rhs, operation.Result)
+                    => rhs,
+                BinaryOperation.Operator.Or or BinaryOperation.Operator.Xor when rhsZero
+                    && CanReplaceWith(lhs, operation.Result)
+                    => lhs,
+                _ => null
+            };
+            
+            if (identity != null)
+                return identity;
+
+            var zero = CreateZero(operation.Result);
+            
+            if (zero == null)
+                return null;
+
+            return operation.Op switch
+            {
+                BinaryOperation.Operator.And or BinaryOperation.Operator.Mul
+                    => zero,
+                BinaryOperation.Operator.LShift
+                    or BinaryOperation.Operator.RShift
+                    or BinaryOperation.Operator.RShiftLogical when lhsZero
+                    => zero,
+                BinaryOperation.Operator.Div when lhsZero && IsKnownNonZero(rhs)
+                    => zero,
+                _ => null,
+            };
+        }
+
+        if (lhsOne || rhsOne)
+        {
+            switch (operation.Op)
+            {
+                case BinaryOperation.Operator.Mul:
+                {
+                    var value = lhsOne ? rhs : lhs;
+                    if (CanReplaceWith(value, operation.Result))
+                        return value;
+                    break;
+                }
+                case BinaryOperation.Operator.Div
+                    when rhsOne
+                         && CanReplaceWith(lhs, operation.Result):
+                    return lhs;
+            }
+        }
+
+        switch (operation.Op)
+        {
+            case BinaryOperation.Operator.LShift
+                or BinaryOperation.Operator.RShift
+                or BinaryOperation.Operator.RShiftLogical
+                when rhsZero
+                     && CanReplaceWith(lhs, operation.Result):
+            case BinaryOperation.Operator.And when IsFullWidthMask(lhs, rhs) && CanReplaceWith(lhs, operation.Result):
+                return lhs;
+            case BinaryOperation.Operator.And when IsFullWidthMask(rhs, lhs) && CanReplaceWith(rhs, operation.Result):
+                return rhs;
+            case BinaryOperation.Operator.Or when IsFullWidthMask(lhs, rhs)
+                && CanReplaceWith(lhs, operation.Result) || IsFullWidthMask(rhs, lhs)
+                && CanReplaceWith(rhs, operation.Result):
+                return CreateAllOnes(operation.Result);
+            default:
+                return null;
+        }
     }
+
+    private static bool CanReplaceWith(Value value, Value result)
+        => value.Type == result.Type;
+
+    private static bool IsZero(Value value)
+        => value is Const constant && ReadUnsigned(constant) == 0;
+
+    private static bool IsOne(Value value)
+        => value is Const constant && ReadUnsigned(constant) == 1;
+
+    private static bool IsKnownNonZero(Value value)
+        => value is Const constant && ReadUnsigned(constant) != 0;
+
+    private static ulong ReadUnsigned(Const constant)
+    {
+        var bits = constant.Size * 8;
+        var value = unchecked((ulong)constant.Immediate);
+        return bits >= 64 ? value : value & ((1UL << bits) - 1);
+    }
+
+    private static bool IsNumeric(TypeInfo type)
+        => type is IntType or BooleanType or UnknownType;
+
+    private static Const? CreateZero(Value result)
+        => IsNumeric(result.Type)
+            ? new Const(false, result.Type.Size, 0)
+            : null;
+
+    private static Const? CreateOne(Value result)
+        => IsNumeric(result.Type)
+            ? new Const(false, result.Type.Size, 1)
+            : null;
+
+    private static Const? CreateAllOnes(Value result)
+        => IsNumeric(result.Type)
+            ? new Const(false, result.Type.Size, -1)
+            : null;
 
     private static bool IsFullWidthMask(Value value, Value mask)
     {
-        if (value.Type is not IntType { Size: var size }
+        if (!IsNumeric(value.Type)
             || mask is not Const constant)
             return false;
 
-        var bits = size * 8;
-        var expected = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        var bits = value.Type.Size * 8;
+        if (bits == 0)
+            return false;
+
+        var expected = bits >= 64 ? ulong.MaxValue : (1UL << bits) - 1;
         var actual = unchecked((ulong)constant.Immediate);
-        return (actual & expected) == expected;
+        return (actual & expected) == expected
+               && constant.Size >= value.Type.Size;
     }
 }
