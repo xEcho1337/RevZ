@@ -17,10 +17,6 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             "([a-zA-Z0-9_]*)",
             theme.Default);
-        // Comments
-        Match(lineStart, text,
-            @"//.*|/\*[\s\S]*?\*/",
-            theme.Comments);
 
         // Segments
         Match(lineStart, text,
@@ -77,6 +73,11 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         Match(lineStart, text,
             @"""(\\""|[^""])*""|'(\\'|[^'])*'",
             theme.Strings);
+        
+        // Comments
+        Match(lineStart, text,
+            @"//.*|/\*[\s\S]*?\*/",
+            theme.Comments);
     }
     
     private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0) 
