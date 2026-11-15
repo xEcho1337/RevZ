@@ -26,7 +26,8 @@ sealed class InvalidEncodingException : Exception
 public class X86IrBuilder(
     byte pointerSize,
     ImmutableArray<CallingConvention>? callConvs = null,
-    X86CpuProfile cpuProfile = X86CpuProfile.RyzenZen4) : IrBuilder
+    X86CpuProfile cpuProfile = X86CpuProfile.RyzenZen4,
+    IReadOnlySet<ulong>? noReturnTargets = null) : IrBuilder
 {
     // TODO: when C# 15 will be released use a union
     private record LastComparison(Value Lhs, Value Rhs, ulong Address);
@@ -34,6 +35,8 @@ public class X86IrBuilder(
     public byte PointerSize { get; init; } = pointerSize;
 
     public X86CpuProfile CpuProfile { get; init; } = cpuProfile;
+
+    private IReadOnlySet<ulong> NoReturnTargets { get; } = noReturnTargets ?? new HashSet<ulong>();
 
     private bool UsesRyzenSemantics => CpuProfile == X86CpuProfile.RyzenZen4;
 
@@ -844,6 +847,10 @@ public class X86IrBuilder(
         return (target, valueUsed);
     }
 
+    private bool IsNoReturnTarget(OperatorTarget target)
+        => target is TargetAbsolute { Value: Const value }
+           && NoReturnTargets.Contains(unchecked((ulong)value.Immediate));
+
     // Function entry, instructions after control flow, and direct jump targets.
     private static HashSet<ulong> CollectLeaders(X86Instruction[] asm)
     {
@@ -1094,12 +1101,21 @@ public class X86IrBuilder(
                     {
                         var (callTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
                         var (callRegs, definedRegs) = CaptureCallRegisters(addr);
+                        var noReturn = IsNoReturnTarget(callTarget);
 
-                        var result = CreateNamedValue("call", new UnknownType(PointerSize));
+                        var result = noReturn
+                            ? null
+                            : CreateNamedValue("call", new UnknownType(PointerSize));
                         Add(new Call(result, callTarget, callRegs, definedRegs), valueUsed, addr);
 
+                        if (noReturn)
+                        {
+                            AddBlock(new Unreachable(), null, addr);
+                            break;
+                        }
+
                         // The call result is saved in RAX
-                        WriteRegister(CallConvs[0].Output, result, addr);
+                        WriteRegister(CallConvs[0].Output, result!, addr);
                         ClobberCallerSaved();
                         break;
                     }

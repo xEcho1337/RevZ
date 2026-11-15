@@ -118,6 +118,10 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
 
                     EnsureFunctionsForStrippedBinary();
                     var functions = File.Functions.OrderBy(f => f.Address).ToArray();
+                    var noReturnTargets = functions
+                        .Where(function => IsNoReturnFunction(function.Name))
+                        .Select(function => function.Address)
+                        .ToHashSet();
                     var disassemblyTimer = Stopwatch.StartNew();
                     Console.WriteLine($"[Decompiler] Disassembly + IR: {functions.Length} functions");
                     for (var index = 0; index < functions.Length; index++)
@@ -132,7 +136,10 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                         );
 
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
-                        mod.Add(new X86IrBuilder(pointerSize, cpuProfile: x86CpuProfile).Build(func.Name, instructions));
+                        mod.Add(new X86IrBuilder(
+                            pointerSize,
+                            cpuProfile: x86CpuProfile,
+                            noReturnTargets: noReturnTargets).Build(func.Name, instructions));
 
                         if ((index + 1) % 1000 == 0 || index + 1 == functions.Length)
                             Console.WriteLine($"[Decompiler] Disassembly + IR: {index + 1}/{functions.Length} ({disassemblyTimer.Elapsed.TotalSeconds:F1}s)");
@@ -371,6 +378,9 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
             }
         }
     }
+
+    private static bool IsNoReturnFunction(string name)
+        => name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail";
 
     private bool IsPltFunction(ulong address)
     {

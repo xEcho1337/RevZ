@@ -265,7 +265,13 @@ public record CBranch(Value Cmp, OperatorTarget Target, BasicBlock? TrueTarget, 
     }
 }
 
-public record Return(Value? Value) : Terminator([], true)
+public record Return : Terminator
 {
-    public Value? Value { get; } = Value;
+    public Return(Value? value)
+        : base(value is null ? [] : [value], true)
+    {
+        value?.UsedBy.Add(this);
+    }
+
+    public Value? Value => Operands.Length == 0 ? null : Operands[0];
 }
