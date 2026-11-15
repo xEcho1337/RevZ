@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Collections.Immutable;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public sealed class InlineTerminalLabelsStep : IAstStep
 {

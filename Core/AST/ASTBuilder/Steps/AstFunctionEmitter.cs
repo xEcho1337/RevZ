@@ -5,7 +5,7 @@ using System.Linq;
 using RevZ.Core.IR;
 using IR = RevZ.Core.IR;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 {

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using RevZ.Core.IR;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public interface IAstStep
 {

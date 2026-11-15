@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using RevZ.Core.AST.ASTBuilder.Steps;
 using RevZ.Core.IR;
-using RevZ.Core.AST.Steps;
 
-namespace RevZ.Core.AST;
+namespace RevZ.Core.AST.ASTBuilder;
 
 public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
 {

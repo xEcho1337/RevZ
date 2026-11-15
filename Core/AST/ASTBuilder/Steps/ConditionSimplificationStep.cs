@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using RevZ.Core.IR;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public sealed class ConditionSimplificationStep : IAstStep
 {

@@ -8,6 +8,7 @@ using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using RevZ.Config;
 using RevZ.Core.AST;
+using RevZ.Core.AST.ASTBuilder;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
 using RevZ.Core.IR;

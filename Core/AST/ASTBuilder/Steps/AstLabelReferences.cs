@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 internal static class AstLabelReferences
 {

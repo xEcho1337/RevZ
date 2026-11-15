@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using RevZ.Core.AST;
-using RevZ.Core.AST.Steps;
+using RevZ.Core.AST.ASTBuilder.Steps;
 using RevZ.Core.IR;
 using RevZ.Core.Utils;
 using BinaryOperation = RevZ.Core.IR.BinaryOperation;

@@ -2,7 +2,7 @@ using System.Linq;
 using System.Collections.Immutable;
 using RevZ.Core.IR;
 
-namespace RevZ.Core.AST.Steps;
+namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public sealed class RepairPointerWalkLoopsStep : IAstStep
 {
