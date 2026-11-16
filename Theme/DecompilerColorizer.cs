@@ -66,7 +66,7 @@ public class DecompilerColorizer : DocumentColorizingTransformer
         
         // Keywords
         Match(lineStart, text,
-            @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
+            @"\b(true|false|return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
             theme.Keywords);
         
         // Comments

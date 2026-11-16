@@ -228,7 +228,7 @@ public class SourceCodeBuilder
                 if (v.Condition != null)
                     Print(v.Condition, i, true);
                 else
-                    Write("1", 0);
+                    Write("true", 0);
                 Write(") ", 0);
                 WriteLine('{', 0);
                 PrintBlockNodes(v.Body.Nodes, i + 1);
