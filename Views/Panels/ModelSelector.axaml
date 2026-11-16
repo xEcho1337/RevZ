@@ -4,21 +4,20 @@
              x:Class="RevZ.Views.Panels.ModelSelector">
     <Grid>
         <Button Name="SelectorButton" Classes="selector-button" Click="TogglePopup">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                <Border Grid.Column="0" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
-                    <Svg Path="/Assets/Icons/new/sparkle.svg" Width="12" Height="12"/>
+            <StackPanel Orientation="Horizontal" Spacing="3">
+                <Border Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
+                    <Svg Name="SelectedModelIcon" Path="/Assets/Icons/new/sparkle.svg" Width="12" Height="12"/>
                 </Border>
-                <TextBlock Grid.Column="1" Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
+                <TextBlock Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
                 <TextBlock Name="SelectedModelText"
-                           Grid.Column="2"
                            Text="Choose a model"
                            Cursor="Hand"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"/>
-                <Viewbox Grid.Column="3" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center">
+                <Viewbox Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center">
                     <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
                 </Viewbox>
-            </Grid>
+            </StackPanel>
         </Button>
         <Popup Name="ModelPopup"
                Placement="TopEdgeAlignedLeft"
@@ -54,8 +53,8 @@
                              SelectionChanged="SelectModel">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ModelOption">
-                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                    <Border Background="{StaticResource TextModel}" Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                    <Border Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
                                         <Svg Path="{Binding IconPath}" Width="10" Height="10"/>
                                     </Border>
                                     <TextBlock Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>

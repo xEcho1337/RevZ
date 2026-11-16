@@ -55,6 +55,7 @@ public partial class ModelSelector : OptionSelector
         ["xai"] = "/Assets/Icons/providers/xai.svg",
         ["qwen"] = "/Assets/Icons/providers/qwen.svg"
     };
+
     public ModelSelector()
     {
         InitializeComponent();
@@ -165,7 +166,10 @@ public partial class ModelSelector : OptionSelector
             selectedText = HasModels() ? "Choose a model" : "No models available";
 
         var separator = selectedText.IndexOf('/');
+        var provider = separator > 0 ? selectedText[..separator] : "";
         var modelText = separator >= 0 ? selectedText[(separator + 1)..] : selectedText;
+
+        SelectedModelIcon.Path = GetIconPath(provider);
         SelectedModelText.Text = modelText;
     }
 

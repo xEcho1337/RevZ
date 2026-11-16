@@ -111,16 +111,12 @@
                              Text="bro" />
                         <Run Text="when reverse engineering." />
                     </TextBlock>
-                    
-                    <TextBlock Padding="20,0,20,0" 
-                               TextAlignment="Left"
-                               Text="• Explain functions"/>
-                    <TextBlock Padding="20,0,20,0" 
-                               TextAlignment="Left"
-                               Text="• Rename variables"/>
-                    <TextBlock Padding="20,0,20,0" 
-                               TextAlignment="Left"
-                               Text="• And much more..."/>
+
+                    <StackPanel HorizontalAlignment="Center" Spacing="7">
+                        <TextBlock TextAlignment="Left" Text="• Explain functions"/>
+                        <TextBlock TextAlignment="Left" Text="• Rename variables"/>
+                        <TextBlock TextAlignment="Left" Text="• And much more..."/>
+                    </StackPanel>
                 </StackPanel>
                 
                 
