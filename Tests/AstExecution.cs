@@ -14,6 +14,7 @@ internal sealed class AstExecution
     private readonly long _validationResult;
     private readonly string? _noReturn;
     private readonly long _syscallResult;
+    private readonly int? _callLimit;
     private int _pc;
     public List<string> Calls { get; } = [];
     public List<long> ValidationArguments { get; } = [];
@@ -21,11 +22,12 @@ internal sealed class AstExecution
     public long? ReturnValue { get; private set; }
 
     public AstExecution(BlockNode body, long argc = 2, long validationResult = 0, string? noReturn = null,
-        IReadOnlyDictionary<long, long>? memory = null, long syscallResult = 0)
+        IReadOnlyDictionary<long, long>? memory = null, long syscallResult = 0, int? callLimit = null)
     {
         _validationResult = validationResult;
         _noReturn = noReturn;
         _syscallResult = syscallResult;
+        _callLimit = callLimit;
         _variables["param0"] = argc;
         _variables["param1"] = 0x8000;
         _variables["condition"] = argc;
@@ -173,6 +175,7 @@ internal sealed class AstExecution
                     : name == "func0x1BE7" ? _validationResult : 0;
                 if (call.Result is not null) _variables[call.Result.Name] = returnValue;
                 if (_noReturn == name) _pc = _code.Count;
+                if (_callLimit is { } limit && Calls.Count >= limit) _pc = _code.Count;
                 return returnValue;
             default:
                 throw new NotSupportedException($"Test AST expression: {node.GetType().Name}");

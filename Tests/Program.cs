@@ -295,6 +295,53 @@ Test("Multiple-block loop preserves its accumulator and counter", () =>
             $"Wrong sum for {limit} iterations.");
 });
 
+foreach (var withPreheader in new[] { false, true })
+{
+    Test($"Unconditional self loop keeps calls inside the loop (preheader={withPreheader})", () =>
+    {
+        // Optionally getppid once, then repeat getpid indefinitely.
+        var repeat = FixtureFunction("repeat", (withPreheader ? "B86E0000000F05" : "")
+            + "B8270000000F05EBF7");
+        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(repeat);
+        Assert(repeat.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
+            && !source.Contains("goto ") && !source.Contains("LABEL_"),
+            "An unconditional backedge must become an infinite while.");
+        var execution = new AstExecution(repeat.Body, callLimit: 6);
+        var expected = Enumerable.Repeat(39L, 6).ToArray();
+        if (withPreheader) expected[0] = 110;
+        Assert(execution.Syscalls.Select(call => call[0]).SequenceEqual(expected),
+            "The preheader must run once and the loop call must run on every iteration.");
+    });
+}
+
+Test("Unconditional cycle through multiple blocks preserves call order", () =>
+{
+    var repeat = FixtureFunction("repeat_blocks", "B8270000000F05EB00B86E0000000F05EBEE");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(repeat);
+    Assert(repeat.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
+        && !source.Contains("goto "), "Expected an infinite while.");
+    var execution = new AstExecution(repeat.Body, callLimit: 6);
+    Assert(execution.Syscalls.Select(call => call[0]).SequenceEqual(new long[] { 39, 110, 39, 110, 39, 110 }),
+        "Every block in the cycle must execute on each iteration.");
+});
+
+Test("Empty unconditional self loop is structured", () =>
+{
+    var spin = FixtureFunction("spin", "EBFE");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(spin);
+    Assert(spin.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
+        && !source.Contains("goto "), "Expected an empty infinite while.");
+});
+
+Test("Forward unconditional jump does not create a loop", () =>
+{
+    var straight = FixtureFunction("straight", "EB00B8270000000F05C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(straight);
+    Assert(!source.Contains("while ("), "A forward jump is not a loop.");
+    var execution = new AstExecution(straight.Body, syscallResult: 123);
+    Assert(execution.Syscalls.Count == 1 && execution.ReturnValue == 123, "Forward flow must stay unchanged.");
+});
+
 if (args.Length == 1)
 {
     Test("Supplied ELF has the expected main and decompiles with preserved continuations", () =>

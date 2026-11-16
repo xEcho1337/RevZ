@@ -355,7 +355,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         layout = null!;
 
         var blocks = func.Blocks;
-        if (blocks.Count < 2 || !loop.Body.Contains(loop.Header))
+        if (blocks.Count == 0 || !loop.Body.Contains(loop.Header))
             return false;
 
         var body = loop.Body.ToHashSet();
@@ -393,6 +393,15 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 
         if (headerIndex != start && headerIndex != end)
             return false;
+
+        if (headerIndex == start && exitRegion.Count == 0
+            && Enumerable.Range(start, end - start + 1).All(index =>
+                blocks[index].Terminator.Item1 is Branch { BlockTarget: { } target }
+                && ReferenceEquals(target, index == end ? loop.Header : blocks[index + 1])))
+        {
+            layout = new LoopLayout(start, end, loop.Header, false, true, blocks[end], null);
+            return true;
+        }
 
         if (loop.Header.Terminator.Item1 is not CBranch branch
             || branch.TrueTarget == null
@@ -545,6 +554,17 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         IReadOnlySet<BasicBlock> enclosingHeaders)
     {
         var header = loop.Header;
+
+        if (header.Terminator.Item1 is Branch)
+        {
+            nodes.Add(CreateLabel(syms, header));
+            var body = new List<Node>();
+            AddTranslatedInstructions(body, syms, header.Instructions);
+            var headers = new HashSet<BasicBlock>(enclosingHeaders) { header };
+            EmitRange(syms, func, loop.Start + 1, loop.End, loopsByStart, body, headers, loop.ImplicitBackEdge);
+            nodes.Add(new WhileStmtNode(null, new BlockNode(syms, body.ToImmutableArray())));
+            return;
+        }
 
         // Structured form is preferred; the labeled fallback keeps irreducible CFGs correct.
         if (loop.Infinite
