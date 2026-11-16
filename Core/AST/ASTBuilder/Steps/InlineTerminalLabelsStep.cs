@@ -23,30 +23,36 @@ public sealed class InlineTerminalLabelsStep : IAstStep
                 continue;
 
             var end = NextLabelIndex(nodes, labelIndex);
-            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not ReturnNode)
+            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not ReturnNode terminal)
                 continue;
 
-            nodes = nodes.Select(child => ReplaceGotoWithReturn(child, label)).ToList();
-            nodes.RemoveRange(labelIndex, end - labelIndex);
+            nodes = nodes.Select(child => ReplaceGotoWithReturn(child, label, terminal)).ToList();
+            // Keep the original return if execution can reach it without a goto.
+            if (labelIndex > 0 && AstControlFlowHelpers.EndsControlFlow(nodes[labelIndex - 1]))
+                nodes.RemoveRange(labelIndex, end - labelIndex);
         }
 
         return new BlockNode(blockNode.SymbolTable, nodes.ToImmutableArray());
     }
 
-    private static Node ReplaceGotoWithReturn(Node node, Symbol label)
+    private static Node ReplaceGotoWithReturn(Node node, Symbol label, ReturnNode terminal)
         => node switch
         {
             IdentifierNode { Symbol: var target } when Equals(target, label)
-                => new ReturnNode(null),
+                => terminal,
             GotoNode { Node: IdentifierNode { Symbol: var target } } when Equals(target, label)
-                => new ReturnNode(null),
+                => terminal,
             IfStmtNode v => v with
             {
-                True = ReplaceGotoWithReturn(v.True, label),
-                False = v.False == null ? null : ReplaceGotoWithReturn(v.False, label),
+                True = ReplaceGotoWithReturn(v.True, label, terminal),
+                False = v.False == null ? null : ReplaceGotoWithReturn(v.False, label, terminal),
             },
             BlockNode block => new BlockNode(block.SymbolTable,
-                block.Nodes.Select(child => ReplaceGotoWithReturn(child, label)).ToImmutableArray()),
+                block.Nodes.Select(child => ReplaceGotoWithReturn(child, label, terminal)).ToImmutableArray()),
+            WhileStmtNode loop => loop with
+            {
+                Body = (BlockNode)ReplaceGotoWithReturn(loop.Body, label, terminal),
+            },
             _ => node,
         };
 

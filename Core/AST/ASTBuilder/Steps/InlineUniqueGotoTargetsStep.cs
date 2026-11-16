@@ -7,27 +7,26 @@ namespace RevZ.Core.AST.ASTBuilder.Steps;
 public sealed class InlineUniqueGotoTargetsStep : IAstStep
 {
     public void Run(AstFunctionContext context)
-        => context.Body = InlineUniqueGotoTargets(context.Body);
+        => context.Body = InlineUniqueGotoTargets(context.Body, AstLabelReferences.Collect(context.Body));
 
-    private static BlockNode InlineUniqueGotoTargets(BlockNode blockNode)
+    private static BlockNode InlineUniqueGotoTargets(BlockNode blockNode, Dictionary<Symbol, int> references)
     {
         var nodes = blockNode.Nodes
             .Select(node => node switch
             {
                 IfStmtNode statement => statement with
                 {
-                    True = statement.True is BlockNode t ? InlineUniqueGotoTargets(t) : statement.True,
-                    False = statement.False is BlockNode f ? InlineUniqueGotoTargets(f) : statement.False,
+                    True = statement.True is BlockNode t ? InlineUniqueGotoTargets(t, references) : statement.True,
+                    False = statement.False is BlockNode f ? InlineUniqueGotoTargets(f, references) : statement.False,
                 },
-                WhileStmtNode loop => loop with { Body = InlineUniqueGotoTargets(loop.Body) },
+                BlockNode block => InlineUniqueGotoTargets(block, references),
+                WhileStmtNode loop => loop with { Body = InlineUniqueGotoTargets(loop.Body, references) },
                 _ => node,
             })
             .ToList();
 
         while (true)
         {
-            var references = AstLabelReferences.Collect(
-                new BlockNode(blockNode.SymbolTable, nodes.ToImmutableArray()));
             var changed = false;
 
             for (var gotoIndex = 0; gotoIndex < nodes.Count; gotoIndex++)
@@ -38,7 +37,8 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
 
                 var labelIndex = nodes.FindIndex(gotoIndex + 1, node =>
                     node is LabelNode { Symbol: var label } && Equals(label, target));
-                if (labelIndex <= gotoIndex)
+                // A unique explicit reference does not exclude an incoming fallthrough edge.
+                if (labelIndex <= gotoIndex || !AstControlFlowHelpers.EndsControlFlow(nodes[labelIndex - 1]))
                     continue;
 
                 var end = AstControlFlowHelpers.NextLabelIndex(nodes, labelIndex);
@@ -47,7 +47,7 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
                     || AstControlFlowHelpers.ContainsLabel(targetNodes)
                     || targetNodes.Any(AstControlFlowHelpers.ContainsLoop)
                         && !(targetNodes.Count == 1 && targetNodes[0] is WhileStmtNode)
-                    || !CanInlineTarget(nodes, end, blockNode.SymbolTable, targetNodes))
+                    || !AstControlFlowHelpers.EndsControlFlow(targetNodes))
                     continue;
 
                 var replacement = new BlockNode(blockNode.SymbolTable, targetNodes.ToImmutableArray());
@@ -66,31 +66,6 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
         }
 
         return new BlockNode(blockNode.SymbolTable, nodes.ToImmutableArray());
-    }
-
-    private static bool CanInlineTarget(
-        List<Node> nodes,
-        int end,
-        SymbolTable symbols,
-        List<Node> targetNodes)
-    {
-        if (targetNodes.Count == 1 && targetNodes[0] is WhileStmtNode)
-            return true;
-
-        if (AstControlFlowHelpers.EndsControlFlow(
-                new BlockNode(symbols, targetNodes.ToImmutableArray())))
-            return true;
-
-        if (end >= nodes.Count || nodes[end] is not LabelNode)
-            return false;
-
-        var nextEnd = AstControlFlowHelpers.NextLabelIndex(nodes, end);
-        var fallThrough = nodes.GetRange(end + 1, nextEnd - end - 1);
-        return fallThrough.Count > 0
-            && !AstControlFlowHelpers.ContainsLabel(fallThrough)
-            && !fallThrough.Any(AstControlFlowHelpers.ContainsLoop)
-            && AstControlFlowHelpers.EndsControlFlow(
-                new BlockNode(symbols, fallThrough.ToImmutableArray()));
     }
 
     private static Symbol? FindInlineTarget(

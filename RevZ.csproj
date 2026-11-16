@@ -36,6 +36,7 @@
 
     <ItemGroup>
         <Compile Remove="Tools\**\*.cs" />
+        <Compile Remove="Tests\**\*.cs" />
     </ItemGroup>
 
     <ItemGroup>

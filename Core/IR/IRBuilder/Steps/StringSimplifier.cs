@@ -31,7 +31,10 @@ public static class StringSimplifier
         public int GetHashCode(T obj) => RuntimeHelpers.GetHashCode(obj);
     }
 
-    public static void Run(Function function)
+    public static IReadOnlySet<Function> GetReadOnlyTargets(IEnumerable<Function> functions)
+        => functions.Where(IsReadOnlyStringTarget).ToHashSet();
+
+    public static void Run(Function function, IReadOnlySet<Function>? readOnlyTargets = null)
     {
         var definitions = BuildDefinitions(function);
         var stores = CollectStores(function, definitions);
@@ -49,7 +52,7 @@ public static class StringSimplifier
                 if (block.Instructions[instructionIndex].Item1 is not Call call)
                     continue;
 
-                if (!IsReadOnlyStringCall(call))
+                if (!IsReadOnlyStringCall(call, readOnlyTargets))
                     continue;
 
                 for (var argumentIndex = 0; argumentIndex < call.Arguments.Length; argumentIndex++)
@@ -66,7 +69,8 @@ public static class StringSimplifier
                         blockIndex,
                         instructionIndex,
                         call,
-                        callAddress);
+                        callAddress,
+                        readOnlyTargets);
                     if (candidate is null)
                         continue;
 
@@ -133,7 +137,8 @@ public static class StringSimplifier
         int callBlockIndex,
         int callInstructionIndex,
         Call call,
-        Address callAddress)
+        Address callAddress,
+        IReadOnlySet<Function>? readOnlyTargets)
     {
         var possible = stores
             .Where(entry => ReferenceEquals(entry.Base, callAddress.Base)
@@ -179,7 +184,7 @@ public static class StringSimplifier
                     entries))
                 continue;
 
-            if (!IsSafeBufferUse(function, definitions, stores, call, callAddress, entries))
+            if (!IsSafeBufferUse(function, definitions, stores, call, callAddress, entries, readOnlyTargets))
                 continue;
 
             return new Candidate(text, entries);
@@ -194,7 +199,8 @@ public static class StringSimplifier
         IReadOnlyList<StoreEntry> stores,
         Call targetCall,
         Address stringAddress,
-        IReadOnlyList<StoreEntry> stringStores)
+        IReadOnlyList<StoreEntry> stringStores,
+        IReadOnlySet<Function>? readOnlyTargets)
     {
         var start = stringAddress.Offset;
         var end = stringStores.Max(entry => entry.Offset + entry.Bytes.Length);
@@ -242,7 +248,7 @@ public static class StringSimplifier
 
                         if (!ReferenceEquals(call, targetCall)
                             || argumentAddress.Offset != start
-                            || !IsReadOnlyStringCall(call))
+                            || !IsReadOnlyStringCall(call, readOnlyTargets))
                             return false;
                     }
                 }
@@ -275,11 +281,12 @@ public static class StringSimplifier
                 ContainsInlineLoad(argument, definitions, stringAddress, start, end));
     }
 
-    private static bool IsReadOnlyStringCall(Call call)
-    {
-        if (call.FunctionTarget is not { } target)
-            return false;
+    private static bool IsReadOnlyStringCall(Call call, IReadOnlySet<Function>? readOnlyTargets)
+        => call.FunctionTarget is { } target
+            && (readOnlyTargets?.Contains(target) ?? IsReadOnlyStringTarget(target));
 
+    private static bool IsReadOnlyStringTarget(Function target)
+    {
         var name = target.Name.ToLowerInvariant();
         if (name is "printf" or "puts" or "fputs" or "strlen" or "strcmp" or "strncmp" or "out")
             return true;

@@ -55,7 +55,8 @@ public sealed class StructureControlFlowStep : IAstStep
             changed = false;
             for (var index = 0; index < nodes.Count; index++)
             {
-                if (!TryInlineGotoDiamond(nodes, index, symbols, references))
+                if (!TryStructureFallthrough(nodes, index, symbols, references)
+                    && !TryInlineGotoDiamond(nodes, index, symbols, references))
                     continue;
 
                 changed = true;
@@ -116,6 +117,44 @@ public sealed class StructureControlFlowStep : IAstStep
         => node is BlockNode block
             ? StructureBlock(block, symbols, references, allowDiamondInlining)
             : node;
+
+    private static bool TryStructureFallthrough(
+        List<Node> nodes,
+        int ifIndex,
+        SymbolTable symbols,
+        Dictionary<Symbol, int> references)
+    {
+        if (nodes[ifIndex] is not IfStmtNode
+            {
+                True: IdentifierNode { Symbol.Kind: SymbolKind.Label } trueTarget,
+                False: IdentifierNode { Symbol.Kind: SymbolKind.Label } falseTarget
+            } statement
+            || ifIndex + 1 >= nodes.Count
+            || nodes[ifIndex + 1] is not LabelNode firstLabel
+            || references.GetValueOrDefault(firstLabel.Symbol) != 1)
+            return false;
+
+        var firstIsTrue = Equals(firstLabel.Symbol, trueTarget.Symbol);
+        if (!firstIsTrue && !Equals(firstLabel.Symbol, falseTarget.Symbol))
+            return false;
+
+        var continuation = firstIsTrue ? falseTarget.Symbol : trueTarget.Symbol;
+        var end = AstControlFlowHelpers.NextLabelIndex(nodes, ifIndex + 1);
+        if (end >= nodes.Count || nodes[end] is not LabelNode merge || !Equals(merge.Symbol, continuation))
+            return false;
+
+        var branchNodes = nodes.GetRange(ifIndex + 2, end - ifIndex - 2);
+        if (AstControlFlowHelpers.ContainsLabel(branchNodes))
+            return false;
+
+        // The skipped block stays conditional; the common continuation stays in place.
+        nodes[ifIndex] = new IfStmtNode(
+            firstIsTrue ? statement.Condition : new LogicalNotNode(statement.Condition),
+            new BlockNode(symbols, branchNodes.ToImmutableArray()),
+            null);
+        nodes.RemoveRange(ifIndex + 1, end - ifIndex - 1);
+        return true;
+    }
 
     private static bool TryInlineGotoDiamond(
         List<Node> nodes,

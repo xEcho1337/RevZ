@@ -75,6 +75,19 @@ Imported themes are stored in the per-user theme directory:
 - Linux: `~/.config/RevZ/themes`
 - Windows: `%APPDATA%/RevZ/themes`
 
+## Regression checks
+
+Run `dotnet run --project Tests/RevZ.RegressionTests.csproj` to check control-flow
+rewrites, stack argument rendering, and the complete assembly-to-AST pipeline.
+The main fixture checks call ordering and return values across 120 combinations
+of argument counts, validator results, and returning/nonreturning helpers.
+An optional path to the original `ObscureSecurity` ELF also checks its stripped
+function discovery and decompiled main:
+
+```sh
+dotnet run --project Tests/RevZ.RegressionTests.csproj -- /path/to/ObscureSecurity
+```
+
 ## License
 
 RevZ is licensed under the Apache 2.0 license.

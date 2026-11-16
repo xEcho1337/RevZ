@@ -451,13 +451,7 @@ public class SourceCodeBuilder
         };
 
     private static bool IsStackAddressValue(Node node)
-        => node is StackSlotNode
-            || StackSlotNode.IsAddress(node)
-            || node is MemAddressNode { Value: var value }
-                && (value is StackSlotNode
-                    || StackSlotNode.IsAddress(value)
-                    || StackSlotNode.TryGetName(value, out _)
-                    || StackSlotNode.TryGetIndexedName(value, out _, out _));
+        => StackSlotNode.IsAddress(node);
 
     private void PrintBlockNodes(IReadOnlyList<Node> nodes, int indent)
     {

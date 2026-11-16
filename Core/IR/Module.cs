@@ -47,7 +47,9 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
         phase.Restart();
         Console.WriteLine("[IR] Optimizing functions in parallel...");
-        Parallel.ForEach(_functions, OptimizeFunction);
+        // Snapshot callee effects before workers start mutating instruction lists.
+        var readOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
+        Parallel.ForEach(_functions, function => OptimizeFunction(function, readOnlyStringTargets));
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
         // Branch simplification can remove CFG edges and blocks. Rebuild loop
@@ -71,12 +73,14 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         // materialized strings).
         phase.Restart();
         Console.WriteLine("[IR] Finalizing post-phi constants...");
-        Parallel.ForEach(_functions.Where(function => function.Loops.Count == 0), OptimizeFunction);
+        var postPhiReadOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
+        Parallel.ForEach(_functions.Where(function => function.Loops.Count == 0),
+            function => OptimizeFunction(function, postPhiReadOnlyStringTargets));
         Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
     }
 
-    private static void OptimizeFunction(Function func)
+    private static void OptimizeFunction(Function func, IReadOnlySet<Function> readOnlyStringTargets)
     {
         int previousInstructionCount;
         do
@@ -94,7 +98,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
             DeadCodeElimination.Run(func);
         } while (func.Blocks.Sum(b => b.Instructions.Count) != previousInstructionCount);
 
-        StringSimplifier.Run(func);
+        StringSimplifier.Run(func, readOnlyStringTargets);
     }
 
     public void Print()
