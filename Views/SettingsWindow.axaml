@@ -218,12 +218,12 @@
                                                    FontSize="13"
                                                    FontWeight="SemiBold" />
                                         <Border HorizontalAlignment="Left">
-                                            <Menu>
-                                                <MenuItem Header="Add provider" Classes="provider-selector">
+                                            <Menu Classes="fallback-menu">
+                                                <MenuItem Header="Add provider" Classes="fallback-menu">
                                                     <MenuItem Header="Add custom provider"
-                                                              Classes="provider-selector">
+                                                              Classes="fallback-menu">
                                                         <MenuItem Header="OpenAI-compatible endpoint"
-                                                                  Classes="provider-selector"
+                                                                  Classes="fallback-menu"
                                                                   Click="AddCompatible_OnClick" />
                                                     </MenuItem>
                                                 </MenuItem>
