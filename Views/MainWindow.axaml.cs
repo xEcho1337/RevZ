@@ -271,29 +271,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task InitializeAiAsync()
     {
-        if (ConfigManager.CurrentConfig.AiProviders?.Any(provider =>
-                string.Equals(provider.Id, "opencode", StringComparison.OrdinalIgnoreCase)
-                && !provider.Enabled) == true)
-        {
-            Console.WriteLine("OpenCode is disabled in AI provider settings; skipping MCP setup.");
-            await PrintAvailableModelsAsync();
-            return;
-        }
-
         try
         {
             var endpoint = await McpHttpServer.StartAsync();
-            var configured = await new McpClientManager().ConnectRevbroHttpAsync(endpoint);
-            if (!configured)
-                Console.Error.WriteLine("RevZ MCP could not be configured in OpenCode.");
+            Console.WriteLine($"RevZ MCP server: {endpoint}");
         }
         catch (Exception exception)
         {
             Console.Error.WriteLine($"RevZ MCP startup failed: {exception.Message}");
         }
 
-        // Model discovery runs after MCP setup so the first OpenCode session cannot
-        // be created while the RevZ server is still missing from OpenCode's config.
         await PrintAvailableModelsAsync();
     }
 
@@ -578,13 +565,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
             ChatViewModel.SetModels(models);
-            Console.WriteLine("Available OpenCode Console models:");
+            Console.WriteLine("Available AI models:");
             foreach (var model in models)
                 Console.WriteLine($"- {model}");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Unable to fetch OpenCode models: {ex.Message}");
+            Console.WriteLine($"Unable to fetch AI models: {ex.Message}");
         }
     }
 
@@ -624,7 +611,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
     
     private void AppSettings_OnClick(object? sender, System.EventArgs args)
-        => new SettingsWindow(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming).Show();
+    {
+        var settings = new SettingsWindow(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming);
+        settings.Closed += async (_, _) =>
+        {
+            if (!settings.AiProvidersChanged)
+                return;
+
+            var config = AiConfig.FromEnvironment();
+            foreach (var session in ChatViewModel.Sessions)
+                session.UpdateProviderConfiguration(config);
+            await PrintAvailableModelsAsync();
+        };
+        settings.Show();
+    }
 
     private void UpdateFunctionNaming()
     {

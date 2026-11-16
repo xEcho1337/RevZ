@@ -62,10 +62,27 @@ public partial class ChatSessionViewModel : ObservableObject
     [ObservableProperty]
     private string? _selectedModel;
 
+    public IReadOnlyList<string> ReasoningEffortOptions => Client.GetReasoningEfforts(SelectedModel);
+
+    [ObservableProperty]
+    private string _selectedReasoningEffort = ReasoningEfforts.Default;
+
+    partial void OnSelectedReasoningEffortChanged(string value)
+    {
+        var selected = ReasoningEffortOptions.Contains(value) ? value : ReasoningEfforts.Default;
+        if (selected != value)
+        {
+            SelectedReasoningEffort = selected;
+            return;
+        }
+        Client.ReasoningEffort = selected;
+    }
+
     public ChatSessionViewModel(AiClient ai)
     {
         Client = ai;
         _selectedModel = string.IsNullOrWhiteSpace(ai.Model) ? null : ai.Model;
+        SelectedReasoningEffort = ai.ReasoningEffort;
         Client.ActivityReported += OnAiActivity;
         Client.QuestionRequested = ShowQuestionsAsync;
         Messages.CollectionChanged += (_, _) =>
@@ -208,6 +225,17 @@ public partial class ChatSessionViewModel : ObservableObject
     partial void OnSelectedModelChanged(string? value)
     {
         Client.Model = value ?? string.Empty;
+        if (!ReasoningEffortOptions.Contains(SelectedReasoningEffort))
+            SelectedReasoningEffort = ReasoningEfforts.Default;
+        OnPropertyChanged(nameof(ReasoningEffortOptions));
+    }
+
+    public void UpdateProviderConfiguration(AiConfig config)
+    {
+        Client.UpdateConfiguration(config);
+        if (!ReasoningEffortOptions.Contains(SelectedReasoningEffort))
+            SelectedReasoningEffort = ReasoningEfforts.Default;
+        OnPropertyChanged(nameof(ReasoningEffortOptions));
     }
 
     public void SetModels(IEnumerable<string> models)

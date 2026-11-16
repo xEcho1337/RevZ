@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -38,7 +39,7 @@ public abstract class ProviderHttpAdapter : IAiProviderAdapter
     public AiProviderDefinition Definition { get; }
 
     protected string ApiEndpoint(string resource) =>
-        Definition.BaseUrl.TrimEnd('/').EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
+        Regex.IsMatch(new Uri(Definition.BaseUrl).AbsolutePath, @"/v\d+(?:alpha\d*|beta\d*)?(?:/|$)", RegexOptions.IgnoreCase)
             ? resource
             : $"v1/{resource}";
 
@@ -49,7 +50,8 @@ public abstract class ProviderHttpAdapter : IAiProviderAdapter
         string model,
         IReadOnlyList<object> tools,
         Action<AiActivity>? activityReported = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? reasoningEffort = null);
 
     protected async Task<T> GetJsonAsync<T>(string endpoint, CancellationToken cancellationToken)
     {

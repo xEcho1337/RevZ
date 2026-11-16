@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -25,17 +24,7 @@ public static class AiProviderRegistry
     /// <summary>Returns the providers shown by default in the Settings window.</summary>
     public static IReadOnlyList<AiProviderDefinition> BuiltInDefinitions() =>
     [
-        new AiProviderDefinition
-        {
-            Id = "opencode",
-            Name = "OpenCode",
-            BaseUrl = ResolveOpenCodeBaseUrl(),
-            ApiKey = OpenCodeCredentials.Resolve(),
-            DefaultModel = Environment.GetEnvironmentVariable("OPENCODE_MODEL"),
-            Protocol = AiProviderProtocol.OpenCode,
-            FreeModelsOnly = true
-        },
-        new AiProviderDefinition
+        new()
         {
             Id = "anthropic",
             Name = "Claude (Anthropic)",
@@ -44,7 +33,7 @@ public static class AiProviderRegistry
             DefaultModel = GetEnvironmentVariable("ANTHROPIC_MODEL"),
             Protocol = AiProviderProtocol.Anthropic
         },
-        new AiProviderDefinition
+        new()
         {
             Id = "openai",
             Name = "Codex (OpenAI)",
@@ -53,7 +42,7 @@ public static class AiProviderRegistry
             DefaultModel = GetEnvironmentVariable("OPENAI_MODEL"),
             Protocol = AiProviderProtocol.OpenAiCompatible
         },
-        new AiProviderDefinition
+        new()
         {
             Id = "deepseek",
             Name = "DeepSeek",
@@ -62,7 +51,7 @@ public static class AiProviderRegistry
             DefaultModel = GetEnvironmentVariable("DEEPSEEK_MODEL"),
             Protocol = AiProviderProtocol.OpenAiCompatible
         },
-        new AiProviderDefinition
+        new()
         {
             Id = "google",
             Name = "Google Gemini",
@@ -71,7 +60,7 @@ public static class AiProviderRegistry
             DefaultModel = GetEnvironmentVariable("GOOGLE_MODEL") ?? GetEnvironmentVariable("GEMINI_MODEL"),
             Protocol = AiProviderProtocol.OpenAiCompatible
         },
-        new AiProviderDefinition
+        new()
         {
             Id = "mistral",
             Name = "Mistral",
@@ -87,17 +76,6 @@ public static class AiProviderRegistry
         var providers = new List<AiProviderDefinition>();
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        Add(providers, ids, new AiProviderDefinition
-        {
-            Id = "opencode",
-            Name = "OpenCode",
-            BaseUrl = ResolveOpenCodeBaseUrl(),
-            ApiKey = OpenCodeCredentials.Resolve(),
-            DefaultModel = Environment.GetEnvironmentVariable("OPENCODE_MODEL"),
-            Protocol = AiProviderProtocol.OpenCode,
-            FreeModelsOnly = true
-        });
-
         AddWhenConfigured(providers, ids, "openai", "OpenAI", "OPENAI_API_KEY",
             "https://api.openai.com/v1", AiProviderProtocol.OpenAiCompatible);
         AddWhenConfigured(providers, ids, "anthropic", "Anthropic", "ANTHROPIC_API_KEY",
@@ -110,7 +88,8 @@ public static class AiProviderRegistry
             "https://api.mistral.ai/v1", AiProviderProtocol.OpenAiCompatible);
 
         var genericBaseUrl = GetEnvironmentVariable("REVBRO_LLM_BASE_URL");
-        if (!string.IsNullOrWhiteSpace(genericBaseUrl))
+        if (!string.IsNullOrWhiteSpace(genericBaseUrl)
+            && !IsRemovedProvider(GetEnvironmentVariable("REVBRO_LLM_PROTOCOL")))
         {
             Add(providers, ids, new AiProviderDefinition
             {
@@ -132,7 +111,7 @@ public static class AiProviderRegistry
             LoadJson(providers, ids, json);
 
         // A disabled entry in Settings explicitly wins over environment-based
-        // discovery, including the always-present OpenCode provider.
+        // discovery.
         foreach (var disabled in ConfigManager.CurrentConfig.AiProviders?.Where(provider => !provider.Enabled) ?? [])
         {
             providers.RemoveAll(provider =>
@@ -145,6 +124,8 @@ public static class AiProviderRegistry
         foreach (var configured in ConfigManager.CurrentConfig.AiProviders ?? [])
         {
             if (!configured.Enabled
+                || IsRemovedProvider(configured.Id)
+                || !Enum.IsDefined(configured.Protocol)
                 || string.IsNullOrWhiteSpace(configured.Id)
                 || string.IsNullOrWhiteSpace(configured.BaseUrl))
                 continue;
@@ -155,8 +136,7 @@ public static class AiProviderRegistry
                 Name = string.IsNullOrWhiteSpace(configured.Name) ? configured.Id.Trim() : configured.Name.Trim(),
                 BaseUrl = configured.BaseUrl.Trim(),
                 Protocol = configured.Protocol,
-                ApiKey = configured.ApiKey,
-                FreeModelsOnly = string.Equals(configured.Id, "opencode", StringComparison.OrdinalIgnoreCase)
+                ApiKey = configured.ApiKey
             };
 
             // Explicit settings take precedence over an environment provider with
@@ -202,16 +182,14 @@ public static class AiProviderRegistry
     {
         try
         {
-            var items = json.TrimStart().StartsWith("[", StringComparison.Ordinal)
+            List<AiProviderFileDefinition> items = json.TrimStart().StartsWith('[')
                 ? JsonSerializer.Deserialize<List<AiProviderFileDefinition>>(json) ?? []
-                : new List<AiProviderFileDefinition>
-                {
-                    JsonSerializer.Deserialize<AiProviderFileDefinition>(json) ?? new AiProviderFileDefinition()
-                };
+                : [JsonSerializer.Deserialize<AiProviderFileDefinition>(json) ?? new AiProviderFileDefinition()];
 
             foreach (var item in items)
             {
-                if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.BaseUrl))
+                if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.BaseUrl)
+                    || IsRemovedProvider(item.Id) || IsRemovedProvider(item.Protocol))
                     continue;
 
                 var apiKey = item.ApiKey;
@@ -254,7 +232,8 @@ public static class AiProviderRegistry
 
     private static void Add(ICollection<AiProviderDefinition> providers, ISet<string> ids, AiProviderDefinition provider)
     {
-        if (string.IsNullOrWhiteSpace(provider.Id) || string.IsNullOrWhiteSpace(provider.BaseUrl) || !ids.Add(provider.Id))
+        if (string.IsNullOrWhiteSpace(provider.Id) || string.IsNullOrWhiteSpace(provider.BaseUrl)
+            || IsRemovedProvider(provider.Id) || !Enum.IsDefined(provider.Protocol) || !ids.Add(provider.Id))
             return;
         providers.Add(provider);
     }
@@ -262,7 +241,6 @@ public static class AiProviderRegistry
     private static AiProviderProtocol ParseProtocol(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "anthropic" or "claude" => AiProviderProtocol.Anthropic,
-        "opencode" => AiProviderProtocol.OpenCode,
         _ => AiProviderProtocol.OpenAiCompatible
     };
 
@@ -270,39 +248,7 @@ public static class AiProviderRegistry
         Environment.GetEnvironmentVariable(name) ??
         Environment.GetEnvironmentVariable(name.Replace("REVBRO", "REVbro", StringComparison.Ordinal));
 
-    private static string ResolveOpenCodeBaseUrl()
-    {
-        var server = Environment.GetEnvironmentVariable("OPENCODE_SERVER_URL");
-        if (Uri.TryCreate(server, UriKind.Absolute, out _))
-            return server!;
-
-        try
-        {
-            var executable = "opencode";
-            var bundled = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".opencode", "bin", "opencode");
-            if (File.Exists(bundled)) executable = bundled;
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = executable,
-                Arguments = "service status",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-            if (process is not null)
-            {
-                var output = process.StandardOutput.ReadToEnd().Trim();
-                process.WaitForExit(500);
-                if (Uri.TryCreate(output, UriKind.Absolute, out var serviceUri))
-                    return serviceUri.ToString().TrimEnd('/') + "/api";
-            }
-        }
-        catch { }
-
-        var configured = Environment.GetEnvironmentVariable("OPENCODE_BASE_URL");
-        if (Uri.TryCreate(configured, UriKind.Absolute, out var configuredUri) && !configuredUri.IsLoopback)
-            return configured!;
-
-        return "https://opencode.ai/inference/v1";
-    }
+    // Ignore obsolete saved entries rather than treating them as custom providers.
+    internal static bool IsRemovedProvider(string? id) =>
+        string.Equals(id?.Trim(), "opencode", StringComparison.OrdinalIgnoreCase);
 }

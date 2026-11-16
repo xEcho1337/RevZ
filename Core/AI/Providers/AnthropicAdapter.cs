@@ -43,17 +43,22 @@ public sealed class AnthropicAdapter : ProviderHttpAdapter
         string model,
         IReadOnlyList<object> tools,
         Action<AiActivity>? activityReported = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? reasoningEffort = null)
     {
         var system = messages.FirstOrDefault(message => message.Role == "system")?.Content;
-        var request = new
+        var request = new Dictionary<string, object?>
         {
-            model = SplitModel(model, Definition.Id).ModelId,
-            max_tokens = 4096,
-            system,
-            messages = messages.Where(message => message.Role != "system").Select(SerializeMessage).ToArray(),
-            tools = tools.Count == 0 ? null : tools.Select(SerializeTool).ToArray()
+            ["model"] = SplitModel(model, Definition.Id).ModelId,
+            ["max_tokens"] = 4096,
+            ["messages"] = messages.Where(message => message.Role != "system").Select(SerializeMessage).ToArray()
         };
+        if (system is not null)
+            request["system"] = system;
+        if (tools.Count > 0)
+            request["tools"] = tools.Select(SerializeTool).ToArray();
+        if (reasoningEffort is not null)
+            request["output_config"] = new { effort = reasoningEffort };
 
         var payload = await PostJsonAsync<object, AnthropicCompletionResponse>(
             ApiEndpoint("messages"), request, cancellationToken);

@@ -9,7 +9,7 @@ namespace RevZ.Core.AI;
 /// <summary>
 /// Transport boundary for a provider. The chat orchestration layer can depend on
 /// this contract without knowing whether the provider is OpenAI-compatible,
-/// Anthropic, OpenCode, or a user supplied adapter.
+/// Anthropic, or a user supplied adapter.
 /// </summary>
 public interface IAiProviderAdapter
 {
@@ -22,7 +22,8 @@ public interface IAiProviderAdapter
         string model,
         IReadOnlyList<object> tools,
         Action<AiActivity>? activityReported = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? reasoningEffort = null);
 }
 
 /// <summary>A single option presented by an interactive agent question.</summary>

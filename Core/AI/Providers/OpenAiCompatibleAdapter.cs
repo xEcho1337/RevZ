@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using RevZ.Core.AI.MCP;
@@ -36,48 +37,73 @@ public sealed class OpenAiCompatibleAdapter(AiProviderDefinition definition) : P
         string model,
         IReadOnlyList<object> tools,
         Action<AiActivity>? activityReported = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? reasoningEffort = null)
     {
-        var request = new
+        var modelId = SplitModel(model, Definition.Id).ModelId;
+        var request = new Dictionary<string, object?>
         {
-            model = SplitModel(model, Definition.Id).ModelId,
-            messages = messages.Select(SerializeMessage).ToArray(),
-            tools = tools.Count == 0 ? null : tools,
-            tool_choice = tools.Count == 0 ? null : "auto",
-            stream = false,
-            temperature = 0.1
+            ["model"] = modelId,
+            ["messages"] = messages.Select(SerializeMessage).ToArray(),
+            ["stream"] = false
         };
+        if (tools.Count > 0)
+        {
+            request["tools"] = tools;
+            request["tool_choice"] = "auto";
+        }
+        if (reasoningEffort is not null)
+        {
+            var deepSeek = string.Equals(Definition.Id, "deepseek", StringComparison.OrdinalIgnoreCase);
+            if (deepSeek)
+                request["thinking"] = new { type = reasoningEffort == "none" ? "disabled" : "enabled" };
+            request["reasoning_effort"] = reasoningEffort;
+        }
+        // Reasoning models may reject temperature even when the effort is omitted.
+        if (ReasoningEfforts.ForModel(Definition, modelId).Count == 0)
+            request["temperature"] = 0.1;
 
         var payload = await PostJsonAsync<object, OpenAiCompletionResponse>(
             ApiEndpoint("chat/completions"), request, cancellationToken);
         var message = payload.Choices.FirstOrDefault()?.Message ?? new OpenAiMessageDto();
         var calls = ParseToolCalls(message);
-        var content = message.Content ?? string.Empty;
-        var assistant = new AiMessage("assistant", content, calls);
+        var content = ReadTextContent(message.Content);
+        var assistant = new AiMessage("assistant", content, calls,
+            ReasoningContent: message.ReasoningContent, ProviderContent: message.Content);
         return new AiCompletionResult(CleanOutput(content), calls, assistant);
     }
 
     private static object SerializeMessage(AiMessage message)
     {
-        if (message.Role == "tool")
-            return new
-            {
-                role = message.Role,
-                tool_call_id = message.ToolCallId,
-                content = message.Content
-            };
-
-        if (message.ToolCalls is not { Count: > 0 })
-            return new { role = message.Role, content = message.Content };
-        
-        var calls = message.ToolCalls.Select(call => new
+        var result = new Dictionary<string, object?>
         {
-            id = call.Id,
-            type = "function",
-            function = new { name = call.Name, arguments = call.Arguments.GetRawText() }
-        });
-        return new { role = message.Role, content = message.Content, tool_calls = calls };
+            ["role"] = message.Role,
+            ["content"] = message.ProviderContent is { ValueKind: JsonValueKind.Array } blocks
+                ? blocks : message.Content
+        };
+        if (message.Role == "tool")
+            result["tool_call_id"] = message.ToolCallId;
+        if (message.ReasoningContent is not null)
+            result["reasoning_content"] = message.ReasoningContent;
+        if (message.ToolCalls is { Count: > 0 })
+            result["tool_calls"] = message.ToolCalls.Select(call => new
+            {
+                id = call.Id,
+                type = "function",
+                function = new { name = call.Name, arguments = call.Arguments.GetRawText() }
+            }).ToArray();
+        return result;
+    }
 
+    private static string ReadTextContent(JsonElement content)
+    {
+        if (content.ValueKind == JsonValueKind.String)
+            return content.GetString() ?? string.Empty;
+        if (content.ValueKind != JsonValueKind.Array)
+            return string.Empty;
+        return string.Concat(content.EnumerateArray()
+            .Where(part => part.TryGetProperty("type", out var type) && type.GetString() == "text")
+            .Select(part => part.TryGetProperty("text", out var text) ? text.GetString() : null));
     }
 
     private static IReadOnlyList<AiToolCall> ParseToolCalls(OpenAiMessageDto message)

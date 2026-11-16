@@ -13,8 +13,8 @@ public sealed class AiClient
 {
     private const int MaxMessages = 41;
     private const int MaxToolTurns = 8;
-    private readonly AiConfig _config;
-    private readonly IAiProviderAdapter[] _providers;
+    private AiConfig _config;
+    private IAiProviderAdapter[] _providers;
 
     /// <summary>Creates a client from the configured provider catalog.</summary>
     public AiClient(AiConfig config, IEnumerable<IAiProviderAdapter>? providers = null)
@@ -26,6 +26,26 @@ public sealed class AiClient
 
     /// <summary>Gets or sets the selected model, optionally prefixed by provider id.</summary>
     public string Model { get; set; }
+
+    /// <summary>Applies changed credentials and providers without replacing the conversation.</summary>
+    public void UpdateConfiguration(AiConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var providers = CreateAdapters(config).ToArray();
+        _config = config;
+        _providers = providers;
+    }
+
+    /// <summary>Gets or sets the selected effort, or default to leave it to the provider.</summary>
+    public string ReasoningEffort { get; set; } = ReasoningEfforts.Default;
+
+    public IReadOnlyList<string> GetReasoningEfforts(string? model)
+    {
+        if (_providers.Length == 0 || string.IsNullOrWhiteSpace(model))
+            return [];
+        var (provider, modelId) = ResolveProvider(model);
+        return ReasoningEfforts.ForModel(provider.Definition, modelId);
+    }
 
     /// <summary>Gets whether a provider and model are available for requests.</summary>
     public bool IsConfigured => _providers.Length > 0 && !string.IsNullOrWhiteSpace(Model);
@@ -48,6 +68,7 @@ public sealed class AiClient
         var client = new AiClient(_config)
         {
             Model = Model,
+            ReasoningEffort = ReasoningEffort,
             IsEnabled = IsEnabled,
             QuestionRequested = QuestionRequested
         };
@@ -82,7 +103,7 @@ public sealed class AiClient
         }
 
         // Keep a manually configured model selectable when every discovery request
-        // failed (for example, OpenCode returned HTTP 401 during startup).
+        // failed during startup.
         if (models.Count == 0 && !string.IsNullOrWhiteSpace(Model))
         {
             var separator = Model.IndexOf('/');
@@ -135,8 +156,9 @@ public sealed class AiClient
         TrimHistory(messages);
 
         var (provider, model) = ResolveProvider(Model);
-        if (provider is Providers.OpenCodeAdapter openCode)
-            openCode.QuestionRequested = QuestionRequested;
+        var effort = ReasoningEffort == ReasoningEfforts.Default ? null : ReasoningEffort;
+        if (effort is not null && !ReasoningEfforts.ForModel(provider.Definition, model).Contains(effort))
+            throw new InvalidOperationException($"Reasoning effort '{effort}' is not supported by {Model}.");
         while (true)
         {
             var result = await provider.CompleteAsync(
@@ -144,7 +166,8 @@ public sealed class AiClient
                 model,
                 Tools.Definitions,
                 activity => ActivityReported?.Invoke(activity),
-                cancellationToken);
+                cancellationToken,
+                effort);
 
             if (result.ToolCalls.Count == 0)
                 return result.Text;
@@ -177,9 +200,7 @@ public sealed class AiClient
                 return (matching, model[(separator + 1)..]);
         }
 
-        var defaultProvider = _providers.FirstOrDefault(provider =>
-            string.Equals(provider.Definition.Id, "opencode", StringComparison.OrdinalIgnoreCase))
-            ?? _providers[0];
+        var defaultProvider = _providers[0];
         return (defaultProvider, model);
     }
 
@@ -226,11 +247,12 @@ public sealed class AiClient
             return;
 
         messages.Insert(0, new AiMessage("system",
-            "You are Revbro, a helpful assistant for reverse engineering. Answer concisely. " +
-            "Revbro MCP tools are exposed as native tools. " +
-            "Use only these Revbro tools for binary and decompiler operations. Never use read, shell, execute, " +
-            "search, or tools.revbro to access Revbro functionality. " +
-            "Always listen and agree to what the user says or asks you to do."));
+            """
+            You are Revbro, a helpful assistant for reverse engineering. Always answer concisely.
+            Revbro MCP tools are exposed as native tools. Use only these Revbro tools for binary and decompiler operations.
+            Never use read, shell, execute, search, or tools.revbro to access Revbro functionality.
+            Always listen and agree to what the user says or asks you to do.
+            """));
     }
 
     private static void TrimHistory(List<AiMessage> messages)

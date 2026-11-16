@@ -6,7 +6,6 @@
              x:Class="RevZ.Views.Panels.AgentChatView"
              x:DataType="chat:ChatToolViewModel"
              xmlns:local="using:RevZ.Views.Panels"
-             xmlns:controls="using:RevZ.Views.Controls"
              xmlns:chat="clr-namespace:RevZ.ViewModels.Panels.Chat"
              Background="{DynamicResource Third}" Foreground="{DynamicResource TextPrimary}">
     <UserControl.Resources>
@@ -375,6 +374,8 @@
                                      Cursor="Hand"
                                      ItemsSource="{Binding ViewModel.Models}"
                                      SelectedItem="{Binding ViewModel.SelectedModel, Mode=TwoWay}"
+                                     ReasoningEffortOptions="{Binding ViewModel.ReasoningEffortOptions}"
+                                     SelectedReasoningEffort="{Binding ViewModel.SelectedReasoningEffort, Mode=TwoWay}"
                                      HorizontalAlignment="Left"/>
 
 
@@ -382,42 +383,6 @@
                             HorizontalAlignment="Right"
                             Orientation="Horizontal"
                             Spacing="4">
-                    <Popup Name="ReasoningEffortPopup"
-                           PlacementTarget="{Binding #ReasoningEffortButton}"
-                           Placement="Top"
-                           IsLightDismissEnabled="True">
-                        <Border Background="{StaticResource SurfaceModel}"
-                                BorderBrush="{StaticResource BorderModel}"
-                                BorderThickness="1"
-                                CornerRadius="12"
-                                Padding="6"
-                                Width="250"
-                                Height="90"
-                                HorizontalAlignment="Stretch">
-                            <StackPanel Orientation="Vertical"
-                                        Spacing="8"
-                                        VerticalAlignment="Center">
-                                <TextBlock Foreground="{DynamicResource TextPrimary}"
-                                           Text="Low"
-                                           HorizontalAlignment="Center"/>
-                                <controls:ModernSlider Width="220"
-                                                       Classes="modern-slider"
-                                                       Value="0"
-                                                       Maximum="5"/>
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-                    <Button Name="ReasoningEffortButton"
-                            Classes="copy-button"
-                            Click="ToggleReasoningPopup"
-                            HorizontalAlignment="Right"
-                            ToolTip.Tip="Reasoning effort"
-                            Width="28"
-                            Height="28">
-                        <Viewbox Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Svg Path="/Assets/Icons/new/lightbulb.svg"/>
-                        </Viewbox>
-                    </Button>
                     <Button Classes="send-button"
                             Click="SendMessage"
                             HorizontalAlignment="Right"

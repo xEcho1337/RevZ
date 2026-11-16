@@ -5,8 +5,11 @@ using System.Collections.Specialized;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using RevZ.Core.AI;
 
 namespace RevZ.Views.Panels;
 
@@ -14,6 +17,27 @@ public sealed record ModelOption(string Value, string DisplayText, string IconPa
 
 public partial class ModelSelector : OptionSelector
 {
+    public static readonly StyledProperty<IReadOnlyList<string>> ReasoningEffortOptionsProperty =
+        AvaloniaProperty.Register<ModelSelector, IReadOnlyList<string>>(nameof(ReasoningEffortOptions), Array.Empty<string>());
+
+    public static readonly StyledProperty<string> SelectedReasoningEffortProperty =
+        AvaloniaProperty.Register<ModelSelector, string>(nameof(SelectedReasoningEffort), ReasoningEfforts.Default,
+            defaultBindingMode: BindingMode.TwoWay);
+
+    public IReadOnlyList<string> ReasoningEffortOptions
+    {
+        get => GetValue(ReasoningEffortOptionsProperty);
+        set => SetValue(ReasoningEffortOptionsProperty, value);
+    }
+
+    public string SelectedReasoningEffort
+    {
+        get => GetValue(SelectedReasoningEffortProperty);
+        set => SetValue(SelectedReasoningEffortProperty, value);
+    }
+
+    private bool _updatingReasoningEffort;
+
     private const double MinimumPopupWidth = 240;
     private const double MaximumPopupWidth = 420;
     private const double ModelRowHeight = 30;
@@ -22,7 +46,6 @@ public partial class ModelSelector : OptionSelector
 
     private static readonly Dictionary<string, string> ProviderIcons = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["opencode"] = "/Assets/Icons/providers/opencode.svg",
         ["deepseek"] = "/Assets/Icons/providers/deepseek.svg",
         ["openai"] = "/Assets/Icons/providers/openai.svg",
         ["anthropic"] = "/Assets/Icons/providers/anthropic.svg",
@@ -37,11 +60,27 @@ public partial class ModelSelector : OptionSelector
         InitializeComponent();
         ModelPopup.PlacementTarget = SelectorButton;
         UpdateButtonText();
+        ReasoningEffortSlider.PropertyChanged += (_, change) =>
+        {
+            if (change.Property != RangeBase.ValueProperty || _updatingReasoningEffort)
+                return;
+            var index = (int)Math.Round(ReasoningEffortSlider.Value);
+            if (index >= 0 && index < ReasoningEffortOptions.Count)
+                SetCurrentValue(SelectedReasoningEffortProperty, ReasoningEffortOptions[index]);
+        };
+        UpdateReasoningEffort();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ReasoningEffortOptionsProperty || change.Property == SelectedReasoningEffortProperty)
+        {
+            UpdateReasoningEffort();
+            return;
+        }
+        if (change.Property == SelectedItemProperty && SelectedModelText is not null)
+            UpdateButtonText();
         if (change.Property != ItemsSourceProperty)
             return;
 
@@ -53,6 +92,30 @@ public partial class ModelSelector : OptionSelector
         UpdateButtonText();
         if (ModelPopup?.IsOpen == true)
             RefreshModels();
+    }
+
+    private void UpdateReasoningEffort()
+    {
+        if (ReasoningEffortSlider is null)
+            return;
+        _updatingReasoningEffort = true;
+        try
+        {
+            var options = ReasoningEffortOptions;
+            ReasoningEffortPanel.IsVisible = options.Count > 1;
+            ReasoningEffortSlider.Maximum = Math.Max(1, options.Count - 1);
+            var index = options.ToList().IndexOf(SelectedReasoningEffort);
+            ReasoningEffortSlider.Value = Math.Max(0, index);
+            ReasoningEffortLabel.Text = index < 0 ? "Default" : options[index] switch
+            {
+                "xhigh" => "Extra high",
+                var text => char.ToUpperInvariant(text[0]) + text[1..]
+            };
+        }
+        finally
+        {
+            _updatingReasoningEffort = false;
+        }
     }
 
     private void ItemsSourceChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -135,7 +198,7 @@ public partial class ModelSelector : OptionSelector
             ModelList.IsVisible = options.Length > 0;
             ModelList.Height = options.Length == 0
                 ? 32
-                : Math.Clamp(options.Length * ModelRowHeight, ModelRowHeight, 240);
+                : Math.Clamp(options.Length * ModelRowHeight, ModelRowHeight, 180);
             EmptyModelsText.Text = models.Length == 0
                 ? "No models available"
                 : "No models match your filter";

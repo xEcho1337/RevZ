@@ -281,24 +281,6 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <Border Height="1" Background="{StaticResource BorderSubtle}" Margin="0,4" />
-                                        <TextBlock Text="RevZ MCP server"
-                                                   Foreground="{StaticResource TextPrimary}"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold" />
-                                        <TextBlock
-                                            Text="Allow OpenCode to inspect and modify the currently loaded binary through RevZ tools."
-                                            Foreground="{StaticResource TextMuted}"
-                                            FontSize="11"
-                                            TextWrapping="Wrap" />
-                                        <Button Content="Add RevZ MCP to OpenCode"
-                                                Classes="settings-action"
-                                                Click="AddMcp_OnClick" />
-                                        <TextBlock x:Name="McpStatus"
-                                                   Foreground="{StaticResource TextSecondary}"
-                                                   FontSize="11"
-                                                   TextWrapping="Wrap"
-                                                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

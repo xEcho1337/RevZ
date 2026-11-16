@@ -11,7 +11,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RevZ.Config;
 using RevZ.Core.AI;
-using RevZ.Core.AI.MCP;
 using RevZ.Theme;
 
 namespace RevZ.Views;
@@ -20,7 +19,7 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
 {
     private static readonly HashSet<string> BuiltInProviderIds = new(StringComparer.OrdinalIgnoreCase)
     {
-        "opencode", "anthropic", "openai", "deepseek", "google", "mistral"
+        "anthropic", "openai", "deepseek", "google", "mistral"
     };
     private readonly Action<bool>? _textWrappingChanged;
     private readonly Action? _functionNamingChanged;
@@ -33,6 +32,7 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
     public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
 
     public ObservableCollection<AiProviderSettingsViewModel> Providers { get; } = [];
+    public bool AiProvidersChanged { get; private set; }
 
     public ThemeDefinition SelectedUiTheme
     {
@@ -114,24 +114,18 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
             var settings = new AiProviderSettings
             {
                 Id = definition.Id,
-                // Built-in labels and endpoints stay fixed, except OpenCode's
-                // endpoint which can point to a local or custom service.
                 Name = definition.Name,
-                BaseUrl = definition.Protocol == AiProviderProtocol.OpenCode
-                    && !string.IsNullOrWhiteSpace(saved?.BaseUrl)
-                    ? saved.BaseUrl
-                    : definition.BaseUrl,
+                BaseUrl = definition.BaseUrl,
                 ApiKey = saved?.ApiKey ?? definition.ApiKey,
                 Protocol = definition.Protocol,
-                // OpenCode and environment-configured providers are enabled by
-                // default; other built-ins remain visible until the user enables them.
-                Enabled = saved?.Enabled ?? (definition.Protocol == AiProviderProtocol.OpenCode
-                          || !string.IsNullOrWhiteSpace(definition.ApiKey))
+                Enabled = saved?.Enabled ?? !string.IsNullOrWhiteSpace(definition.ApiKey)
             };
             Providers.Add(new AiProviderSettingsViewModel(settings, SaveAiProviders, isCustom: false));
         }
 
-        foreach (var provider in savedProviders.Where(provider => !BuiltInProviderIds.Contains(provider.Id)))
+        foreach (var provider in savedProviders.Where(provider => !BuiltInProviderIds.Contains(provider.Id)
+                     && !AiProviderRegistry.IsRemovedProvider(provider.Id)
+                     && Enum.IsDefined(provider.Protocol)))
             Providers.Add(new AiProviderSettingsViewModel(provider, SaveAiProviders, isCustom: true));
         InitializeComponent();
         DataContext = this;
@@ -226,33 +220,9 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
     {
         ConfigManager.CurrentConfig.AiProviders = Providers.Select(provider => provider.ToSettings()).ToList();
         ConfigManager.Save(ConfigManager.CurrentConfig);
+        AiProvidersChanged = true;
     }
     
-    private async void AddMcp_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button)
-            return;
-
-        button.IsEnabled = false;
-        McpStatus.Text = "Connecting to OpenCode…";
-        try
-        {
-            var endpoint = await McpHttpServer.StartAsync();
-            var configured = await new McpClientManager().ConnectRevbroHttpAsync(endpoint);
-            McpStatus.Text = configured
-                ? "RevZ MCP was added to OpenCode."
-                : "OpenCode configuration could not be updated.";
-        }
-        catch (Exception exception)
-        {
-            McpStatus.Text = $"MCP setup failed: {exception.Message}";
-        }
-        finally
-        {
-            button.IsEnabled = true;
-        }
-    }
-
     private void MinimizeWindow(object? sender, RoutedEventArgs e)
         => WindowState = WindowState.Minimized;
 
@@ -316,9 +286,7 @@ public sealed class AiProviderSettingsViewModel : INotifyPropertyChanged
     public string? ApiKey { get => _apiKey; set => Set(ref _apiKey, value); }
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
     public AiProviderProtocol Protocol { get => _protocol; set => Set(ref _protocol, value); }
-    public bool IsOpenCode => !IsCustom
-        && string.Equals(Id, "opencode", StringComparison.OrdinalIgnoreCase);
-    public bool ShowsEndpoint => IsCustom || IsOpenCode;
+    public bool ShowsEndpoint => IsCustom;
 
     public AiProviderSettings ToSettings() => new()
     {

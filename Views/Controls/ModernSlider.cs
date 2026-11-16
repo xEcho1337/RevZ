@@ -9,7 +9,8 @@ namespace RevZ.Views.Controls;
 public sealed class ModernSlider : RangeBase
 {
     private const double TrackHeight = 25;
-    private const double ThumbRadius = 14;
+    private const double ThumbRadius = 20;
+    private const double Padding = 2;
 
     private static readonly IBrush TrackBrush = new SolidColorBrush(Color.Parse("#4A4F5B"));
     private static readonly IBrush ThumbBrush = new SolidColorBrush(Colors.White);
@@ -99,21 +100,30 @@ public sealed class ModernSlider : RangeBase
         if (width <= 0 || Bounds.Height <= 0)
             return;
 
-        var y = (Bounds.Height - TrackHeight) / 2;
-        var track = new Rect(left, y, width, TrackHeight);
-        var radius = TrackHeight / 2;
+        var halfRadius = ThumbRadius / 2;
+        var trackLeft = left - halfRadius - Padding;
+        var trackTop = (Bounds.Height - TrackHeight) / 2;
+        var trackWidth = ThumbRadius + Padding;
+
+        var track = new Rect(trackLeft, trackTop, width + trackWidth, TrackHeight);
+        var radius = 4;
         context.DrawRectangle(TrackBrush, null, track, radius, radius);
 
         var ratio = GetRatio();
         var filledWidth = width * ratio;
-        if (filledWidth > 0)
+        if (filledWidth >= 0)
         {
             using (context.PushClip(new RoundedRect(track, radius)))
-                context.DrawRectangle(FillBrush, null, new Rect(left, y, filledWidth, TrackHeight));
+                context.DrawRectangle(FillBrush, null, new Rect(trackLeft, trackTop, filledWidth + trackWidth, TrackHeight));
         }
 
         var thumbX = left + filledWidth;
-        context.DrawEllipse(ThumbBrush, ThumbPen, new Point(thumbX, Bounds.Height / 2), ThumbRadius, ThumbRadius);
+        var thumbY = Bounds.Height / 2;
+        var thumbRect = new Rect(thumbX - halfRadius, thumbY - halfRadius,
+            ThumbRadius, ThumbRadius);
+        // context.DrawEllipse(ThumbBrush, ThumbPen, new Point(thumbX, Bounds.Height / 2), ThumbRadius, ThumbRadius);
+        using (context.PushClip(new RoundedRect(thumbRect, radius)))
+            context.DrawRectangle(ThumbBrush, ThumbPen, thumbRect);
     }
 
     private double GetRatio()

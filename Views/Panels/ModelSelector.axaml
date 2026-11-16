@@ -5,8 +5,8 @@
     <Grid>
         <Button Name="SelectorButton" Classes="selector-button" Click="TogglePopup">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                <Border Grid.Column="0" Background="{StaticResource TextModel}" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
-                    <Svg Path="/Assets/Icons/opencode.svg" Width="12" Height="12"/>
+                <Border Grid.Column="0" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
+                    <Svg Path="/Assets/Icons/new/sparkle.svg" Width="12" Height="12"/>
                 </Border>
                 <TextBlock Grid.Column="1" Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
                 <TextBlock Name="SelectedModelText"
@@ -64,6 +64,32 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <Border Name="ReasoningEffortPanel"
+                            IsVisible="False"
+                            BorderBrush="{DynamicResource BorderSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Margin="4,4,4,0"
+                            Padding="4,8,4,4">
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Reasoning effort"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Name="ReasoningEffortLabel"
+                                           Grid.Column="1"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                            </Grid>
+                            <Slider Name="ReasoningEffortSlider"
+                                    Classes="reasoning-effort"
+                                    HorizontalAlignment="Stretch"
+                                    Minimum="0"
+                                    Maximum="1"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    SmallChange="1"
+                                    LargeChange="1"
+                                    Value="0" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
         </Popup>

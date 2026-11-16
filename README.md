@@ -4,8 +4,18 @@ Creating the modern, open-source, fast, x86_64 disassembler & decompiler.
 
 ## LLM providers
 
-RevZ currently supports only OpenCode, as it's the only provider that has been tested. To enable the MCP tools, open
-the settings menu and click on "Add RevZ MCP to OpenCode".
+RevZ includes adapters for OpenAI-compatible APIs (including DeepSeek) and Anthropic.
+Configure providers in Settings or through their API key environment variables.
+The built-in reverse-engineering tools are exposed directly to these providers.
+A standalone MCP HTTP server is also started for external clients; its endpoint
+is printed to the application console.
+
+The model selector offers reasoning efforts from the provider/model catalog in
+`Core/AI/ReasoningEfforts.cs`. DeepSeek offers None, Low, High, and Max; other
+providers use the documented levels for each supported model family. Default
+omits the effort setting from the request. Models without a catalog entry use
+their provider defaults and do not show the effort slider. This catalog is
+maintained locally rather than discovered through the models API.
 
 ## Custom themes
 

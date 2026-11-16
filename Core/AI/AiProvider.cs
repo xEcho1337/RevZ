@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using RevZ.Core.AI.MCP;
 
 namespace RevZ.Core.AI;
@@ -8,8 +9,7 @@ namespace RevZ.Core.AI;
 public enum AiProviderProtocol
 {
     OpenAiCompatible,
-    Anthropic,
-    OpenCode
+    Anthropic
 }
 
 /// <summary>Configuration for one independently addressable LLM provider.</summary>
@@ -46,4 +46,6 @@ public sealed record AiMessage(
     string Role,
     string Content,
     IReadOnlyList<AiToolCall>? ToolCalls = null,
-    string? ToolCallId = null);
+    string? ToolCallId = null,
+    string? ReasoningContent = null,
+    JsonElement? ProviderContent = null);

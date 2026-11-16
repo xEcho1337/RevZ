@@ -20,6 +20,79 @@
         </Setter>
     </Style>
 
+    <Style Selector="Slider.reasoning-effort">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors>
+                    <Grid Height="24" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource Surface}"
+                                BorderBrush="{DynamicResource BorderSubtle}"
+                                BorderThickness="1"
+                                CornerRadius="4" />
+                        <Border Background="{DynamicResource Accent}"
+                                BorderBrush="{DynamicResource Highlight}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Opacity="0.85"
+                                HorizontalAlignment="Left"
+                                Padding="11,0"
+                                IsHitTestVisible="False">
+                            <Panel Width="{Binding #PART_DecreaseButton.Bounds.Width}" />
+                        </Border>
+                        <Track Name="PART_Track"
+                               Margin="3,0"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                               Orientation="Horizontal">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_DecreaseButton"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Stretch"
+                                              Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Focusable="False"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Stretch">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Thumb Name="thumb"
+                                   Width="18"
+                                   Height="18"
+                                   VerticalAlignment="Center">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Background="{DynamicResource TextPrimary}"
+                                                CornerRadius="4" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track>
+                        <controls:SliderTickDots Maximum="{TemplateBinding Maximum}"
+                                                 Fill="{DynamicResource TextPrimary}"
+                                                 Opacity="0.25"
+                                                 Margin="12,0"
+                                                 IsHitTestVisible="False" />
+                    </Grid>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
     <Style Selector="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"></Setter>
     </Style>
