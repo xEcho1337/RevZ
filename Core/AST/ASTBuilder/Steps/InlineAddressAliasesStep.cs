@@ -27,6 +27,12 @@ public sealed class InlineAddressAliasesStep : IAstStep
         for (var i = 0; i < source.Length; i++)
         {
             var current = InlineAddressAliasesNode(source[i]);
+            // Edge copies and loop-carried updates are mutable definitions, not aliases.
+            if (current is AssignNode)
+            {
+                result.Add(current);
+                continue;
+            }
             Symbol? symbol = current switch
             {
                 VarDeclNode declaration => declaration.Symbol,
@@ -60,6 +66,7 @@ public sealed class InlineAddressAliasesStep : IAstStep
                 && value is not null
                 && references > 0
                 && symbol != null
+                && !source.Skip(i + 1).Any(node => AssignsSymbol(node, symbol))
                 && (symbol is { Type: PointerType } || isStaticAddressAlias || references == 1))
             {
                 for (var j = i + 1; j < source.Length; j++)
@@ -72,6 +79,17 @@ public sealed class InlineAddressAliasesStep : IAstStep
 
         return new BlockNode(blockNode.SymbolTable, result.ToImmutableArray());
     }
+
+    private static bool AssignsSymbol(Node node, Symbol symbol)
+        => node switch
+        {
+            AssignNode { Lhs: IdentifierNode { Symbol: var target } } => ReferenceEquals(target, symbol),
+            BlockNode block => block.Nodes.Any(child => AssignsSymbol(child, symbol)),
+            IfStmtNode statement => AssignsSymbol(statement.True, symbol)
+                || statement.False != null && AssignsSymbol(statement.False, symbol),
+            WhileStmtNode loop => AssignsSymbol(loop.Body, symbol),
+            _ => false,
+        };
 
     private static bool IsSimpleDeclaration(Node node)
         => node is VarDeclNode or AssignNode;

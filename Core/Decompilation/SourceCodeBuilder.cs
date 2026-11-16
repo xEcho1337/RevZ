@@ -127,7 +127,18 @@ public class SourceCodeBuilder
                     break;
                 }
 
-                PrintBinaryOperand(v.Lhs, v.Op, false, i);
+                if (v.Op == BinaryOperation.Operator.RShiftLogical
+                    && v.Lhs is IdentifierNode { Symbol.Type: var shiftedType }
+                    && shiftedType is not IntType { Signed: false })
+                {
+                    Write($"(({Stringify(new IntType(false, shiftedType.Size))})", i);
+                    Print(v.Lhs, 0, true);
+                    Write(")", 0);
+                }
+                else
+                {
+                    PrintBinaryOperand(v.Lhs, v.Op, false, i);
+                }
 
                 if (v.Rhs is NumberLiteral { Number: < 0 } negative
                     && (v.Op == BinaryOperation.Operator.Add || v.Op == BinaryOperation.Operator.Sub))

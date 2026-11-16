@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder;
 
-public abstract class IrBuilder
+public abstract partial class IrBuilder
 {
     protected readonly List<BasicBlock> Blocks = [];
     protected readonly List<(BasicBlock, FrozenDictionary<Register, Value>)> Predecessors = [];
@@ -63,6 +63,14 @@ public abstract class IrBuilder
 
         if (TryGetRegisterAlias(Regs, reg, out var stored, out var alias))
             return ReadRegisterAlias(reg, stored, alias, address);
+
+        if (_registerBlocks != null && _currentRegisterBlock != null)
+        {
+            var canonical = CanonicalRegister(reg);
+            var incoming = ReadEntryRegister(_currentRegisterBlock, canonical);
+            Regs[canonical] = incoming;
+            return ReadRegisterAlias(reg, canonical, incoming, address);
+        }
 
         HashSet<(BasicBlock, Value)> regList = [];
         bool allTypesEqual = true;
@@ -280,21 +288,29 @@ public abstract class IrBuilder
     private static Register CanonicalRegister(Register register)
         => register with { Size = TypeInfo.Bit64, Offset = 0 };
 
-    protected bool IsBlockEmpty() => _block.Count == 0;
+    protected bool IsBlockEmpty() => _blockEntryAddress == null;
 
-    protected bool ShouldSplitAt(ulong address) => _block.Count > 0 && _blockEntryAddress != address;
+    protected bool ShouldSplitAt(ulong address) => _blockEntryAddress != null && _blockEntryAddress != address;
 
     // The edge is linear: the following block keeps the current register values.
     protected void SplitBlock(OperatorTarget target, Value targetValue, ulong address)
     {
         var savedRegs = Regs;
         AddBlock(new Branch(target, null), [targetValue], address);
-        Regs = savedRegs;
+        if (_registerBlocks == null)
+            Regs = savedRegs;
         _partialConstants.Clear();
     }
 
     protected void BeginBlock(ulong address)
     {
+        if (_blockEntryAddress == null && _registerBlocks != null)
+        {
+            if (!_registerBlocks.TryGetValue(address, out _currentRegisterBlock))
+                _registerBlocks[address] = _currentRegisterBlock = new RegisterBlock(address, []);
+            _currentRegisterBlock.Instructions = _block;
+            _partialConstants.Clear();
+        }
         _blockEntryAddress ??= address;
     }
 
@@ -316,6 +332,12 @@ public abstract class IrBuilder
         );
 
         Blocks.Add(b);
+        if (_currentRegisterBlock != null)
+        {
+            _currentRegisterBlock.Block = b;
+            _currentRegisterBlock.Output = new Dictionary<Register, Value>(Regs);
+            _currentRegisterBlock = null;
+        }
         Predecessors.Add((b, Regs.ToFrozenDictionary()));
 
         _block = [];

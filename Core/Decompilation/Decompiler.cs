@@ -161,6 +161,8 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         ResolveDataReferences();
         Console.WriteLine($"[Decompiler] Data references completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
+        Console.WriteLine("[Decompiler] IR Result:");
+        mod.Print();
         phaseTimer.Restart();
         Console.WriteLine("[Decompiler] Finishing IR...");
         mod.FinishIr();

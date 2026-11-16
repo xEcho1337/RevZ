@@ -55,7 +55,7 @@ public sealed class StructureControlFlowStep : IAstStep
             changed = false;
             for (var index = 0; index < nodes.Count; index++)
             {
-                if (!TryStructureFallthrough(nodes, index, symbols, references)
+                if (!TryStructureJoin(nodes, index, symbols, references)
                     && !TryInlineGotoDiamond(nodes, index, symbols, references))
                     continue;
 
@@ -118,43 +118,66 @@ public sealed class StructureControlFlowStep : IAstStep
             ? StructureBlock(block, symbols, references, allowDiamondInlining)
             : node;
 
-    private static bool TryStructureFallthrough(
+    private static bool TryStructureJoin(
         List<Node> nodes,
         int ifIndex,
         SymbolTable symbols,
         Dictionary<Symbol, int> references)
     {
-        if (nodes[ifIndex] is not IfStmtNode
-            {
-                True: IdentifierNode { Symbol.Kind: SymbolKind.Label } trueTarget,
-                False: IdentifierNode { Symbol.Kind: SymbolKind.Label } falseTarget
-            } statement
+        if (nodes[ifIndex] is not IfStmtNode { False: not null } statement
+            || !TrySplitBranch(statement.True, out var truePrefix, out var trueTarget)
+            || !TrySplitBranch(statement.False, out var falsePrefix, out var falseTarget)
+            || Equals(trueTarget, falseTarget)
             || ifIndex + 1 >= nodes.Count
-            || nodes[ifIndex + 1] is not LabelNode firstLabel
-            || references.GetValueOrDefault(firstLabel.Symbol) != 1)
+            || nodes[ifIndex + 1] is not LabelNode entry
+            || references.GetValueOrDefault(entry.Symbol) != 1)
             return false;
 
-        var firstIsTrue = Equals(firstLabel.Symbol, trueTarget.Symbol);
-        if (!firstIsTrue && !Equals(firstLabel.Symbol, falseTarget.Symbol))
+        var entryIsTrue = Equals(entry.Symbol, trueTarget);
+        if (!entryIsTrue && !Equals(entry.Symbol, falseTarget))
             return false;
 
-        var continuation = firstIsTrue ? falseTarget.Symbol : trueTarget.Symbol;
-        var end = AstControlFlowHelpers.NextLabelIndex(nodes, ifIndex + 1);
-        if (end >= nodes.Count || nodes[end] is not LabelNode merge || !Equals(merge.Symbol, continuation))
+        var join = entryIsTrue ? falseTarget : trueTarget;
+        var joinIndex = AstControlFlowHelpers.NextLabelIndex(nodes, ifIndex + 1);
+        if (joinIndex >= nodes.Count || nodes[joinIndex] is not LabelNode joinLabel
+            || !Equals(joinLabel.Symbol, join))
             return false;
 
-        var branchNodes = nodes.GetRange(ifIndex + 2, end - ifIndex - 2);
-        if (AstControlFlowHelpers.ContainsLabel(branchNodes))
+        var entryNodes = nodes.GetRange(ifIndex + 2, joinIndex - ifIndex - 2);
+        if (AstControlFlowHelpers.ContainsLabel(entryNodes))
             return false;
 
-        // The skipped block stays conditional; the common continuation stays in place.
-        nodes[ifIndex] = new IfStmtNode(
-            firstIsTrue ? statement.Condition : new LogicalNotNode(statement.Condition),
-            new BlockNode(symbols, branchNodes.ToImmutableArray()),
-            null);
-        nodes.RemoveRange(ifIndex + 1, end - ifIndex - 1);
+        // Both arms reconverge here; retain the shared continuation in place.
+        if (entryNodes.Count > 0 && Equals(GetBranchTarget(entryNodes[^1]), join))
+            entryNodes.RemoveAt(entryNodes.Count - 1);
+        entryNodes.InsertRange(0, entryIsTrue ? truePrefix : falsePrefix);
+        var otherNodes = entryIsTrue ? falsePrefix : truePrefix;
+        var condition = entryIsTrue ? statement.Condition : new LogicalNotNode(statement.Condition);
+        nodes[ifIndex] = new IfStmtNode(condition,
+            new BlockNode(symbols, entryNodes.ToImmutableArray()),
+            otherNodes.Count == 0 ? null : new BlockNode(symbols, otherNodes.ToImmutableArray()));
+        nodes.RemoveRange(ifIndex + 1, joinIndex - ifIndex - 1);
         return true;
     }
+
+    private static bool TrySplitBranch(Node branch, out List<Node> prefix, out Symbol target)
+    {
+        prefix = branch is BlockNode block ? block.Nodes.ToList() : [branch];
+        target = prefix.Count == 0 ? null! : GetBranchTarget(prefix[^1])!;
+        if (target == null)
+            return false;
+        prefix.RemoveAt(prefix.Count - 1);
+        return !AstControlFlowHelpers.ContainsLabel(prefix)
+            && !AstControlFlowHelpers.EndsControlFlow(prefix);
+    }
+
+    private static Symbol? GetBranchTarget(Node node)
+        => node switch
+        {
+            IdentifierNode { Symbol.Kind: SymbolKind.Label } identifier => identifier.Symbol,
+            GotoNode { Node: IdentifierNode { Symbol.Kind: SymbolKind.Label } identifier } => identifier.Symbol,
+            _ => null,
+        };
 
     private static bool TryInlineGotoDiamond(
         List<Node> nodes,

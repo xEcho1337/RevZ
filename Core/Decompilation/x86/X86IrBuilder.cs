@@ -852,7 +852,7 @@ public class X86IrBuilder(
            && NoReturnTargets.Contains(unchecked((ulong)value.Immediate));
 
     // Function entry, instructions after control flow, and direct jump targets.
-    private static HashSet<ulong> CollectLeaders(X86Instruction[] asm)
+    private HashSet<ulong> CollectLeaders(X86Instruction[] asm)
     {
         HashSet<ulong> leaders = [];
         if (asm.Length == 0)
@@ -865,7 +865,10 @@ public class X86IrBuilder(
         {
             var instr = asm[i];
             var isJump = instr.Id == X86InstructionId.X86_INS_JMP || JccInfo.ContainsKey(instr.Id);
-            if (!isJump && instr.Id != X86InstructionId.X86_INS_RET)
+            var noReturn = instr.Id == X86InstructionId.X86_INS_CALL
+                && instr.Details.Operands[0] is { Type: X86OperandType.Immediate } call
+                && NoReturnTargets.Contains(unchecked((ulong)call.Immediate));
+            if (!isJump && instr.Id != X86InstructionId.X86_INS_RET && !noReturn)
                 continue;
 
             if (isJump
@@ -887,6 +890,7 @@ public class X86IrBuilder(
     public Function Build(string functionName, X86Instruction[] asm)
     {
         var leaders = CollectLeaders(asm);
+        ConfigureRegisterControlFlow(CollectPredecessors(asm, leaders));
 
         foreach (var instr in asm)
         {
@@ -1136,7 +1140,28 @@ public class X86IrBuilder(
                 case X86InstructionId.X86_INS_SYSENTER:
                 case X86InstructionId.X86_INS_SYSCALL:
                     {
-                        // TODO: save register state and add a SyscallResolver pass.
+                        var is64Bit = PointerSize == 8 && instr.Id == X86InstructionId.X86_INS_SYSCALL;
+                        var number = GetRegister(Registers.RAX, addr);
+                        Register[] arguments = is64Bit
+                            ? [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R10, Registers.R8, Registers.R9]
+                            : [Registers.RBX, Registers.RCX, Registers.RDX, Registers.RSI, Registers.RDI, Registers.RBP];
+                        var count = is64Bit && number is Const { Immediate: >= 0 } syscallNumber
+                            && syscallNumber.Immediate < RevZ.Data.SyscallTable.syscalls.Length
+                            && RevZ.Data.SyscallTable.syscalls[syscallNumber.Immediate] is { } info
+                            ? info.NumberOfParams : arguments.Length;
+                        var operands = new[] { number }.Concat(arguments.Take(count)
+                            .Select(register => GetRegister(register with { Size = PointerSize }, addr))).ToArray();
+                        var result = CreateNamedValue("syscall", new IntType(true, PointerSize));
+                        Add(new Syscall(result, operands), operands, addr);
+                        WriteRegister(Registers.RAX with { Size = PointerSize }, result, addr);
+                        if (is64Bit)
+                        {
+                            WriteRegister(Registers.RCX, UnknownRegister(Registers.RCX), addr);
+                            WriteRegister(Registers.R11, UnknownRegister(Registers.R11), addr);
+                        }
+                        _lastComparison = null;
+                        _lastOverflow = null;
+                        _lastCarry = null;
                         break;
                     }
 
@@ -1250,11 +1275,42 @@ public class X86IrBuilder(
         if (!IsBlockEmpty())
             AddBlock(new Unreachable(), null, (ulong)asm[^1].Address);
 
+        CompleteRegisterControlFlow();
+
         return new Function(functionName, (ulong)asm[0].Address)
         {
             Blocks = Blocks,
             Values = Values,
         };
+    }
+
+    private Dictionary<ulong, ulong[]> CollectPredecessors(X86Instruction[] asm, HashSet<ulong> leaders)
+    {
+        var incoming = leaders.ToDictionary(address => address, _ => new HashSet<ulong>());
+        var entry = (ulong)asm[0].Address;
+        var source = entry;
+        for (var index = 0; index < asm.Length; index++)
+        {
+            var instruction = asm[index];
+            var address = (ulong)instruction.Address;
+            if (leaders.Contains(address))
+                source = address;
+            var conditional = JccInfo.ContainsKey(instruction.Id);
+            var jump = conditional || instruction.Id == X86InstructionId.X86_INS_JMP;
+            if (jump && instruction.Details.Operands[0] is { Type: X86OperandType.Immediate } operand
+                && incoming.TryGetValue(unchecked((ulong)operand.Immediate), out var targets))
+                targets.Add(source);
+
+            var noReturn = instruction.Id == X86InstructionId.X86_INS_CALL
+                && instruction.Details.Operands[0] is { Type: X86OperandType.Immediate } call
+                && NoReturnTargets.Contains(unchecked((ulong)call.Immediate));
+            if (instruction.Id != X86InstructionId.X86_INS_JMP
+                && instruction.Id != X86InstructionId.X86_INS_RET && !noReturn
+                && index + 1 < asm.Length
+                && incoming.TryGetValue((ulong)asm[index + 1].Address, out var fallThrough))
+                fallThrough.Add(source);
+        }
+        return incoming.ToDictionary(pair => pair.Key, pair => pair.Value.Order().ToArray());
     }
 
     private void ParseMoveExtend(X86Instruction instr, bool signed)
@@ -1455,7 +1511,7 @@ public class X86IrBuilder(
         switch (src.Type)
         {
             case X86OperandType.Register:
-                srcValue = GetRegister(src.Register, instr);
+                srcValue = selfOperation ? CreateConstValue(false, dest.Size, 0) : GetRegister(src.Register, instr);
                 break;
             case X86OperandType.Immediate:
                 bool signExtend = instr.Id switch

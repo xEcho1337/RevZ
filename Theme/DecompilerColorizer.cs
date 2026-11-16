@@ -69,15 +69,15 @@ public class DecompilerColorizer : DocumentColorizingTransformer
             @"\b(return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof)\b",
             theme.Keywords);
         
-        // Strings / chars
-        Match(lineStart, text,
-            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
-            theme.Strings);
-        
         // Comments
         Match(lineStart, text,
             @"//.*|/\*[\s\S]*?\*/",
             theme.Comments);
+
+        // Strings / chars
+        Match(lineStart, text,
+            @"""(\\""|[^""])*""|'(\\'|[^'])*'",
+            theme.Strings);
     }
     
     private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0) 

@@ -7,8 +7,7 @@ public sealed class RemoveRedundantTerminalBlockStep : IAstStep
 {
     public void Run(AstFunctionContext context)
     {
-        if (context.Body.Nodes is not [.. var prefix, BlockNode { Nodes: [ReturnNode terminal] }]
-            || terminal.Value != null)
+        if (context.Body.Nodes is not [.. var prefix, BlockNode { Nodes: [ReturnNode terminal] }])
             return;
 
         context.Body = context.Body with

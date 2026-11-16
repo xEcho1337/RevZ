@@ -147,8 +147,18 @@ public record Call(
 {
     public Value? Result { get; set; } = Result;
     public OperatorTarget Target { get; set; } = Target;
-    public FrozenDictionary<Register, Value> Regs { get; } = Regs;
-    public FrozenSet<Register> DefinedRegisters { get; } = DefinedRegisters ?? [];
+    public FrozenDictionary<Register, Value> Regs { get; private set; } = Regs;
+    public FrozenSet<Register> DefinedRegisters { get; private set; } = DefinedRegisters ?? [];
+
+    internal void ReplaceCapturedRegister(Value oldValue, Value newValue)
+    {
+        if (!Regs.Values.Any(value => ReferenceEquals(value, oldValue)))
+            return;
+        Regs = Regs.ToFrozenDictionary(pair => pair.Key,
+            pair => ReferenceEquals(pair.Value, oldValue) ? newValue : pair.Value);
+        DefinedRegisters = DefinedRegisters.Where(register =>
+            Regs[register] is not InitialRegisterValue initial || initial.Register != register).ToFrozenSet();
+    }
     public Function? FunctionTarget { get; set; }
 
     // Arguments follow the target in Operands.

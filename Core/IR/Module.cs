@@ -33,8 +33,6 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
         CallResultTypeResolver.Run(_functions);
 
-        SelfLoopPhiRepair.Run(_functions);
-
         phase.Restart();
         Console.WriteLine("[IR] Resolving calling conventions...");
         new FunctionResolver(_functions, CallConvs).Run();

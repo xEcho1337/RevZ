@@ -12,7 +12,7 @@ public class Function(string name, ulong startAddress)
     public ulong StartAddress { get; } = startAddress;
 
     public string Name { get; } = name;
-    public TypeInfo Type { get; } = new VoidType();
+    public TypeInfo Type => ReturnType;
     public TypeInfo ReturnType { get; set; } = new UnknownType(TypeInfo.Bit64);
     public ImmutableArray<(TypeInfo, string)> Parameters = [];
     public CallingConvention? CallConv;

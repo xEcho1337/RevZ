@@ -13,19 +13,26 @@ internal sealed class AstExecution
     private readonly Stack<string> _loopExits = [];
     private readonly long _validationResult;
     private readonly string? _noReturn;
+    private readonly long _syscallResult;
     private int _pc;
     public List<string> Calls { get; } = [];
     public List<long> ValidationArguments { get; } = [];
+    public List<long[]> Syscalls { get; } = [];
     public long? ReturnValue { get; private set; }
 
-    public AstExecution(BlockNode body, long argc = 2, long validationResult = 0, string? noReturn = null)
+    public AstExecution(BlockNode body, long argc = 2, long validationResult = 0, string? noReturn = null,
+        IReadOnlyDictionary<long, long>? memory = null, long syscallResult = 0)
     {
         _validationResult = validationResult;
         _noReturn = noReturn;
+        _syscallResult = syscallResult;
         _variables["param0"] = argc;
         _variables["param1"] = 0x8000;
         _variables["condition"] = argc;
         _memory[0x8008] = 0x9000;
+        if (memory != null)
+            foreach (var (address, value) in memory)
+                _memory[address] = value;
         Emit(body);
         var steps = 0;
         while (_pc < _code.Count)
@@ -160,7 +167,10 @@ internal sealed class AstExecution
                     var argumentValue = Evaluate(argument);
                     if (name == "func0x1BE7") ValidationArguments.Add(argumentValue);
                 }
-                var returnValue = name == "func0x1BE7" ? _validationResult : 0;
+                if (name == "__syscall")
+                    Syscalls.Add(call.Arguments.Select(Evaluate).ToArray());
+                var returnValue = name == "__syscall" ? _syscallResult
+                    : name == "func0x1BE7" ? _validationResult : 0;
                 if (call.Result is not null) _variables[call.Result.Name] = returnValue;
                 if (_noReturn == name) _pc = _code.Count;
                 return returnValue;

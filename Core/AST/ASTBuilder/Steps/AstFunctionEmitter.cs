@@ -194,6 +194,14 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     // Comparisons are re-evaluated by the loop tail.
                     return new VarDeclNode(sym, false, condition);
                 }
+            case Syscall v:
+                {
+                    var result = symbolTable.GetOrAdd(new Symbol(SymbolKind.Variable,
+                        v.Result.ToString(), v.Result.Type));
+                    return new CallFunctionNode(new Symbol(SymbolKind.Function, "__syscall", v.Result.Type),
+                        null, v.Operands.Select(operand => Translate(symbolTable, operand)).ToImmutableArray(),
+                        v.Result.UsedBy.Count > 0 ? result : null);
+                }
             case Call v:
                 {
                     var declarations = new List<Node>();
@@ -227,7 +235,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     var node = new BinaryOperationNode(
                             v.Op,
                             Translate(symbolTable, v.Lhs),
-                            Translate(symbolTable, v.Rhs)
+                            v.Op is BinaryOperation.Operator.LShift or BinaryOperation.Operator.RShift
+                                or BinaryOperation.Operator.RShiftLogical && v.Rhs is Const shift
+                                ? new NumberLiteral(shift.Immediate) : Translate(symbolTable, v.Rhs)
                         );
 
                     if (sym != null)
@@ -568,24 +578,20 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             return;
         }
 
-        Node condition = Translate(syms, branch.Cmp);
-        if (loop.NegateCondition)
-            condition = new LogicalNotNode(condition);
-
         // Keep a side-effecting entry header inside the loop and model its exit as break.
         if (loop.ExitBlock != null
-            && header == func.Blocks[loop.Start]
             && header.Instructions.Count > 0)
         {
             AddTranslatedInstructions(bodyNodes, syms, header.Instructions);
-            VarDeclNode? loopInitializer = null;
-            if (loop.Start == loop.End)
-                loopInitializer = AddSelfLoopCarriedUpdate(bodyNodes);
-            bodyNodes.Add(new IfStmtNode(new LogicalNotNode(condition), new BreakStmtNode(), null));
+            Node exitCondition = Translate(syms, branch.Cmp);
+            if (!loop.NegateCondition)
+                exitCondition = new LogicalNotNode(exitCondition);
+            bodyNodes.Add(new IfStmtNode(exitCondition, new BreakStmtNode(), null));
 
-            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
-            if (loopInitializer != null)
-                nodes.Add(loopInitializer);
+            if (header == func.Blocks[loop.Start])
+                EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
+            else
+                EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
             nodes.Add(new WhileStmtNode(null, new BlockNode(syms, bodyNodes.ToImmutableArray())));
 
             var exitIndex = func.Blocks.IndexOf(loop.ExitBlock);
@@ -595,6 +601,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         }
 
         AddTranslatedInstructions(nodes, syms, header.Instructions);
+        Node condition = Translate(syms, branch.Cmp);
+        if (loop.NegateCondition)
+            condition = new LogicalNotNode(condition);
 
         if (header == func.Blocks[loop.Start])
             EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
@@ -614,149 +623,6 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                 EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
         }
     }
-
-    private static VarDeclNode? AddSelfLoopCarriedUpdate(List<Node> nodes)
-    {
-        var condition = nodes
-            .Select(node => node switch
-            {
-                VarDeclNode declaration => declaration.Value,
-                AssignNode { Rhs: var rhs } => rhs,
-                _ => null,
-            })
-            .OfType<ConditionNode>()
-            .LastOrDefault();
-        if (condition == null)
-            return null;
-
-        VarDeclNode? initializer = null;
-        foreach (var declaration in nodes.OfType<VarDeclNode>())
-        {
-            if (declaration.Value is not BinaryOperationNode
-                {
-                    Op: IR.BinaryOperation.Operator.Add or IR.BinaryOperation.Operator.Sub,
-                    Lhs: IdentifierNode { Symbol: var baseSymbol },
-                    Rhs: NumberLiteral
-                }
-                || AstNodeAnalysis.CountReferences(condition, declaration.Symbol) == 0)
-                continue;
-
-            var declarationIndex = nodes.IndexOf(declaration);
-            var update = declaration.Value;
-            for (var index = declarationIndex + 1; index < nodes.Count; index++)
-                nodes[index] = AstNodeRewriter.ReplaceSymbol(
-                    nodes[index],
-                    declaration.Symbol,
-                    new IdentifierNode(baseSymbol));
-
-            nodes[declarationIndex] = new AssignNode(new IdentifierNode(baseSymbol), update);
-            // Phi lowering may leave the edge copy immediately after the
-            // carried update. Once the update has been rewritten onto the
-            // carried symbol, that copy becomes a no-op assignment.
-            nodes.RemoveAll(node => node is AssignNode
-                {
-                    Lhs: IdentifierNode { Symbol: var lhs },
-                    Rhs: IdentifierNode { Symbol: var rhs }
-                } && lhs == rhs);
-            initializer = RewriteSelfLoopAccumulator(nodes);
-            break;
-        }
-
-        return initializer;
-    }
-
-    private static VarDeclNode? RewriteSelfLoopAccumulator(List<Node> nodes)
-    {
-        var declarations = nodes.OfType<VarDeclNode>().ToArray();
-        var first = declarations.FirstOrDefault(declaration =>
-            declaration.Value is BinaryOperationNode
-            {
-                Op: IR.BinaryOperation.Operator.Xor,
-                Lhs: NumberLiteral,
-                Rhs: MemAddressNode
-            });
-        if (first?.Value is not BinaryOperationNode
-            {
-                Lhs: NumberLiteral { Number: var seed },
-                Rhs: MemAddressNode
-            })
-            return null;
-
-        var values = declarations.ToDictionary(declaration => declaration.Symbol);
-        var final = declarations
-            .Where(declaration => declaration.Symbol != first.Symbol)
-            .LastOrDefault(declaration => ContainsSymbol(values, declaration.Value, first.Symbol));
-        if (final == null)
-            return null;
-
-        var expanded = ExpandValue(final.Value, values, final.Symbol);
-        expanded = ReplaceHashSeed(expanded, seed, final.Symbol);
-
-        var firstIndex = nodes.IndexOf(first);
-        var finalIndex = nodes.IndexOf(final);
-        if (firstIndex < 0 || finalIndex < firstIndex)
-            return null;
-
-        nodes.RemoveRange(firstIndex, finalIndex - firstIndex + 1);
-        nodes.Insert(firstIndex, new AssignNode(new IdentifierNode(final.Symbol), expanded));
-        return new VarDeclNode(final.Symbol, false, new NumberLiteral(seed));
-    }
-
-    private static bool ContainsSymbol(
-        IReadOnlyDictionary<Symbol, VarDeclNode> declarations,
-        Node node,
-        Symbol target)
-        => node switch
-        {
-            IdentifierNode identifier when identifier.Symbol == target => true,
-            IdentifierNode identifier when declarations.TryGetValue(identifier.Symbol, out var declaration)
-                => ContainsSymbol(declarations, declaration.Value, target),
-            BinaryOperationNode operation => ContainsSymbol(declarations, operation.Lhs, target)
-                || ContainsSymbol(declarations, operation.Rhs, target),
-            ConditionNode condition => ContainsSymbol(declarations, condition.Lhs, target)
-                || ContainsSymbol(declarations, condition.Rhs, target),
-            MemAddressNode address => ContainsSymbol(declarations, address.Value, target),
-            StackSlotNode slot => ContainsSymbol(declarations, slot.Address, target),
-            _ => false,
-        };
-
-    private static Node ExpandValue(
-        Node node,
-        IReadOnlyDictionary<Symbol, VarDeclNode> declarations,
-        Symbol accumulator)
-        => node switch
-        {
-            IdentifierNode identifier
-                when identifier.Symbol != accumulator
-                    && declarations.TryGetValue(identifier.Symbol, out var declaration)
-                => ExpandValue(declaration.Value, declarations, accumulator),
-            BinaryOperationNode operation => operation with
-            {
-                Lhs = ExpandValue(operation.Lhs, declarations, accumulator),
-                Rhs = ExpandValue(operation.Rhs, declarations, accumulator)
-            },
-            MemAddressNode address => address with { Value = ExpandValue(address.Value, declarations, accumulator) },
-            _ => node,
-        };
-
-    private static Node ReplaceHashSeed(Node node, long seed, Symbol accumulator)
-        => node switch
-        {
-            BinaryOperationNode
-            {
-                Op: IR.BinaryOperation.Operator.Xor,
-                Lhs: NumberLiteral { Number: var value } lhs,
-                Rhs: MemAddressNode
-            } operation when value == seed
-                => operation with { Lhs = new IdentifierNode(accumulator) },
-            BinaryOperationNode operation => operation with
-            {
-                Lhs = ReplaceHashSeed(operation.Lhs, seed, accumulator),
-                Rhs = ReplaceHashSeed(operation.Rhs, seed, accumulator)
-            },
-            MemAddressNode address => address with { Value = ReplaceHashSeed(address.Value, seed, accumulator) },
-            _ => node,
-        };
 
     private void EmitLoopRange(
         SymbolTable syms,
@@ -1267,13 +1133,26 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
     {
         var definitions = new HashSet<NamedValue>();
         var uses = new HashSet<NamedValue>();
+        var definitionCounts = new Dictionary<NamedValue, int>(ReferenceEqualityComparer.Instance);
+        var escapesLoop = new HashSet<NamedValue>(ReferenceEqualityComparer.Instance);
+        foreach (var loop in func.Loops)
+        {
+            var instructions = loop.Body.SelectMany(block => block.Instructions.Select(pair => pair.Item1)
+                .Append(block.Terminator.Item1)).ToHashSet(ReferenceEqualityComparer.Instance);
+            foreach (var definition in instructions.OfType<InstructionValue>())
+                if (definition.Result.UsedBy.Any(user => !instructions.Contains(user)))
+                    escapesLoop.Add(definition.Result);
+        }
 
         foreach (var block in func.Blocks)
         {
             foreach (var (instruction, _) in block.Instructions)
             {
                 if (instruction is InstructionValue value)
+                {
                     definitions.Add(value.Result);
+                    definitionCounts[value.Result] = definitionCounts.GetValueOrDefault(value.Result) + 1;
+                }
                 else if (instruction is Call { Result: NamedValue result })
                     definitions.Add(result);
 
@@ -1292,7 +1171,8 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         }
 
         foreach (var value in uses
-                     .Where(value => !definitions.Contains(value)
+                     .Where(value => (!definitions.Contains(value) || definitionCounts.GetValueOrDefault(value) > 1
+                             || escapesLoop.Contains(value))
                          && value is not InitialRegisterValue { Register.StackPointer: true })
                      .OrderBy(value => value.ToString(), StringComparer.Ordinal))
         {

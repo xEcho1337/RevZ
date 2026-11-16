@@ -38,11 +38,12 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             new InlineUniqueGotoTargetsStep(),
             new InlineTerminalLabelsStep(),
             new RemoveUnreferencedLabelsStep(),
+            new StructureControlFlowStep(),
+            new RemoveUnreferencedLabelsStep(),
             new InlineAddressAliasesStep(),
             new RemoveDeadPhiAssignmentsStep(),
             new RemoveRedundantTerminalBlockStep(),
             new ConditionSimplificationStep(),
-            new RepairPointerWalkLoopsStep(),
         ]);
 
         return new FunctionNode(

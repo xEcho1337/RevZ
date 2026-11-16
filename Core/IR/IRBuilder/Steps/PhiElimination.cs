@@ -15,6 +15,7 @@ public static class PhiElimination
     private static void Run(Function function)
     {
         var incoming = BuildIncomingEdges(function);
+        SimplifyPhis(function, incoming);
 
         foreach (var block in function.Blocks.ToArray())
         {
@@ -80,6 +81,31 @@ public static class PhiElimination
                 }
 
                 RemovePhi(function, block, phi, false);
+            }
+        }
+    }
+
+    private static void SimplifyPhis(Function function, Dictionary<BasicBlock, List<BasicBlock>> incoming)
+    {
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var block in function.Blocks)
+            foreach (var phi in block.Instructions.Select(pair => pair.Item1).OfType<Phi>().ToArray())
+            {
+                var predecessors = incoming[block];
+                var inputs = predecessors.Select(predecessor => FindInput(phi, predecessor)).ToArray();
+                if (inputs.Length == 0 || inputs.Any(input => input == null))
+                    continue;
+
+                var distinct = inputs.Where(input => !ReferenceEquals(input, phi.Result)).Distinct().ToArray();
+                if (distinct.Length != 1)
+                    continue;
+
+                ReplaceUses(phi.Result, distinct[0]!);
+                RemovePhi(function, block, phi);
+                changed = true;
             }
         }
     }

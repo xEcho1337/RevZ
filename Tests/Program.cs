@@ -120,6 +120,36 @@ Test("Shared continuation labels remain reachable", () =>
     Equivalent(body, Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep()));
 });
 
+foreach (var entryIsTrue in new[] { false, true })
+foreach (var explicitGoto in new[] { false, true })
+{
+    Test($"Join after a loop is structured (entryIsTrue={entryIsTrue}, explicitGoto={explicitGoto})", () =>
+    {
+        var entry = Label("LOOP_ENTRY");
+        var join = Label("JOIN");
+        Node Target(Symbol label) => explicitGoto ? Go(label) : new IdentifierNode(label);
+        var enter = Block(Call("enter"), Target(entry));
+        var skip = Block(Call("skip"), Target(join));
+        var body = Block(new IfStmtNode(condition, entryIsTrue ? enter : skip, entryIsTrue ? skip : enter),
+            new LabelNode(entry), new WhileStmtNode(null, Block(Call("loop"), new BreakStmtNode())),
+            Go(join), new LabelNode(join), Call("common"), new ReturnNode(new NumberLiteral(7)));
+        var after = Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep());
+        Equivalent(body, after);
+        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+        Assert(!source.Contains("goto ") && !source.Contains("JOIN:"), "A local join needs no goto or label.");
+    });
+}
+
+Test("Join structuring preserves an externally referenced entry", () =>
+{
+    var entry = Label("SHARED_ENTRY");
+    var join = Label("JOIN");
+    var body = Block(new IfStmtNode(condition, Go(entry), null),
+        new IfStmtNode(condition, Block(Call("skip"), Go(join)), Go(entry)),
+        new LabelNode(entry), Call("entry"), new LabelNode(join), new ReturnNode(new NumberLiteral(7)));
+    Equivalent(body, Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep()));
+});
+
 Test("Printing distinguishes stack values from stack addresses", () =>
 {
     var stackBase = new IdentifierNode(new Symbol(SymbolKind.Variable, "rbp", new UnknownType(8)));
@@ -190,6 +220,79 @@ Test("Assembly-to-source main has sequential optional calls", () =>
     Assert(!source.Contains("goto "), "This forward fallthrough layout needs no goto.");
     Assert(!source.Contains("func0x1BE7(&"), "Validator receives a pointer value, not the address of its stack slot.");
     Assert(source.Contains("return 0x0;"), "The final return must remain reachable.");
+});
+
+FunctionNode FixtureFunction(string name, string hex)
+{
+    var bytes = Convert.FromHexString(hex);
+    var file = new ElfFile { Path = name, Is64Bit = true, IsLittleEndian = true, Architecture = ElfArch.x64 };
+    file.Sections.Add(new ElfSection(new ElfSectionHeader(), "", []));
+    file.Sections.Add(new ElfSection(new ElfSectionHeader
+        { Address = 0x401010, Size = (ulong)bytes.Length, Flags = 6, Type = 1 }, ".text", bytes));
+    file.SectionHeaders.AddRange(file.Sections.Select(section => section.Header));
+    file.SetFunctions([new(name, 0x401010, 1, (ulong)bytes.Length)]);
+    file.Symbols.Add(new ElfSymbol(name, new ElfSymbolEntry
+        { Section = 1, Address = 0x401010, Size = (ulong)bytes.Length, Info = 0x12 }));
+    var decompiler = new Decompiler(file);
+    decompiler.Run();
+    return decompiler.Ast.GetFunctionNode(name)!;
+}
+
+Test("String scan preserves its counter, syscall and error result", () =>
+{
+    var scan = FixtureFunction("out", "4889FE803F00741DBA000000004883C201803C160075F6B80100000089C70F0548C1E83FC3BA00000000EBEB");
+    foreach (var length in new[] { 0, 1, 2, 7, 64 })
+    foreach (var result in new long[] { 0, 1, 64, -1, -9 })
+    {
+        var memory = Enumerable.Range(0, length + 1)
+            .ToDictionary(index => 0x9000L + index, index => index == length ? 0L : 65L);
+        var execution = new AstExecution(scan.Body, 0x9000, memory: memory, syscallResult: result);
+        Assert(execution.Syscalls.Count == 1, $"Length {length}: expected exactly one syscall.");
+        Assert(execution.Syscalls[0].SequenceEqual(new long[] { 1, 1, 0x9000, length }),
+            $"Length {length}: incorrect write arguments [{string.Join(",", execution.Syscalls[0])}].");
+        Assert(execution.ReturnValue == (result < 0 ? 1 : 0), "Return must depend on the syscall result.");
+    }
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
+    Console.WriteLine(source);
+    Assert(!source.Contains("loop_ptr"), "The scan must not invent a pointer recurrence.");
+    Assert(!source.Contains("goto ") && !source.Contains("LABEL_"), "The scan needs no goto or label.");
+    Assert(!source.StartsWith("void "), "A function returning a value must not be declared void.");
+});
+
+Test("Self loop with a fixed address stays fixed", () =>
+{
+    var scan = FixtureFunction("fixed_address", "31C04883C001807F010075F6C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
+    Assert(!source.Contains("loop_ptr"), "Address arithmetic must not become pointer induction.");
+    var keepsPolling = false;
+    try
+    {
+        _ = new AstExecution(scan.Body, 0x9000, memory: new Dictionary<long, long>
+            { [0x9001] = 1, [0x9002] = 0 });
+    }
+    catch (InvalidOperationException error) when (error.Message == "Test AST did not terminate.")
+    {
+        keepsPolling = true;
+    }
+    Assert(keepsPolling, "A fixed nonzero address must not turn into a terminating pointer walk.");
+});
+
+Test("Loop exit keeps the final induction value", () =>
+{
+    // xor eax,eax; loop: add rax,1; cmp rax,rdi; jb loop; ret
+    var counter = FixtureFunction("counter", "31C04883C0014839F872F7C3");
+    Console.WriteLine(new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(counter));
+    foreach (var limit in new[] { 1, 2, 7, 64 })
+        Assert(new AstExecution(counter.Body, limit).ReturnValue == limit, $"Wrong loop exit value for {limit}.");
+});
+
+Test("Multiple-block loop preserves its accumulator and counter", () =>
+{
+    var sum = FixtureFunction("sum", "31C031D2EB074801D04883C2014839FA72F4C3");
+    Console.WriteLine(new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(sum));
+    foreach (var limit in new[] { 0, 1, 2, 7, 64 })
+        Assert(new AstExecution(sum.Body, limit).ReturnValue == limit * (limit - 1) / 2,
+            $"Wrong sum for {limit} iterations.");
 });
 
 if (args.Length == 1)
