@@ -185,7 +185,13 @@ public sealed class AiClient
     private async Task<string> ExecuteToolAsync(AiToolCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return await Tools.ExecuteAsync(call, cancellationToken);
+        var activityId = Guid.NewGuid().ToString("N");
+        var details = call.Arguments.ToString();
+        ActivityReported?.Invoke(new AiActivity(activityId, call.Name, details, string.Empty));
+
+        var output = await Tools.ExecuteAsync(call, cancellationToken);
+        ActivityReported?.Invoke(new AiActivity(activityId, call.Name, details, output));
+        return output;
     }
 
     private (IAiProviderAdapter Provider, string Model) ResolveProvider(string model)

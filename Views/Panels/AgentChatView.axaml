@@ -130,7 +130,7 @@
                 
                     <ItemsControl.DataTemplates>
                         <DataTemplate DataType="{x:Type chat:UserChatMessage}">
-                            <StackPanel Classes="message" Margin="10" Spacing="2" HorizontalAlignment="Right">
+                            <StackPanel Classes="message" Margin="20,10" Spacing="2" HorizontalAlignment="Right">
                                 <Border Padding="10" 
                                         CornerRadius="12"
                                         BorderThickness="1"

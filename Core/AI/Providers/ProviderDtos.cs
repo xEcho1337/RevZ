@@ -23,7 +23,18 @@ internal sealed class ModelDto
 
     public string? Status { get; init; }
     public bool? Enabled { get; init; }
+    public bool? Archived { get; init; }
+    public ModelCapabilitiesDto? Capabilities { get; init; }
     public List<ModelCostDto>? Cost { get; init; }
+}
+
+internal sealed class ModelCapabilitiesDto
+{
+    [JsonPropertyName("completion_chat")]
+    public bool? CompletionChat { get; init; }
+
+    [JsonPropertyName("function_calling")]
+    public bool? FunctionCalling { get; init; }
 }
 
 internal sealed class ModelCostDto
@@ -49,7 +60,7 @@ internal sealed class OpenAiMessageDto
     public string? ReasoningContent { get; init; }
 
     [JsonPropertyName("tool_calls")]
-    public List<OpenAiToolCallDto> ToolCalls { get; init; } = [];
+    public List<OpenAiToolCallDto>? ToolCalls { get; init; }
 }
 
 internal sealed class OpenAiToolCallDto

@@ -47,7 +47,7 @@ public class SectionProcessor : IProcessor
         foreach (var header in file.SectionHeaders)
         {
             var name = BinaryUtils.ReadNullTerminatedString(stringTableData, header.NameIndex);
-            var data = ReadSectionData(reader, header.Offset, header.Size);
+            var data = header.Type == 8 ? [] : ReadSectionData(reader, header.Offset, header.Size);
 
             file.Sections.Add(new ElfSection(header, name, data));
         }

@@ -13,7 +13,7 @@ using RevZ.Core.Utils;
 namespace RevZ.Core.AI.MCP;
 
 [McpServerToolType]
-public class RevZTools
+public partial class RevZTools
 {
     private static readonly object MutationGate = new();
     private static Decompiler? _decompiler;

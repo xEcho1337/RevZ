@@ -20,6 +20,9 @@ public sealed class OpenAiCompatibleAdapter(AiProviderDefinition definition) : P
 
         return payload.Data
             .Where(model => !string.IsNullOrWhiteSpace(model.Id))
+            .Where(model => model.Enabled != false && model.Archived != true)
+            .Where(model => model.Capabilities?.CompletionChat != false
+                            && model.Capabilities?.FunctionCalling != false)
             .Where(model => !Definition.FreeModelsOnly || IsFree(model))
             .Select(model => new AiModel
             {
@@ -108,7 +111,10 @@ public sealed class OpenAiCompatibleAdapter(AiProviderDefinition definition) : P
 
     private static IReadOnlyList<AiToolCall> ParseToolCalls(OpenAiMessageDto message)
     {
-        return message.ToolCalls
+        if (message.ToolCalls is not { Count: > 0 } calls)
+            return [];
+
+        return calls
             .Where(call => call.Function is not null)
             .Select(call => new AiToolCall(
                 string.IsNullOrWhiteSpace(call.Id) ? Guid.NewGuid().ToString("N") : call.Id,
