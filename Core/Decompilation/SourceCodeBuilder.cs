@@ -47,6 +47,13 @@ public class SourceCodeBuilder
         Write(c.ToString() + '\n', indent);
     }
 
+    private void WriteBlankLine()
+    {
+        if (_buf.Length > 0 && _buf[^1] == '\n'
+            && (_buf.Length < 2 || _buf[^2] != '\n'))
+            _buf.Append('\n');
+    }
+
     private void PrintConditionOperand(Node node, int indent)
     {
         if (node is AST.BinaryOperationNode)
@@ -176,7 +183,7 @@ public class SourceCodeBuilder
 
             case IfStmtNode v:
                 if (!inline && hasInstructionsBefore)
-                    WriteLine("", 0);
+                    WriteBlankLine();
 
                 if (Settings.InvertConditionals
                     && v.False != null
@@ -190,7 +197,7 @@ public class SourceCodeBuilder
                     PrintBodyWithoutBraces(v.True, i);
                     
                     if (!inline && hasInstructionsAfter)
-                        WriteLine("", 0);
+                        WriteBlankLine();
                     
                     break;
                 }
@@ -217,13 +224,13 @@ public class SourceCodeBuilder
                 }
 
                 if (!inline && hasInstructionsAfter)
-                    WriteLine("", 0);
+                    WriteBlankLine();
 
                 break;
 
             case WhileStmtNode v:
                 if (!inline && hasInstructionsBefore)
-                    WriteLine("", 0);
+                    WriteBlankLine();
                 Write("while (", i);
                 if (v.Condition != null)
                     Print(v.Condition, i, true);
@@ -234,7 +241,7 @@ public class SourceCodeBuilder
                 PrintBlockNodes(v.Body.Nodes, i + 1);
                 WriteLine('}', i);
                 if (!inline && hasInstructionsAfter)
-                    WriteLine("", 0);
+                    WriteBlankLine();
                 break;
 
             case BreakStmtNode:
@@ -530,7 +537,8 @@ public class SourceCodeBuilder
     {
         if (node is BreakStmtNode)
         {
-            WriteLine("break;", 0);
+            WriteLine("", 0);
+            WriteLine("break;", indent + 1);
             return;
         }
 
