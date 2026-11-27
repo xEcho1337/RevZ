@@ -71,7 +71,16 @@
                        FontFamily="{StaticResource CodeFont}"
                        FontSize="16"
                        HorizontalScrollBarVisibility="Auto"
-                       VerticalScrollBarVisibility="Visible" />
+                       VerticalScrollBarVisibility="Visible">
+            <ae:TextEditor.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Rename…" InputGesture="F2" Click="RenameFromMenu"/>
+                    <Separator/>
+                    <MenuItem Header="Copy" Click="CopyFromMenu"/>
+                    <MenuItem Header="Select all" Click="SelectAllFromMenu"/>
+                </ContextMenu>
+            </ae:TextEditor.ContextMenu>
+        </ae:TextEditor>
         <Popup Grid.Row="1"
                x:Name="RenamePopup"
                Placement="AnchorAndGravity"

@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
@@ -421,6 +422,13 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
             e.Handled = true;
     }
+
+    private void RenameFromMenu(object? sender, RoutedEventArgs e)
+        => Dispatcher.UIThread.Post(() => BeginRename(), DispatcherPriority.Background);
+
+    private void CopyFromMenu(object? sender, RoutedEventArgs e) => DecompilerEditor.Copy();
+
+    private void SelectAllFromMenu(object? sender, RoutedEventArgs e) => DecompilerEditor.SelectAll();
 
     public void BeginRename()
     {

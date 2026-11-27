@@ -111,12 +111,6 @@
                              Text="bro" />
                         <Run Text="when reverse engineering." />
                     </TextBlock>
-
-                    <StackPanel HorizontalAlignment="Center" Spacing="7">
-                        <TextBlock TextAlignment="Left" Text="• Explain functions"/>
-                        <TextBlock TextAlignment="Left" Text="• Rename variables"/>
-                        <TextBlock TextAlignment="Left" Text="• And much more..."/>
-                    </StackPanel>
                 </StackPanel>
                 
                 
@@ -250,7 +244,6 @@
                                                                      Classes="chat-input"
                                                                      VerticalContentAlignment="Center"
                                                                      TextWrapping="Wrap"
-                                                                     Padding="0"
                                                                      AcceptsReturn="True"
                                                                      MinHeight="28"
                                                                      HorizontalAlignment="Stretch"/>
@@ -261,7 +254,6 @@
                                                                  Classes="chat-input"
                                                                  TextWrapping="Wrap"
                                                                  Margin="0,0,0,5"
-                                                                 Padding="0"
                                                                  AcceptsReturn="True"
                                                                  MinHeight="28"/>
                                                     </StackPanel>
@@ -352,19 +344,21 @@
             </Grid>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Margin="10">
-            <Grid RowDefinitions="*, Auto" RowSpacing="10">
+        <Border x:Name="ComposerBorder" Grid.Row="2" Margin="10" Classes="chat-composer">
+            <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
                 <TextBox Grid.Row="0" x:Name="InputBox"
-                         Classes="chat-input"
+                         Classes="composer-input"
                          Text="{Binding ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AcceptsReturn="True"
                          HorizontalAlignment="Stretch"
                          FocusAdorner="{x:Null}"
                          VerticalContentAlignment="Top"
                          TextWrapping="Wrap"
-                         PlaceholderText="Type your task..."
-                         VerticalAlignment="Center"
-                         MinHeight="75"/>
+                         PlaceholderText="What should Revbro do?"
+                         VerticalAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         MinHeight="72" MaxHeight="180"/>
 
                 <local:ModelSelector Grid.Row="1"
                                      Cursor="Hand"

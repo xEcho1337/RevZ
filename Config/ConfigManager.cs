@@ -63,6 +63,7 @@ public sealed class CurrentConfig
     public string FunctionNaming { get; set; } = "revz"; // accepted: ghidra, ida, revz
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
+    public bool SidebarOpen { get; set; } = true;
     public bool EarlyReturnStyle { get; set; }
     public bool DecompilerTextWrapping { get; set; }
     public List<string> RecentFiles { get; set; } = [];

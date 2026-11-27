@@ -3,19 +3,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using RevZ.Config;
 using RevZ.Core.AI;
 using RevZ.Theme;
 
 namespace RevZ.Views;
 
-public partial class SettingsWindow : Window, INotifyPropertyChanged
+public partial class SettingsView : UserControl, INotifyPropertyChanged
 {
     private static readonly HashSet<string> BuiltInProviderIds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,10 +19,6 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
     };
     private readonly Action<bool>? _textWrappingChanged;
     private readonly Action? _functionNamingChanged;
-
-    public bool IsMac { get; } = OperatingSystem.IsMacOS();
-
-    public string TitleBarText { get; set; } = "RevZ — Settings";
 
     public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
     public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
@@ -90,17 +82,17 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
 
     public new event PropertyChangedEventHandler? PropertyChanged;
 
-    public SettingsWindow()
+    public SettingsView()
         : this(false, null)
     {
     }
 
-    public SettingsWindow(bool decompilerTextWrapping, Action<bool>? textWrappingChanged)
+    public SettingsView(bool decompilerTextWrapping, Action<bool>? textWrappingChanged)
         : this(decompilerTextWrapping, textWrappingChanged, null)
     {
     }
 
-    public SettingsWindow(bool decompilerTextWrapping, Action<bool>? textWrappingChanged,
+    public SettingsView(bool decompilerTextWrapping, Action<bool>? textWrappingChanged,
         Action? functionNamingChanged)
     {
         DecompilerTextWrapping = decompilerTextWrapping;
@@ -129,64 +121,25 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
             Providers.Add(new AiProviderSettingsViewModel(provider, SaveAiProviders, isCustom: true));
         InitializeComponent();
         DataContext = this;
-        ConfigureWindow();
-        
-        Opened += (_, _) => Dispatcher.UIThread.Post(() => ContentScroll.Offset = default, DispatcherPriority.Loaded);
-    }
-    
-    private void ConfigureWindow()
-    {
-        if (IsMac)
-        {
-            WindowDecorations = WindowDecorations.Full;
-            ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 32;
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            WindowDecorations = WindowDecorations.BorderOnly;
-            ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 0;
-        }
-        else
-        {
-            WindowDecorations = WindowDecorations.BorderOnly;
-            ExtendClientAreaToDecorationsHint = false;
-        }
     }
 
-    private void NavAppearance_OnClick(object? sender, RoutedEventArgs e) => ScrollToSection(AppearanceSection, NavAppearance);
-    private void NavAi_OnClick(object? sender, RoutedEventArgs e) => ScrollToSection(AiSection, NavAi);
+    public void FocusInitialControl() => NavAppearance.Focus();
 
-    private void ScrollToSection(Control section, Button navButton)
+    public bool IsAppearanceSelected { get; private set; } = true;
+    public bool IsAiSelected => !IsAppearanceSelected;
+
+    private void NavAppearance_OnClick(object? sender, RoutedEventArgs e) => SelectPage(true);
+    private void NavAi_OnClick(object? sender, RoutedEventArgs e) => SelectPage(false);
+
+    private void SelectPage(bool appearance)
     {
-        var position = section.TranslatePoint(new Point(0, 0), ContentGrid);
-        if (position is null) return;
-
-        var maxOffset = Math.Max(0, ContentScroll.Extent.Height - ContentScroll.Viewport.Height);
-        var target = Math.Clamp(position.Value.Y, 0, maxOffset);
-
-        ContentScroll.Offset = new Vector(ContentScroll.Offset.X, target);
-        SetSelectedNav(navButton);
-    }
-
-    private void ContentScroll_OnScrollChanged(object? sender, ScrollChangedEventArgs e)
-    {
-        var scrollable = ContentScroll.Extent.Height - ContentScroll.Viewport.Height;
-        if (scrollable <= 1) return; 
-
-        var aiTop = AiSection.TranslatePoint(new Point(0, 0), ContentScroll)?.Y ?? double.MaxValue;
-        var atBottom = ContentScroll.Offset.Y >= scrollable - 1;
-
-        SetSelectedNav(aiTop <= ContentScroll.Viewport.Height / 3 || atBottom
-            ? NavAi
-            : NavAppearance);
-    }
-
-    private void SetSelectedNav(Button selected)
-    {
-        NavAppearance.Classes.Set("selected", selected == NavAppearance);
-        NavAi.Classes.Set("selected", selected == NavAi);
+        if (IsAppearanceSelected == appearance)
+            return;
+        IsAppearanceSelected = appearance;
+        NavAppearance.Classes.Set("selected", appearance);
+        NavAi.Classes.Set("selected", !appearance);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAppearanceSelected)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAiSelected)));
     }
 
     private void AddCompatible_OnClick(object? sender, RoutedEventArgs e)
@@ -223,38 +176,7 @@ public partial class SettingsWindow : Window, INotifyPropertyChanged
         AiProvidersChanged = true;
     }
     
-    private void MinimizeWindow(object? sender, RoutedEventArgs e)
-        => WindowState = WindowState.Minimized;
 
-    private void MaximizeWindow(object? sender, RoutedEventArgs e)
-    {
-        if (WindowState == WindowState.Maximized)
-        {
-            WindowChrome.CornerRadius = new CornerRadius(10);
-            WindowState = WindowState.Normal;
-        }
-        else
-        {
-            WindowChrome.CornerRadius = new CornerRadius(0);
-            WindowState = WindowState.Maximized;
-        }
-    }
-
-    private void CloseWindow(object? sender, RoutedEventArgs e)
-        => Close();
-
-    private void Header_OnPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (IsInteractiveHeaderElement(e.Source))
-            return;
-
-        if (e.ClickCount == 1)
-            BeginMoveDrag(e);
-    }
-
-    private static bool IsInteractiveHeaderElement(object? source)
-        => source is Visual visual
-           && visual.GetSelfAndVisualAncestors().Any(candidate => candidate is Menu or MenuItem or Button);
 }
 
 public sealed class AiProviderSettingsViewModel : INotifyPropertyChanged

@@ -26,11 +26,8 @@ public class App : Application
                 MainWindow: MainWindow mainWindow
             })
         {
-            new SettingsWindow(mainWindow.TextWrapping, value => mainWindow.TextWrapping = value).Show();
-            return;
+            mainWindow.ShowSettings();
         }
-
-        new SettingsWindow().Show();
     }
 
     public override void Initialize()

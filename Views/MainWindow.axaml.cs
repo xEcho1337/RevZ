@@ -19,6 +19,7 @@ using RevZ.Core;
 using RevZ.Core.AI;
 using RevZ.Core.AI.MCP;
 using RevZ.Core.Decompilation;
+using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
 using RevZ.Core.Elf.Parser;
 using RevZ.Core.Hex;
@@ -96,12 +97,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly List<WorkspacePaneView> _workspacePanes = [];
     private IReadOnlyList<DisassemblyEntry>? _disassemblyItems;
     private HexDocument? _hexDocument;
+    private SettingsView? _settingsView;
+    private IInputElement? _focusBeforeSettings;
+
+    public bool IsSettingsOpen
+    {
+        get;
+        private set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSettingsOpen)));
+        }
+    }
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
 
     public bool IsMac { get; } = OperatingSystem.IsMacOS();
     public bool IsNativeMenuSupported => IsMac;
+    public Thickness SidebarHeaderMargin => IsMac ? new(8, 36, 8, 12) : new(8, 8, 8, 12);
 
     public bool InvertConditionals
     {
@@ -171,19 +186,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     } = "RevZ";
 
-    public bool IsFunctionsOpen
+    public bool IsSidebarOpen
     {
         get;
         set
         {
             if (field == value) return;
-            if (field)
-                _savedFunctionsWidth = Math.Max(180, ContentGrid?.ColumnDefinitions[0].ActualWidth ?? 250);
+            if (field && SidebarLayout?.ColumnDefinitions[0].ActualWidth is >= 200 and var width)
+                _savedSidebarWidth = width;
             field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFunctionsOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSidebarOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SidebarColWidth)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SidebarMinWidth)));
             FirePanelStateChanged();
         }
-    }
+    } = true;
 
     public bool IsAgentOpen
     {
@@ -192,29 +209,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (field == value) return;
             if (field)
-                _savedAgentWidth = Math.Max(200, ContentGrid?.ColumnDefinitions[2].ActualWidth ?? 250);
+                _savedAgentWidth = Math.Max(200, ContentGrid?.ColumnDefinitions[1].ActualWidth ?? 250);
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
             FirePanelStateChanged();
         }
     } = true;
 
-    public bool AnyPanelOpen => IsFunctionsOpen || IsAgentOpen || _workspacePanes.Count > 0;
+    public bool AnyPanelOpen => IsSidebarOpen || IsAgentOpen || _workspacePanes.Count > 0;
     public bool IsWorkSpaceOpen => HasFileLoaded;
     public bool IsWelcomeOpen => !HasFileLoaded;
 
-    private double _savedFunctionsWidth = 250;
+    private double _savedSidebarWidth = 260;
+    private IReadOnlyList<TreeNode> _functionTreeRoots = [];
     private double _savedAgentWidth = 350;
 
-    public GridLength FunctionsColWidth => IsFunctionsOpen
-        ? new GridLength(_savedFunctionsWidth)
-        : new GridLength(0);
+    public GridLength SidebarColWidth => new(IsSidebarOpen ? _savedSidebarWidth : 0);
+    public double SidebarMinWidth => IsSidebarOpen ? 200 : 0;
 
     public GridLength AgentColWidth => IsAgentOpen
         ? new GridLength(_savedAgentWidth)
         : new GridLength(0);
 
-    public double FunctionsPanelMinWidth => IsFunctionsOpen ? 180 : 0;
     public double AgentPanelMinWidth => IsAgentOpen ? 200 : 0;
 
     public new event PropertyChangedEventHandler? PropertyChanged;
@@ -222,9 +238,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void FirePanelStateChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsColWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentColWidth)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FunctionsPanelMinWidth)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AgentPanelMinWidth)));
         SaveConfiguration();
     }
@@ -236,20 +250,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitialWorkspacePane.SplitRequested += WorkspacePane_SplitRequested;
         InitialWorkspacePane.CloseRequested += WorkspacePane_CloseRequested;
         InitialWorkspacePane.SetCanClosePane(false);
-        if (!IsMac)
-            AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
         
         InvertConditionals = ConfigManager.CurrentConfig.EarlyReturnStyle;
         TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
-        IsFunctionsOpen = ConfigManager.CurrentConfig.FunctionsPanelOpen;
+        IsSidebarOpen = ConfigManager.CurrentConfig.SidebarOpen;
         IsAgentOpen = ConfigManager.CurrentConfig.AIPanelOpen;
         _configurationReady = true;
         ThemeManager.ThemeChanged += SaveConfiguration;
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
+        if (IsMac)
+        {
+            OpenBinaryMenuItem.InputGesture = new KeyGesture(Key.O, KeyModifiers.Meta);
+            ExportCMenuItem.InputGesture = new KeyGesture(Key.E, KeyModifiers.Meta);
+            EarlyReturnMenuItem.InputGesture = new KeyGesture(Key.J, KeyModifiers.Meta);
+            SettingsMenuItem.InputGesture = new KeyGesture(Key.I, KeyModifiers.Meta);
+        }
 
         // Keep the native resize border on X11 while avoiding a second title bar.
         if (!IsMac)
@@ -337,11 +357,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void RenameFunctionTreeNode(string oldName, string newName)
     {
-        if (FunctionsTree.ItemsSource is not IEnumerable<TreeNode> roots)
-            return;
-
-        foreach (var root in roots)
+        foreach (var root in _functionTreeRoots)
             RenameFunctionTreeNode(root, oldName, newName);
+        ApplySymbolsFilter();
     }
 
     private static void RenameFunctionTreeNode(TreeNode node, string oldName, string newName)
@@ -390,8 +408,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void InitializeFallbackThemeMenu()
     {
-        _fallbackUiThemeMenu = this.FindControl<MenuItem>("FallbackUiThemeMenu");
-        _fallbackSyntaxThemeMenu = this.FindControl<MenuItem>("FallbackSyntaxThemeMenu");
+        _fallbackUiThemeMenu = FallbackUiThemeMenu;
+        _fallbackSyntaxThemeMenu = FallbackSyntaxThemeMenu;
         PopulateFallbackThemeMenu(_fallbackUiThemeMenu, ThemeManager.UiTheme, ThemeMenuKind.Ui);
         PopulateFallbackThemeMenu(_fallbackSyntaxThemeMenu, ThemeManager.SyntaxTheme, ThemeMenuKind.Syntax);
     }
@@ -498,7 +516,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConfigManager.CurrentConfig.UITheme = ThemeManager.UiTheme.Id;
         ConfigManager.CurrentConfig.DecompilerTheme = ThemeManager.SyntaxTheme.Id;
         ConfigManager.CurrentConfig.AIPanelOpen = IsAgentOpen;
-        ConfigManager.CurrentConfig.FunctionsPanelOpen = IsFunctionsOpen;
+        ConfigManager.CurrentConfig.SidebarOpen = IsSidebarOpen;
         ConfigManager.CurrentConfig.EarlyReturnStyle = InvertConditionals;
         ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
         ConfigManager.CurrentConfig.RecentFiles = RecentFiles.Select(file => file.Path).ToList();
@@ -602,6 +620,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void FileOpen_OnClick(object? sender, EventArgs e)
     {
+        if (IsSettingsOpen)
+            return;
         OpenFileAndShow(sender, new RoutedEventArgs());
     }
 
@@ -611,19 +631,67 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
     
     private void AppSettings_OnClick(object? sender, System.EventArgs args)
-    {
-        var settings = new SettingsWindow(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming);
-        settings.Closed += async (_, _) =>
-        {
-            if (!settings.AiProvidersChanged)
-                return;
+        => ShowSettings();
 
-            var config = AiConfig.FromEnvironment();
-            foreach (var session in ChatViewModel.Sessions)
-                session.UpdateProviderConfiguration(config);
-            await PrintAvailableModelsAsync();
+    public void ShowSettings()
+    {
+        if (_settingsView != null)
+            return;
+
+        _focusBeforeSettings = FocusManager?.GetFocusedElement();
+        _settingsView = new SettingsView(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming);
+        SettingsContent.Content = _settingsView;
+        IsSettingsOpen = true;
+        Dispatcher.UIThread.Post(() => _settingsView?.FocusInitialControl(), DispatcherPriority.Loaded);
+    }
+
+    private async void CloseSettings(object? sender, EventArgs e)
+    {
+        if (_settingsView is not { } settings)
+            return;
+
+        _settingsView = null;
+        IsSettingsOpen = false;
+        SettingsContent.Content = null;
+        SaveConfiguration();
+        UpdateThemeMenuChecks();
+        _focusBeforeSettings?.Focus();
+        _focusBeforeSettings = null;
+
+        if (!settings.AiProvidersChanged)
+            return;
+        var config = AiConfig.FromEnvironment();
+        foreach (var session in ChatViewModel.Sessions)
+            session.UpdateProviderConfiguration(config);
+        await PrintAvailableModelsAsync();
+    }
+
+    private void DismissSettingsBackdrop(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            CloseSettings(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void SettingsContent_OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        SettingsContent.Clip = new RectangleGeometry
+        {
+            Rect = new Rect(e.NewSize),
+            RadiusX = 11,
+            RadiusY = 11
         };
-        settings.Show();
+    }
+
+    private void SettingsOverlay_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            CloseSettings(sender, e);
+            e.Handled = true;
+        }
     }
 
     private void UpdateFunctionNaming()
@@ -648,8 +716,43 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AppSettings_OnClick(sender, e);
     }
     
-    private void FileSaveAs_OnClick(object? sender, EventArgs e)
+    private async void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
+        if (IsSettingsOpen || _decompiler is not { } decompiler)
+            return;
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export decompiled C",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(decompiler.File.Path) + ".c",
+            DefaultExtension = "c",
+            FileTypeChoices = [new FilePickerFileType("C source") { Patterns = ["*.c"] }]
+        });
+        if (file == null)
+            return;
+
+        try
+        {
+            var source = string.Join(Environment.NewLine,
+                decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.FunctionNode>().Select(function =>
+                    new SourceCodeBuilder
+                    {
+                        CIntTypes = decompiler.File.Architecture == ElfArch.x64 ? CTypes.IntTypesX64 : CTypes.IntTypesX86,
+                        Settings = new SourceCodeBuilderSettings
+                        {
+                            InvertConditionals = InvertConditionals,
+                            StackRenames = decompiler.StackRenames.GetValueOrDefault(function.Symbol.Name)
+                        }
+                    }.Build(function)));
+            await using var stream = await file.OpenWriteAsync();
+            stream.SetLength(0);
+            await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+            await writer.WriteAsync(source);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            await new ErrorDialogWindow("Export failed", exception.Message).ShowDialog(this);
+        }
     }
 
     private void FallbackFileSaveAs_OnClick(object? sender, RoutedEventArgs e)
@@ -666,11 +769,37 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e is not { Key: Key.J, KeyModifiers: KeyModifiers.Control }) 
+        if (IsSettingsOpen || IsMac || e.KeyModifiers != KeyModifiers.Control)
             return;
-        
-        ToggleInvertConditionals(sender, e);
+
+        switch (e.Key)
+        {
+            case Key.O:
+                FileOpen_OnClick(sender, e);
+                break;
+            case Key.S:
+            case Key.E:
+                FileSaveAs_OnClick(sender, e);
+                break;
+            case Key.I:
+                AppSettings_OnClick(sender, e);
+                break;
+            case Key.J:
+                ToggleInvertConditionals(sender, e);
+                break;
+            default:
+                return;
+        }
         e.Handled = true;
+    }
+
+    private void OpenApplicationMenu(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            UpdateThemeMenuChecks();
+            menu.Open(button);
+        }
     }
 
     private void FallbackToggleInvertConditionals(object? sender, RoutedEventArgs e)
@@ -709,9 +838,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             && visual.GetSelfAndVisualAncestors().Any(candidate => candidate is Menu or MenuItem or Button);
     }
 
-    private void ToggleFunctionsPanel(object? sender, RoutedEventArgs e)
+    private void ToggleSidebar(object? sender, RoutedEventArgs e)
     {
-        IsFunctionsOpen = !IsFunctionsOpen;
+        IsSidebarOpen = !IsSidebarOpen;
     }
 
     private void ToggleAgentPanel(object? sender, RoutedEventArgs e)
@@ -872,7 +1001,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ShowWorkspacePanels()
     {
-        IsFunctionsOpen = true;
+        IsSidebarOpen = true;
     }
     
     private void RenameSymbol_OnClick(object? sender, EventArgs e) => RequestRename();
@@ -938,7 +1067,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         nodes.Add(rootNode);
-        FunctionsTree.ItemsSource = nodes;
+        _functionTreeRoots = nodes;
+        SymbolsFilter.Text = string.Empty;
+        ApplySymbolsFilter();
 
         const int functionBatchSize = 500;
         foreach (var (sectionNode, functionNodes) in sectionNodes)
@@ -953,6 +1084,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
 
+        ApplySymbolsFilter();
         var disassemblyItems = await Task.Run(() => BuildDisassemblyEntries(decompiler));
         _disassemblyItems = disassemblyItems;
         foreach (var pane in _workspacePanes)
@@ -989,6 +1121,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         return null;
+    }
+
+    private void SymbolsFilter_OnTextChanged(object? sender, TextChangedEventArgs e)
+        => ApplySymbolsFilter();
+
+    private void ApplySymbolsFilter()
+    {
+        if (FunctionsTree == null || SymbolsFilter == null)
+            return;
+        var query = SymbolsFilter.Text?.Trim();
+        FunctionsTree.ItemsSource = string.IsNullOrEmpty(query) ? _functionTreeRoots
+            : _functionTreeRoots.Select(node => FilterSymbols(node, query)).OfType<TreeNode>().ToArray();
+    }
+
+    private static TreeNode? FilterSymbols(TreeNode node, string query)
+    {
+        if (node.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            return node;
+        var children = node.Children.Select(child => FilterSymbols(child, query)).OfType<TreeNode>().ToArray();
+        if (children.Length == 0)
+            return null;
+        var filtered = new TreeNode { Name = node.Name, Kind = node.Kind, Payload = node.Payload };
+        foreach (var child in children)
+            filtered.Children.Add(child);
+        return filtered;
     }
 
     private void FunctionSelected(object? sender, SelectionChangedEventArgs e)

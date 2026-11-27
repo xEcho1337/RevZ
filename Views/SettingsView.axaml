@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="clr-namespace:RevZ.Views.Panels"
+             xmlns:views="using:RevZ.Views"
+             x:Class="RevZ.Views.SettingsView"
+             x:DataType="views:SettingsView"
+             Focusable="True">
+    <Grid ColumnDefinitions="170,*" Background="{DynamicResource Secondary}">
+        <Border Grid.Column="0"
+                Background="{DynamicResource Secondary}"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0,0,1,0"
+                Padding="10,16">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Settings" FontSize="17" FontWeight="SemiBold"
+                           Margin="8,0,0,16" Foreground="{DynamicResource TextPrimary}"/>
+                <Button x:Name="NavAppearance"
+                        Classes="nav-item selected"
+                        Content="Appearance"
+                        Click="NavAppearance_OnClick"/>
+                <Button x:Name="NavAi"
+                        Classes="nav-item"
+                        Content="AI &amp; MCP"
+                        Click="NavAi_OnClick"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <ScrollViewer x:Name="AppearanceScroll" IsVisible="{Binding IsAppearanceSelected}"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,20,28,24" Spacing="18">
+                    <StackPanel x:Name="AppearanceSection" Spacing="4">
+                        <TextBlock Text="Appearance"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Customize the colors used by the RevZ interface and decompiler."
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="14">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Interface theme"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Controls the application palette and surfaces."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <panels:ThemeSelector Margin="0,6,0,0"
+                                                      ItemsSource="{Binding AvailableThemes}"
+                                                      SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Decompiler theme"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Controls syntax highlighting in decompiled code."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <panels:ThemeSelector Margin="0,6,0,0"
+                                                      ItemsSource="{Binding AvailableThemes}"
+                                                      SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Functions naming"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Controls how functions in stripped files should be named."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <panels:ThemeSelector Margin="0,6,0,0"
+                                                      ItemsSource="{Binding AvailableNamings}"
+                                                      Placeholder="Choose a function naming"
+                                                      SelectedItem="{Binding SelectedNaming, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Wrap decompiled text"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Wrap long source lines to fit the editor width."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <ToggleButton Classes="settings-switch"
+                                              AutomationProperties.Name="Enable text wrapping"
+                                              Content="Enabled"
+                                              IsChecked="{Binding DecompilerTextWrapping, Mode=TwoWay}"
+                                              HorizontalAlignment="Left" />
+                            </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="AiScroll" IsVisible="{Binding IsAiSelected}"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,20,28,24" Spacing="18">
+                    <StackPanel x:Name="AiSection" Spacing="4">
+                        <TextBlock Text="AI &amp; MCP"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold" />
+                        <TextBlock
+                            Text="Enable API providers for the chat model selector, or add any OpenAI-compatible endpoint."
+                            Foreground="{DynamicResource TextSecondary}"
+                            FontSize="12"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="10">
+                        <ItemsControl ItemsSource="{Binding Providers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="views:AiProviderSettingsViewModel">
+                                    <Grid RowDefinitions="Auto,Auto,Auto"
+                                          RowSpacing="8"
+                                          Margin="0,0,0,10">
+                                        <Border Grid.Row="0"
+                                                BorderBrush="{DynamicResource BorderSubtle}"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="0,0,0,7">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           FontSize="14"
+                                                           VerticalAlignment="Center" />
+                                                <ToggleButton Grid.Column="1"
+                                                              Classes="settings-switch"
+                                                              AutomationProperties.Name="Provider enabled"
+                                                              Content="Enabled"
+                                                              IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                                              VerticalAlignment="Center" />
+                                                <Button Grid.Column="2"
+                                                        Content="Remove"
+                                                        Classes="settings-action"
+                                                        IsVisible="{Binding IsCustom}"
+                                                        Click="RemoveProvider_OnClick" />
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Grid.Row="1"
+                                                   Text="API Key"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="14" />
+                                        <TextBox Grid.Row="2"
+                                                 PlaceholderText="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                                 PasswordChar="*"
+                                                 Text="{Binding ApiKey, Mode=TwoWay}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

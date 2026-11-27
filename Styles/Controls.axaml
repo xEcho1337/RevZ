@@ -1,12 +1,22 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
         xmlns:controls="using:RevZ.Views.Controls">
+    <Styles.Resources>
+        <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+    </Styles.Resources>
+
     <Style Selector="svg|Svg">
         <Setter Property="CurrentColor" Value="{DynamicResource IconColor}"/>
     </Style>
 
     <Style Selector=":is(Button)">
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="RenderTransform" Value="none"/>
+    </Style>
+
+    <Style Selector=":is(Button):pressed">
+        <Setter Property="RenderTransform" Value="none"/>
     </Style>
 
     <Style Selector="controls|ModernSlider.modern-slider">
@@ -154,53 +164,71 @@
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
 
+    <!-- Keep the same flat input surface in every view and every interaction state. -->
     <Style Selector="TextBox">
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource SelectionAssistant}"/>
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
     </Style>
 
     <Style Selector="TextBox /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
     </Style>
 
-    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement,
-                   TextBox:focus /template/ Border#PART_BorderElement,
-                   TextBox:focus-visible /template/ Border#PART_BorderElement,
-                   TextBox:pressed /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style Selector="TextBox:pointerover, TextBox:focus">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+
+    <Style Selector="TextBox:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="Opacity" Value="0.55"/>
+    </Style>
+
+    <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+    </Style>
+
+    <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="TextBox:error /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
     </Style>
 
     <Style Selector="TextBox.search-input, TextBox.hex-input">
-        <Setter Property="Height" Value="28"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="MinWidth" Value="0"/>
-        <Setter Property="Padding" Value="6,0"/>
-        <Setter Property="FontSize" Value="13"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="8,0"/>
         <Setter Property="MaxLines" Value="1"/>
-        <Setter Property="CornerRadius" Value="5"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMuted}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-    </Style>
-
-    <Style Selector="TextBox.search-input:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.search-input:focus /template/ Border#PART_BorderElement,
-                   TextBox.search-input:focus-visible /template/ Border#PART_BorderElement,
-                   TextBox.search-input:pressed /template/ Border#PART_BorderElement,
-                   TextBox.hex-input:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.hex-input:focus /template/ Border#PART_BorderElement,
-                   TextBox.hex-input:focus-visible /template/ Border#PART_BorderElement,
-                   TextBox.hex-input:pressed /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{DynamicResource Surface}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-    </Style>
-
-    <Style Selector="TextBox.search-input /template/ TextPresenter,
-                   TextBox.hex-input /template/ TextPresenter">
-        <Setter Property="Background" Value="Transparent"/>
     </Style>
 
     <Style Selector="Viewbox.search-input-icon">
@@ -314,41 +342,28 @@
         <Setter Property="Background" Value="{DynamicResource TextSecondary}"/>
     </Style>
 
-    <Style Selector="TextBox.chat-input">
-        <Setter Property="FontSize" Value="13"/>
-        <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"/>
-        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextSecondary}"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
-        <Setter Property="BorderThickness" Value="2"/>
-        <Setter Property="CornerRadius" Value="15"/>
+    <Style Selector="Border.chat-composer">
+        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
         <Setter Property="Padding" Value="10"/>
     </Style>
 
-    <Style Selector="TextBox.chat-input:pointerover,
-                   TextBox.chat-input:focus,
-                   TextBox.chat-input:focus-visible,
-                   TextBox.chat-input:pressed">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+    <Style Selector="Border.chat-composer:focus-within">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
 
-    <Style Selector="TextBox.chat-input /template/ TextPresenter,
-                   TextBox.chat-input:pointerover /template/ TextPresenter,
-                   TextBox.chat-input:focus /template/ TextPresenter,
-                   TextBox.chat-input:pressed /template/ TextPresenter">
+    <Style Selector="TextBox.composer-input">
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
     </Style>
 
-    <Style Selector="TextBox.chat-input /template/ Border#PART_BorderElement,
-                   TextBox.chat-input:pointerover /template/ Border#PART_BorderElement,
-                   TextBox.chat-input:focus /template/ Border#PART_BorderElement,
-                   TextBox.chat-input:focus-visible /template/ Border#PART_BorderElement,
-                   TextBox.chat-input:pressed /template/ Border#PART_BorderElement">
+    <Style Selector="TextBox.composer-input /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChatInputBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
     <Style Selector="Button.close-tab-button">
@@ -419,6 +434,90 @@
         <Setter Property="CornerRadius" Value="5" />
     </Style>
 
+    <Style Selector="GridSplitter.sidebar-section-splitter">
+        <Setter Property="Height" Value="5"/>
+        <Setter Property="MinHeight" Value="5"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="SizeNorthSouth"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}">
+                    <Border Name="Divider" Height="1" VerticalAlignment="Center"
+                            Background="{DynamicResource BorderSubtle}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="GridSplitter.sidebar-section-splitter:pointerover /template/ Border#Divider">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+
+    <Style Selector="Button.sidebar-action">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <Style Selector="Button.sidebar-action:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+
+    <Style Selector="Button.sidebar-action:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu">
+        <Setter Property="MinWidth" Value="240"/>
+        <Setter Property="Background" Value="{DynamicResource Secondary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="5"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Margin" Value="2,1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem:pressed /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem /template/ Border#PART_LayoutRoot">
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="ContextMenu.application-menu MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
     <Style Selector="Menu.fallback-menu">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -430,7 +529,7 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="26" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="CornerRadius" Value="5" />
@@ -476,7 +575,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="5,0" />
+        <Setter Property="Margin" Value="0" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="Height" Value="24" />
@@ -751,6 +850,7 @@
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Width" Value="370" />
         <Setter Property="Height" Value="30" />
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontSize" Value="14" />
@@ -803,6 +903,40 @@
         <Setter Property="FontSize" Value="12" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="ToggleButton.settings-switch">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="38,*" ColumnSpacing="8" VerticalAlignment="Center">
+                    <Border Name="Track" Width="38" Height="22" CornerRadius="11"
+                            Background="{DynamicResource BorderSubtle}"
+                            BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
+                        <Ellipse Name="Knob" Width="16" Height="16" Margin="2"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Fill="{DynamicResource TextMuted}" />
+                    </Border>
+                    <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalContentAlignment="Center" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="ToggleButton.settings-switch:checked /template/ Border#Track">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+
+    <Style Selector="ToggleButton.settings-switch:checked /template/ Ellipse#Knob">
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="Fill" Value="White"/>
     </Style>
 
     <Style Selector="Button.settings-action">
