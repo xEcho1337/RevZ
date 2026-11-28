@@ -76,7 +76,10 @@
                             </Grid.RowDefinitions>
                             <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4"
                                   Margin="{Binding SidebarHeaderMargin}">
-                                <TextBlock Text="RevZ" FontSize="17" VerticalAlignment="Center" Margin="8,0,0,0"
+                                <TextBlock Text="RevZ"
+                                           FontSize="17"
+                                           VerticalAlignment="Center"
+                                           Margin="8,4,0,0"
                                            Foreground="{DynamicResource TextPrimary}"/>
                                 <Button x:Name="ApplicationMenuButton" Grid.Column="1" Classes="small-button"
                                         ToolTip.Tip="RevZ menu" AutomationProperties.Name="RevZ menu"

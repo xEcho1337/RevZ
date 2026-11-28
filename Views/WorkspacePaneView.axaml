@@ -12,6 +12,8 @@
                     Classes="top-panel"
                     Height="42">
                 <Grid ColumnDefinitions="*,Auto,Auto"
+                      Margin="8,0"
+                      ColumnSpacing="4"
                       Height="38"
                       VerticalAlignment="Center">
                     <Border Grid.Column="0"
