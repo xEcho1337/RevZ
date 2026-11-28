@@ -294,38 +294,37 @@
                                           Background="Transparent"
                                           ResizeDirection="Columns"
                                           IsVisible="{Binding IsAgentOpen}"/>
-
-                            <!-- Decompiling progress bar -->
-                            <Border Grid.Column="0"
-                                    Grid.ColumnSpan="2"
-                                    ZIndex="100"
-                                    IsVisible="{Binding IsWorkspaceLoading}"
-                                    Background="Transparent"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Stretch">
-                                <Border HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        Background="{DynamicResource SurfaceElevated}"
-                                        BorderBrush="{DynamicResource BorderSubtle}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="24,18">
-                                    <StackPanel Spacing="12">
-                                        <ProgressBar Width="180"
-                                                     Height="4"
-                                                     IsIndeterminate="True"/>
-                                        <TextBlock Text="Decompiling…"
-                                                   HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource TextPrimary}"
-                                                   FontSize="13"/>
-                                    </StackPanel>
-                                </Border>
-                            </Border>
                         </Grid>
 
                     </Grid>
                 </Grid>
             </DockPanel>
+
+            <!-- Decompiling progress overlay -->
+            <Border ZIndex="150"
+                    IsVisible="{Binding IsWorkspaceLoading}"
+                    Background="Transparent"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource SurfaceElevated}"
+                        BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="24,18">
+                    <StackPanel Spacing="12">
+                        <ProgressBar Width="180"
+                                     Height="4"
+                                     IsIndeterminate="True"/>
+                        <TextBlock Text="Decompiling…"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   FontSize="13"/>
+                    </StackPanel>
+                </Border>
+            </Border>
+
             <Grid x:Name="SettingsOverlay" IsVisible="{Binding IsSettingsOpen}"
                   ZIndex="200" KeyboardNavigation.TabNavigation="Cycle" KeyDown="SettingsOverlay_OnKeyDown">
                 <Border Background="#99000000" PointerPressed="DismissSettingsBackdrop"/>

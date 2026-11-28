@@ -5,6 +5,7 @@
         x:DataType="views:ErrorDialogWindow"
         Width="430" MinHeight="150"
         SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
         CanResize="False"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
