@@ -64,6 +64,7 @@ public sealed class CurrentConfig
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
     public bool SidebarOpen { get; set; } = true;
+    public bool IsolatedPanels { get; set; } = true;
     public bool EarlyReturnStyle { get; set; }
     public bool DecompilerTextWrapping { get; set; }
     public List<string> RecentFiles { get; set; } = [];

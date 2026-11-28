@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -29,6 +30,22 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     public bool IsHexOpen { get; private set; } = true;
     public bool IsStackOpen { get; private set; } = true;
     public bool CanClosePane { get; private set; }
+
+    public void SetIsolatedPanels(bool isolated)
+    {
+        PaneBorder.Classes.Set("isolated", isolated);
+        UpdatePaneClip();
+    }
+
+    private void PaneContent_OnSizeChanged(object? sender, SizeChangedEventArgs e)
+        => UpdatePaneClip();
+
+    private void UpdatePaneClip()
+    {
+        PaneContent.Clip = PaneBorder.Classes.Contains("isolated")
+            ? new RectangleGeometry { Rect = new Rect(PaneContent.Bounds.Size), RadiusX = 9, RadiusY = 9 }
+            : null;
+    }
 
     public bool IsDisassemblySelected => IsDisassemblyOpen && _selectedView == WorkspaceViewKind.Disassembly;
     public bool IsDecompilerSelected => IsDecompilerOpen && _selectedView == WorkspaceViewKind.Decompiler;

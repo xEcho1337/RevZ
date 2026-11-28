@@ -18,6 +18,7 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
         "anthropic", "openai", "deepseek", "google", "mistral"
     };
     private readonly Action<bool>? _textWrappingChanged;
+    private readonly Action<bool>? _isolatedPanelsChanged;
     private readonly Action? _functionNamingChanged;
 
     public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
@@ -80,6 +81,18 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
         }
     }
 
+    public bool IsolatedPanels
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _isolatedPanelsChanged?.Invoke(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsolatedPanels)));
+        }
+    }
+
     public new event PropertyChangedEventHandler? PropertyChanged;
 
     public SettingsView()
@@ -88,15 +101,17 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
     }
 
     public SettingsView(bool decompilerTextWrapping, Action<bool>? textWrappingChanged)
-        : this(decompilerTextWrapping, textWrappingChanged, null)
+        : this(decompilerTextWrapping, textWrappingChanged, null, null)
     {
     }
 
     public SettingsView(bool decompilerTextWrapping, Action<bool>? textWrappingChanged,
-        Action? functionNamingChanged)
+        Action? functionNamingChanged, Action<bool>? isolatedPanelsChanged = null)
     {
         DecompilerTextWrapping = decompilerTextWrapping;
+        IsolatedPanels = ConfigManager.CurrentConfig.IsolatedPanels;
         _textWrappingChanged = textWrappingChanged;
+        _isolatedPanelsChanged = isolatedPanelsChanged;
         _functionNamingChanged = functionNamingChanged;
         var savedProviders = ConfigManager.CurrentConfig.AiProviders ?? [];
         foreach (var definition in AiProviderRegistry.BuiltInDefinitions())

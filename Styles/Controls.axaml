@@ -407,6 +407,39 @@
         <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
 
+    <Style Selector="Grid.workspace-content.isolated">
+        <Setter Property="Margin" Value="5"/>
+    </Style>
+
+    <Style Selector="Border.workspace-pane">
+        <Setter Property="Background" Value="{DynamicResource AppBackground}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+
+    <Style Selector="Border.workspace-pane.isolated">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
+    <Style Selector="Border.agent-panel">
+        <Setter Property="Background" Value="{DynamicResource AppBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+
+    <Style Selector="Border.agent-panel.isolated">
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Margin" Value="5,0,0,0"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
     <Style Selector="Border.bottom-panel">
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -917,9 +950,25 @@
                     <Border Name="Track" Width="38" Height="22" CornerRadius="11"
                             Background="{DynamicResource BorderSubtle}"
                             BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.1" />
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.1" />
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+                            </Transitions>
+                        </Border.Transitions>
                         <Ellipse Name="Knob" Width="16" Height="16" Margin="2"
                                  HorizontalAlignment="Left" VerticalAlignment="Center"
-                                 Fill="{DynamicResource TextMuted}" />
+                                 Fill="{DynamicResource TextMuted}"
+                                 RenderTransform="translateX(0)">
+                            <Ellipse.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform"
+                                                                   Duration="0:0:0.1" />
+                                    <BrushTransition Property="Fill" Duration="0:0:0.1" />
+                                </Transitions>
+                            </Ellipse.Transitions>
+                        </Ellipse>
                     </Border>
                     <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -935,8 +984,16 @@
     </Style>
 
     <Style Selector="ToggleButton.settings-switch:checked /template/ Ellipse#Knob">
-        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="RenderTransform" Value="translateX(18px)"/>
         <Setter Property="Fill" Value="White"/>
+    </Style>
+
+    <Style Selector="ToggleButton.settings-switch:pointerover /template/ Border#Track">
+        <Setter Property="Opacity" Value="0.88"/>
+    </Style>
+
+    <Style Selector="ToggleButton.settings-switch:pressed /template/ Border#Track">
+        <Setter Property="Opacity" Value="0.72"/>
     </Style>
 
     <Style Selector="Button.settings-action">

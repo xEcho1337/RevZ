@@ -94,6 +94,20 @@
                                               IsChecked="{Binding DecompilerTextWrapping, Mode=TwoWay}"
                                               HorizontalAlignment="Left" />
                             </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Isolated panels"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Give workspace and agent panels their own floating surface."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <ToggleButton Classes="settings-switch"
+                                              AutomationProperties.Name="Isolated panels"
+                                              Content="Enabled"
+                                              IsChecked="{Binding IsolatedPanels, Mode=TwoWay}"
+                                              HorizontalAlignment="Left" />
+                            </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

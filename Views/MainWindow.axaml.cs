@@ -146,6 +146,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    public bool IsolatedPanels
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            foreach (var pane in _workspacePanes)
+                pane.SetIsolatedPanels(value);
+            if (WorkspacePanesGrid is not null)
+                foreach (var divider in WorkspacePanesGrid.Children.OfType<Border>()
+                             .Where(border => border.Classes.Contains("workspace-divider")))
+                    divider.IsVisible = !value;
+            AgentPanel?.Classes.Set("isolated", value);
+            ContentGrid?.Classes.Set("isolated", value);
+            UpdateAgentPanelClip();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsolatedPanels)));
+            SaveConfiguration();
+        }
+    }
+
     public ObservableCollection<RecentFile> RecentFiles { get; } = [];
     public bool NoRecentFiles => RecentFiles.Count == 0;
     public bool HasRecentFiles => RecentFiles.Count > 0;
@@ -259,6 +280,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
         IsSidebarOpen = ConfigManager.CurrentConfig.SidebarOpen;
         IsAgentOpen = ConfigManager.CurrentConfig.AIPanelOpen;
+        IsolatedPanels = ConfigManager.CurrentConfig.IsolatedPanels;
         _configurationReady = true;
         ThemeManager.ThemeChanged += SaveConfiguration;
         InitializeThemeMenu();
@@ -505,6 +527,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConfigManager.CurrentConfig.SidebarOpen = IsSidebarOpen;
         ConfigManager.CurrentConfig.EarlyReturnStyle = InvertConditionals;
         ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
+        ConfigManager.CurrentConfig.IsolatedPanels = IsolatedPanels;
         ConfigManager.CurrentConfig.RecentFiles = RecentFiles.Select(file => file.Path).ToList();
         ConfigManager.Save(ConfigManager.CurrentConfig);
     }
@@ -625,7 +648,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
 
         _focusBeforeSettings = FocusManager?.GetFocusedElement();
-        _settingsView = new SettingsView(TextWrapping, value => TextWrapping = value, UpdateFunctionNaming);
+        _settingsView = new SettingsView(TextWrapping, value => TextWrapping = value,
+            UpdateFunctionNaming, value => IsolatedPanels = value);
         SettingsContent.Content = _settingsView;
         IsSettingsOpen = true;
         Dispatcher.UIThread.Post(() => _settingsView?.FocusInitialControl(), DispatcherPriority.Loaded);
@@ -834,12 +858,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsAgentOpen = !IsAgentOpen;
     }
 
+    private void AgentPanelContent_OnSizeChanged(object? sender, SizeChangedEventArgs e)
+        => UpdateAgentPanelClip();
+
+    private void UpdateAgentPanelClip()
+    {
+        if (AgentPanelContent is not { } content)
+            return;
+        content.Clip = IsolatedPanels
+            ? new RectangleGeometry { Rect = new Rect(content.Bounds.Size), RadiusX = 9, RadiusY = 9 }
+            : null;
+    }
+
     private void WorkspacePane_SplitRequested(object? sender, EventArgs e)
     {
         if (sender is not WorkspacePaneView sourcePane)
             return;
 
         var newPane = new WorkspacePaneView();
+        newPane.SetIsolatedPanels(IsolatedPanels);
         newPane.SplitRequested += WorkspacePane_SplitRequested;
         newPane.CloseRequested += WorkspacePane_CloseRequested;
         _workspacePanes.Add(newPane);
@@ -889,10 +926,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (index >= _workspacePanes.Count - 1)
                 continue;
 
-            WorkspacePanesGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(4)));
+            WorkspacePanesGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(5)));
             var splitter = new GridSplitter
             {
-                Width = 4,
+                Width = 5,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                 Background = Brushes.Transparent,
                 ResizeDirection = GridResizeDirection.Columns
@@ -900,7 +937,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Grid.SetColumn(splitter, index * 2 + 1);
             WorkspacePanesGrid.Children.Add(splitter);
 
-            var divider = new Border { Classes = { "workspace-divider" } };
+            var divider = new Border
+            {
+                Classes = { "workspace-divider" },
+                IsVisible = !IsolatedPanels
+            };
             Grid.SetColumn(divider, index * 2 + 1);
             WorkspacePanesGrid.Children.Add(divider);
         }

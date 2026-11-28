@@ -55,7 +55,8 @@
             BorderThickness="0" 
             Background="{DynamicResource AppBackground}">
         <Panel>
-            <DockPanel LastChildFill="True" IsEnabled="{Binding !IsSettingsOpen}">
+            <DockPanel x:Name="MainInterface" LastChildFill="True"
+                       IsHitTestVisible="{Binding !IsSettingsOpen}">
                 <Grid x:Name="SidebarLayout">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{Binding SidebarColWidth}" MinWidth="{Binding SidebarMinWidth}" MaxWidth="400"/>
@@ -259,7 +260,8 @@
                         </Border>
 
                         <!-- Content Area -->
-                        <Grid x:Name="ContentGrid" Grid.Row="1" Background="{DynamicResource AppBackground}" DragDrop.AllowDrop="True">
+                        <Grid x:Name="ContentGrid" Classes="workspace-content" Grid.Row="1"
+                              Background="{DynamicResource AppBackground}" DragDrop.AllowDrop="True">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" MinWidth="300"/>
                                 <ColumnDefinition Width="{Binding AgentColWidth}"
@@ -279,12 +281,14 @@
                             </Grid>
 
                             <!-- Agent Panel -->
-                            <Border Grid.Column="1"
-                                    BorderBrush="{DynamicResource BorderSubtle}"
-                                    BorderThickness="1,0,0,0"
+                            <Border x:Name="AgentPanel"
+                                    Grid.Column="1"
+                                    Classes="agent-panel"
                                     MinWidth="200"
                                     IsVisible="{Binding IsAgentOpen}">
-                                <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
+                                <Grid x:Name="AgentPanelContent" SizeChanged="AgentPanelContent_OnSizeChanged">
+                                    <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
+                                </Grid>
                             </Border>
 
                             <!-- Splitter 2 -->
