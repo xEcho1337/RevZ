@@ -76,7 +76,16 @@ sealed class Program
                 return;
             }
             default:
-                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+                try
+                {
+                    BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+                }
+                finally
+                {
+                    // The UI dispatcher has stopped; dispose the host without
+                    // capturing Avalonia's synchronization context.
+                    Task.Run(McpHttpServer.StopAsync).GetAwaiter().GetResult();
+                }
                 break;
         }
     }

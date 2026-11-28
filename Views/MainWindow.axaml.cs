@@ -283,25 +283,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         DataContext = this;
         LoadRecentFiles();
-        _ = InitializeAiAsync();
+        if (!Design.IsDesignMode)
+            _ = PrintAvailableModelsAsync();
 
         DragDrop.AddDropHandler(this, OnDrop);
         DragDrop.AddDragOverHandler(this, OnDragOver);
-    }
-
-    private async Task InitializeAiAsync()
-    {
-        try
-        {
-            var endpoint = await McpHttpServer.StartAsync();
-            Console.WriteLine($"RevZ MCP server: {endpoint}");
-        }
-        catch (Exception exception)
-        {
-            Console.Error.WriteLine($"RevZ MCP startup failed: {exception.Message}");
-        }
-
-        await PrintAvailableModelsAsync();
     }
 
     protected override void OnOpened(EventArgs e)

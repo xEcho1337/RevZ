@@ -14,10 +14,9 @@ public static class McpHttpServer
     private static WebApplication? _application;
     private static string? _endpoint;
 
-    public static async Task<string> StartAsync()
+    public static async Task<string> StartAsync(Action requestShutdown)
     {
-        if (_endpoint is not null) return _endpoint;
-        await Gate.WaitAsync();
+        await Gate.WaitAsync().ConfigureAwait(false);
         
         try
         {
@@ -32,13 +31,52 @@ public static class McpHttpServer
                 .WithHttpTransport()
                 .WithTools<RevZTools>();
             
-            _application = builder.Build();
-            _application.MapMcp("/mcp");
-            
-            await _application.StartAsync();
+            var application = builder.Build();
+            application.MapMcp("/mcp");
+            // ConsoleLifetime handles SIGTERM/Ctrl+C. Forward its stop request to
+            // the desktop lifetime so the UI loop exits on the first IDE Stop.
+            application.Lifetime.ApplicationStopping.Register(requestShutdown);
+
+            try
+            {
+                await application.StartAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                await application.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+
+            _application = application;
             
             _endpoint = $"http://127.0.0.1:{port}/mcp";
             return _endpoint;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public static async Task StopAsync()
+    {
+        await Gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var application = _application;
+            _application = null;
+            _endpoint = null;
+            if (application is null) return;
+
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await application.StopAsync(timeout.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                await application.DisposeAsync().ConfigureAwait(false);
+            }
         }
         finally
         {

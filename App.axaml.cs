@@ -1,8 +1,13 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
+using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using RevZ.Core.AI.MCP;
 using RevZ.ViewModels;
 using RevZ.Views;
 
@@ -40,8 +45,24 @@ public class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow();
+            if (!Design.IsDesignMode)
+                _ = StartMcpServerAsync(desktop);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task StartMcpServerAsync(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        try
+        {
+            var endpoint = await Task.Run(() => McpHttpServer.StartAsync(() =>
+                Dispatcher.UIThread.Post(() => desktop.Shutdown())));
+            Console.WriteLine($"RevZ MCP server: {endpoint}");
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"RevZ MCP startup failed: {exception.Message}");
+        }
     }
 }
