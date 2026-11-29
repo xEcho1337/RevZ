@@ -68,6 +68,8 @@ public sealed class CurrentConfig
     public bool EarlyReturnStyle { get; set; }
     public bool DecompilerTextWrapping { get; set; }
     public bool ShowInstructionBytes { get; set; } = true;
+    public double TextScale { get; set; } = 1.0;           // disassembly + hex
+    public double DecompilerTextScale { get; set; } = 1.0; // decompiler editor
     public List<string> RecentFiles { get; set; } = [];
     public List<AiProviderSettings> AiProviders { get; set; } = [];
 }

@@ -15,6 +15,7 @@ using Avalonia.Svg.Skia;
 using RevZ.Core.Utils;
 using RevZ.Core;
 using RevZ.Core.Patching;
+using RevZ.Theme;
 
 namespace RevZ.Views.Panels;
 
@@ -26,6 +27,12 @@ public partial class DisassemblyView : UserControl
     public static readonly StyledProperty<double> InstructionBytesWidthProperty =
         AvaloniaProperty.Register<DisassemblyView, double>(nameof(InstructionBytesWidth));
 
+    public static readonly StyledProperty<double> AddressColumnWidthProperty =
+        AvaloniaProperty.Register<DisassemblyView, double>(nameof(AddressColumnWidth), defaultValue: 100);
+
+    public static readonly StyledProperty<double> MnemonicColumnWidthProperty =
+        AvaloniaProperty.Register<DisassemblyView, double>(nameof(MnemonicColumnWidth), defaultValue: 100);
+
     public bool ShowInstructionBytes
     {
         get => GetValue(ShowInstructionBytesProperty);
@@ -36,6 +43,18 @@ public partial class DisassemblyView : UserControl
     {
         get => GetValue(InstructionBytesWidthProperty);
         private set => SetValue(InstructionBytesWidthProperty, value);
+    }
+
+    public double AddressColumnWidth
+    {
+        get => GetValue(AddressColumnWidthProperty);
+        private set => SetValue(AddressColumnWidthProperty, value);
+    }
+
+    public double MnemonicColumnWidth
+    {
+        get => GetValue(MnemonicColumnWidthProperty);
+        private set => SetValue(MnemonicColumnWidthProperty, value);
     }
 
     private ObservableCollection<DisassemblyEntry>? _pendingItems;
@@ -52,6 +71,25 @@ public partial class DisassemblyView : UserControl
 
         DisassemblyList.SizeChanged += (_, _) => SyncJumpGraph();
         DisassemblyList.AddHandler(PointerPressedEvent, OnContextPointerPressed, RoutingStrategies.Tunnel);
+        AttachedToVisualTree += (_, _) => TextSizeManager.Changed += OnTextSizeChanged;
+        DetachedFromVisualTree += (_, _) => TextSizeManager.Changed -= OnTextSizeChanged;
+        UpdateColumnWidths();
+    }
+
+    private void OnTextSizeChanged()
+    {
+        UpdateColumnWidths();
+
+        if (_pendingItems is null)
+            return;
+
+        Dispatcher.UIThread.Post(() => UpdateInstructionBytesWidth(_pendingItems), DispatcherPriority.Loaded);
+    }
+
+    private void UpdateColumnWidths()
+    {
+        AddressColumnWidth = 100 * TextSizeManager.Scale;
+        MnemonicColumnWidth = 100 * TextSizeManager.Scale;
     }
 
     private void OnContextPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -194,7 +232,7 @@ public partial class DisassemblyView : UserControl
         {
             Text = new string('0', maxByteCount * 3 - 1),
             FontFamily = this.FindResource("CodeFont") as FontFamily ?? FontFamily,
-            FontSize = FontSize
+            FontSize = TextSizeManager.DisassemblyFontSize
         };
         measurement.Measure(Size.Infinity);
         InstructionBytesWidth = Math.Ceiling(measurement.DesiredSize.Width) + 16;

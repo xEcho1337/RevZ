@@ -16,6 +16,15 @@
                      <FontFamily x:Key="CodeFont">avares://RevZ/Assets/Fonts/Code/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
                      <FontFamily x:Key="NormalFont">avares://RevZ/Assets/Fonts/Normal/GoogleSans-Regular.ttf#Google Sans</FontFamily>
 
+                     <!-- Code text sizes; kept in sync by Theme.TextSizeManager. -->
+                     <x:Double x:Key="DecompilerFontSize">16</x:Double>
+                     <x:Double x:Key="DecompilerSuggestionFontSize">14</x:Double>
+                     <x:Double x:Key="DisassemblyFontSize">14</x:Double>
+                     <x:Double x:Key="HexFontSize">13</x:Double>
+                     <x:Double x:Key="HexRowHeight">24</x:Double>
+                     <x:Double x:Key="HexSelectionHeight">22</x:Double>
+                     <x:Double x:Key="HexAsciiCharWidth">10</x:Double>
+
                      <DataTemplate x:Key="RegisterTemplate" DataType="core:RegisterOperand">
                          <TextBlock Text="{Binding Name}"
                                     Foreground="{StaticResource CodeRegister}"

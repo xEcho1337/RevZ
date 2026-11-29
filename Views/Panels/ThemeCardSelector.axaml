@@ -1,0 +1,330 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="clr-namespace:RevZ.Views.Panels"
+             x:Class="RevZ.Views.Panels.ThemeCardSelector"
+             x:DataType="panels:ThemeCardSelector">
+    <UserControl.Styles>
+        <Style Selector="Button.theme-card">
+            <Setter Property="Background"
+                    Value="Transparent"/>
+            <Setter Property="BorderThickness"
+                    Value="0"/>
+            <Setter Property="Padding"
+                    Value="0"/>
+            <Setter Property="CornerRadius"
+                    Value="8"/>
+            <Setter Property="HorizontalContentAlignment"
+                    Value="Stretch"/>
+            <Setter Property="Cursor"
+                    Value="Hand"/>
+        </Style>
+        <Style Selector="Button.theme-card:pointerover /template/ ContentPresenter">
+            <Setter Property="Background"
+                    Value="{DynamicResource SurfaceHover}"/>
+        </Style>
+        <Style Selector="Button.theme-card:pressed /template/ ContentPresenter">
+            <Setter Property="Background"
+                    Value="{DynamicResource SurfacePressed}"/>
+        </Style>
+        <Style Selector="TextBlock.syntax-token">
+            <Setter Property="FontSize"
+                    Value="8"/>
+            <Setter Property="FontFamily"
+                    Value="{DynamicResource CodeFont}"/>
+            <Setter Property="VerticalAlignment"
+                    Value="Center"/>
+        </Style>
+
+        <!-- "Upload your own" card -->
+        <Style Selector="Button.upload-card Rectangle.upload-outline">
+            <Setter Property="Stroke"
+                    Value="{DynamicResource BorderSubtle}"/>
+        </Style>
+        <Style Selector="Button.upload-card:pointerover Rectangle.upload-outline">
+            <Setter Property="Stroke"
+                    Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="Button.upload-card Path.upload-plus">
+            <Setter Property="Stroke"
+                    Value="{DynamicResource TextMuted}"/>
+        </Style>
+        <Style Selector="Button.upload-card:pointerover Path.upload-plus">
+            <Setter Property="Stroke"
+                    Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="Button.upload-card TextBlock.upload-label">
+            <Setter Property="Foreground"
+                    Value="{DynamicResource TextSecondary}"/>
+        </Style>
+        <Style Selector="Button.upload-card:pointerover TextBlock.upload-label">
+            <Setter Property="Foreground"
+                    Value="{DynamicResource TextPrimary}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ItemsControl x:Name="CardsControl">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+            <DataTemplate DataType="{x:Type panels:UiThemeCardItem}">
+                <Button Classes="theme-card"
+                        Width="120"
+                        Margin="0,0,10,10"
+                        Click="Card_OnClick"
+                        AutomationProperties.Name="{Binding Name}"
+                        ToolTip.Tip="{Binding Name}">
+                    <Border Background="{Binding CardBackground}"
+                            BorderBrush="{Binding BorderBrush}"
+                            BorderThickness="{Binding BorderThickness}"
+                            CornerRadius="8"
+                            Padding="8">
+                        <StackPanel Spacing="7">
+                            <!-- Mini window: outline, sidebar divider and top bar use the theme border color. -->
+                            <Border Height="52"
+                                    CornerRadius="4"
+                                    ClipToBounds="True"
+                                    Background="{Binding PreviewBackground}"
+                                    BorderBrush="{Binding PreviewBorder}"
+                                    BorderThickness="1">
+                                <Grid ColumnDefinitions="30,*">
+                                    <Border Background="{Binding PreviewSidebar}"
+                                            BorderBrush="{Binding PreviewBorder}"
+                                            BorderThickness="0,0,1,0"
+                                            Padding="6,7">
+                                        <StackPanel Spacing="4">
+                                            <Border Height="3"
+                                                    Width="16"
+                                                    CornerRadius="1.5"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding Accent}"/>
+                                            <Border Height="2"
+                                                    Width="12"
+                                                    CornerRadius="1"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewMuted}"/>
+                                            <Border Height="2"
+                                                    Width="15"
+                                                    CornerRadius="1"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewMuted}"/>
+                                            <Border Height="2"
+                                                    Width="9"
+                                                    CornerRadius="1"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewMuted}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid Grid.Column="1"
+                                          RowDefinitions="10,*">
+                                        <!-- Top bar, like Border.top-panel in the real UI. -->
+                                        <Border BorderBrush="{Binding PreviewBorder}"
+                                                BorderThickness="0,0,0,1">
+                                            <Border Height="2"
+                                                    Width="18"
+                                                    CornerRadius="1"
+                                                    Margin="8,0,0,0"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"
+                                                    Background="{Binding PreviewMuted}"/>
+                                        </Border>
+                                        <StackPanel Grid.Row="1"
+                                                    Margin="8,5"
+                                                    Spacing="4">
+                                            <Border Height="3"
+                                                    Width="40"
+                                                    CornerRadius="1.5"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewText}"/>
+                                            <Border Height="3"
+                                                    Width="54"
+                                                    CornerRadius="1.5"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding Accent}"/>
+                                            <Border Height="3"
+                                                    Width="32"
+                                                    CornerRadius="1.5"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewText}"/>
+                                            <Border Height="2"
+                                                    Width="46"
+                                                    CornerRadius="1"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding PreviewMuted}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Name}"
+                                           Foreground="{Binding Label}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <Path Grid.Column="1"
+                                      IsVisible="{Binding CheckVisible}"
+                                      Data="M 0,4 L 3,7 L 8,0"
+                                      Stroke="{Binding Accent}"
+                                      StrokeThickness="2"
+                                      StrokeLineCap="Round"
+                                      Width="10"
+                                      Height="8"
+                                      Stretch="Uniform"
+                                      VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Button>
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type panels:SyntaxThemeCardItem}">
+                <Button Classes="theme-card"
+                        Width="120"
+                        Margin="0,0,10,10"
+                        Click="Card_OnClick"
+                        AutomationProperties.Name="{Binding Name}"
+                        ToolTip.Tip="{Binding Name}">
+                    <Border Background="{Binding CardBackground}"
+                            BorderBrush="{Binding BorderBrush}"
+                            BorderThickness="{Binding BorderThickness}"
+                            CornerRadius="8"
+                            Padding="8">
+                        <StackPanel Spacing="7">
+                            <Border Height="60"
+                                    CornerRadius="4"
+                                    ClipToBounds="True"
+                                    Background="{Binding PreviewBackground}"
+                                    Padding="6,4">
+                                <StackPanel Spacing="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="int"
+                                                   Foreground="{Binding TypeBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;"
+                                                   Foreground="{Binding TextBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="main"
+                                                   Foreground="{Binding FunctionBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="("
+                                                   Foreground="{Binding TextBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="char"
+                                                   Foreground="{Binding TypeBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;**v)"
+                                                   Foreground="{Binding TextBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="8,0,0,0">
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="char"
+                                                   Foreground="{Binding TypeBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;*"
+                                                   Foreground="{Binding TextBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="s"
+                                                   Foreground="{Binding VariableBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;=&#160;"
+                                                   Foreground="{Binding TextBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&quot;hi&quot;"
+                                                   Foreground="{Binding StringBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text=";"
+                                                   Foreground="{Binding TextBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="8,0,0,0">
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="//"
+                                                   Foreground="{Binding CommentBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;entry"
+                                                   Foreground="{Binding CommentBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="8,0,0,0">
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="return"
+                                                   Foreground="{Binding KeywordBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="&#160;"
+                                                   Foreground="{Binding TextBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text="0"
+                                                   Foreground="{Binding NumberBrush}"/>
+                                        <TextBlock Classes="syntax-token"
+                                                   Text=";"
+                                                   Foreground="{Binding TextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Name}"
+                                           Foreground="{Binding Label}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <Path Grid.Column="1"
+                                      IsVisible="{Binding CheckVisible}"
+                                      Data="M 0,4 L 3,7 L 8,0"
+                                      Stroke="{Binding Accent}"
+                                      StrokeThickness="2"
+                                      StrokeLineCap="Round"
+                                      Width="10"
+                                      Height="8"
+                                      Stretch="Uniform"
+                                      VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Button>
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type panels:UploadThemeCardItem}">
+                <Button Classes="theme-card upload-card"
+                        Width="120"
+                        Margin="0,0,10,10"
+                        Click="Upload_OnClick"
+                        AutomationProperties.Name="Upload your own theme"
+                        ToolTip.Tip="Import a RevZ theme (.json)">
+                    <Grid>
+                        <Rectangle Classes="upload-outline"
+                                   RadiusX="8"
+                                   RadiusY="8"
+                                   StrokeThickness="1"
+                                   StrokeDashArray="4,3"
+                                   Fill="Transparent"/>
+                        <StackPanel Margin="8"
+                                    Spacing="7">
+                            <Border Height="{Binding PreviewHeight}"
+                                    CornerRadius="4"
+                                    Background="{DynamicResource Surface}">
+                                <Path Classes="upload-plus"
+                                      Data="M 6,0 L 6,12 M 0,6 L 12,6"
+                                      StrokeThickness="1.5"
+                                      StrokeLineCap="Round"
+                                      Width="14"
+                                      Height="14"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Classes="upload-label"
+                                       Text="Upload your own"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </DataTemplate>
+        </ItemsControl.DataTemplates>
+    </ItemsControl>
+</UserControl>

@@ -69,7 +69,7 @@
                        Padding="20,0,0,0"
                        Text="// Select a function"
                        FontFamily="{StaticResource CodeFont}"
-                       FontSize="16"
+                       FontSize="{DynamicResource DecompilerFontSize}"
                        HorizontalScrollBarVisibility="Auto"
                        VerticalScrollBarVisibility="Visible">
             <ae:TextEditor.ContextMenu>
@@ -111,7 +111,7 @@
                                 <Setter Property="Padding" Value="28,5,12,5" />
                                 <Setter Property="CornerRadius" Value="4" />
                                 <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
-                                <Setter Property="FontSize" Value="14" />
+                                <Setter Property="FontSize" Value="{DynamicResource DecompilerSuggestionFontSize}" />
                                 <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
                             </Style>
                             <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">

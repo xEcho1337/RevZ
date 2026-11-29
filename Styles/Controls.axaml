@@ -114,7 +114,7 @@
 
     <Style Selector="Grid.hex-table :is(TextBlock)">
         <Setter Property="FontFamily" Value="{DynamicResource CodeFont}"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="{DynamicResource HexFontSize}"/>
         <Setter Property="FontFeatures" Value="liga=0, calt=0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -136,7 +136,7 @@
     <Style Selector="ListBox.hex-rows ListBoxItem">
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Margin" Value="0"/>
-        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="MinHeight" Value="{DynamicResource HexRowHeight}"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -148,7 +148,7 @@
     </Style>
 
     <Style Selector="Border.hex-row">
-        <Setter Property="Height" Value="24"/>
+        <Setter Property="Height" Value="{DynamicResource HexRowHeight}"/>
     </Style>
 
     <Style Selector="Border.hex-row.active">
@@ -157,7 +157,7 @@
 
     <Style Selector="Border.hex-text-selection">
         <Setter Property="Background" Value="{DynamicResource SurfaceSelected}"/>
-        <Setter Property="Height" Value="22"/>
+        <Setter Property="Height" Value="{DynamicResource HexSelectionHeight}"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="CornerRadius" Value="3"/>
@@ -1018,6 +1018,34 @@
     <Style Selector="Button.settings-action:pressed /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style Selector="Button.text-size-button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.text-size-button:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style Selector="Button.text-size-button:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+
+    <Style Selector="Button.text-size-button:disabled /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
 
     <Style Selector=":is(ComboBox).settings-action, .settings-action ComboBox">

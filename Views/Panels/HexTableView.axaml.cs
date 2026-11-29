@@ -27,7 +27,7 @@ public partial class HexTableView : UserControl
         private set => SetValue(HexTextWidthProperty, value);
     }
 
-    private const double RowHeight = 24;
+    private static double RowHeight => TextSizeManager.HexRowHeight;
     private readonly HexSelection _selection = new();
     private ScrollViewer? _scrollViewer;
     private int _bytesPerRow = 16;
@@ -58,7 +58,20 @@ public partial class HexTableView : UserControl
             e.Pointer.Capture(null);
         };
         PointerCaptureLost += (_, _) => _dragging = false;
+        AttachedToVisualTree += (_, _) => TextSizeManager.Changed += OnTextSizeChanged;
+        DetachedFromVisualTree += (_, _) => TextSizeManager.Changed -= OnTextSizeChanged;
         RebuildRows();
+    }
+
+    private void OnTextSizeChanged()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var topOffset = FirstRow * _bytesPerRow;
+            RebuildRows();
+            if (Document is { Length: > 0 })
+                RowsList.ScrollIntoView(topOffset / _bytesPerRow);
+        }, DispatcherPriority.Loaded);
     }
 
     public void SetDocument(HexDocument? document)
@@ -101,8 +114,7 @@ public partial class HexTableView : UserControl
 
         if (_bytesPerRow == 16)
             ColumnHeaders.Text = ColumnHeaders.Text.Insert(24, " ");
-
-        AsciiHeader.Width = _bytesPerRow * 10;
+        AsciiHeader.Width = _bytesPerRow * TextSizeManager.HexAsciiCharWidth;
         RowsList.ItemsSource = Document is null ? null : new HexRows(Document, _selection, _bytesPerRow);
         EmptyLabel.IsVisible = Document is not { Length: > 0 };
     }

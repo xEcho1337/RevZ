@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using RevZ.Core.Hex;
+using RevZ.Theme;
 
 namespace RevZ.ViewModels.Panels.Hex;
 
@@ -41,7 +42,7 @@ public sealed class HexRow : INotifyPropertyChanged
         OffsetText = offset.ToString("X8");
         Section = document.SectionAt(offset)?.Name ?? string.Empty;
         Bytes = document.Data.Slice(offset, Math.Min(bytesPerRow, document.Length - offset));
-        AsciiWidth = bytesPerRow * 10;
+        AsciiWidth = (int)Math.Round(bytesPerRow * TextSizeManager.HexAsciiCharWidth);
         EntropyOpacity = .04 + document.EntropyAt(offset) / 8 * .18;
         Refresh();
     }

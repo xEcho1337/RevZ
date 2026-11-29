@@ -328,6 +328,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
+        TextSizeManager.SetScale(ConfigManager.CurrentConfig.TextScale);
+        TextSizeManager.SetDecompilerScale(ConfigManager.CurrentConfig.DecompilerTextScale);
 
         InvertConditionals = ConfigManager.CurrentConfig.EarlyReturnStyle;
         TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
@@ -524,29 +526,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task ImportThemeAsync(ThemeMenuKind kind)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import theme",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("RevZ theme") { Patterns = ["*.json"] }
-            ]
-        });
-
-        var path = files.FirstOrDefault()?.TryGetLocalPath();
-
-        if (string.IsNullOrWhiteSpace(path))
-            return;
-
-        if (!ThemeLoader.Import(path, out var imported, out var error))
-        {
-            await new ErrorDialogWindow("Theme import failed", error ?? "The theme file is invalid.").ShowDialog(this);
-            return;
-        }
-
-        Themes.ReplaceAll(ThemeLoader.LoadAll());
-        var theme = Themes.All.FirstOrDefault(candidate => candidate.Id == imported!.Id);
+        var theme = await ThemeImport.PickAndImportAsync(this);
 
         if (theme is not null)
         {
@@ -556,6 +536,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 ThemeManager.SetSyntaxTheme(theme);
         }
 
+        RefreshThemeMenus();
+    }
+
+    private void RefreshThemeMenus()
+    {
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
     }
@@ -596,6 +581,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
         ConfigManager.CurrentConfig.ShowInstructionBytes = ShowInstructionBytes;
         ConfigManager.CurrentConfig.IsolatedPanels = IsolatedPanels;
+        ConfigManager.CurrentConfig.TextScale = TextSizeManager.Scale;
+        ConfigManager.CurrentConfig.DecompilerTextScale = TextSizeManager.DecompilerScale;
         ConfigManager.CurrentConfig.RecentFiles = RecentFiles.Select(file => file.Path).ToList();
         ConfigManager.Save(ConfigManager.CurrentConfig);
     }
@@ -735,6 +722,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         settingsViewModel.FunctionNamingChanged += UpdateFunctionNaming;
         settingsViewModel.IsolatedPanelsChanged += value => IsolatedPanels = value;
         settingsViewModel.ShowInstructionBytesChanged += value => ShowInstructionBytes = value;
+        settingsViewModel.ThemesChanged += RefreshThemeMenus;
         _settingsViewModel = settingsViewModel;
         _settingsView = new SettingsView(settingsViewModel);
         SettingsContent.Content = _settingsView;

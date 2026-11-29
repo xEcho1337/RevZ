@@ -56,23 +56,82 @@
                                            Foreground="{DynamicResource TextMuted}"
                                            FontSize="11"
                                            TextWrapping="Wrap"/>
-                                <panels:ThemeSelector Margin="0,6,0,0"
-                                                      ItemsSource="{Binding AvailableThemes}"
-                                                      SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
-                                                      VerticalAlignment="Center"/>
+                                <panels:ThemeCardSelector Margin="0,8,0,0"
+                                                        ItemsSource="{Binding AvailableThemes}"
+                                                        SelectedItem="{Binding SelectedUiTheme, Mode=TwoWay}"
+                                                        UploadRequested="UploadUiTheme_OnUploadRequested"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Code text size"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13"/>
+                                <TextBlock Text="Font size of the disassembly and hex views."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            Margin="0,6,0,0">
+                                    <Button Classes="text-size-button"
+                                            Content="A−"
+                                            Click="DecreaseTextSize_OnClick"
+                                            IsEnabled="{Binding CanDecreaseTextSize}"
+                                            AutomationProperties.Name="Decrease code text size"/>
+                                    <TextBlock Text="{Binding TextSizeLabel}"
+                                               Width="54"
+                                               TextAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               FontSize="13"/>
+                                    <Button Classes="text-size-button"
+                                            Content="A+"
+                                            Click="IncreaseTextSize_OnClick"
+                                            IsEnabled="{Binding CanIncreaseTextSize}"
+                                            AutomationProperties.Name="Increase code text size"/>
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel Spacing="3">
                                 <TextBlock Text="Decompiler theme"
                                            Foreground="{DynamicResource TextPrimary}"
                                            FontSize="13"/>
-                                <TextBlock Text="Controls syntax highlighting in decompiled code."
+                                <TextBlock Text="Controls syntax highlighting in decompiled code; cards preview keywords, types, strings and comments."
                                            Foreground="{DynamicResource TextMuted}"
                                            FontSize="11"
                                            TextWrapping="Wrap"/>
-                                <panels:ThemeSelector Margin="0,6,0,0"
-                                                      ItemsSource="{Binding AvailableThemes}"
-                                                      SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
-                                                      VerticalAlignment="Center"/>
+                                <panels:ThemeCardSelector Margin="0,8,0,0"
+                                                        ItemsSource="{Binding AvailableThemes}"
+                                                        SelectedItem="{Binding SelectedSyntaxTheme, Mode=TwoWay}"
+                                                        UseSyntaxPreview="True"
+                                                        UploadRequested="UploadSyntaxTheme_OnUploadRequested"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Decompiler text size"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13"/>
+                                <TextBlock Text="Font size of the decompiled source, independent from the code views."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            Margin="0,6,0,0">
+                                    <Button Classes="text-size-button"
+                                            Content="A−"
+                                            Click="DecreaseDecompilerTextSize_OnClick"
+                                            IsEnabled="{Binding CanDecreaseDecompilerTextSize}"
+                                            AutomationProperties.Name="Decrease decompiler text size"/>
+                                    <TextBlock Text="{Binding DecompilerTextSizeLabel}"
+                                               Width="54"
+                                               TextAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               FontSize="13"/>
+                                    <Button Classes="text-size-button"
+                                            Content="A+"
+                                            Click="IncreaseDecompilerTextSize_OnClick"
+                                            IsEnabled="{Binding CanIncreaseDecompilerTextSize}"
+                                            AutomationProperties.Name="Increase decompiler text size"/>
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel Spacing="3">
                                 <TextBlock Text="Functions naming"

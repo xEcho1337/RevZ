@@ -16,7 +16,6 @@ public partial class SettingsViewModel : ObservableObject
         "anthropic", "openai", "deepseek", "google", "mistral"
     };
 
-    public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
     public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
     public ObservableCollection<AiProviderSettingsViewModel> Providers { get; } = [];
 
@@ -26,6 +25,14 @@ public partial class SettingsViewModel : ObservableObject
     public event Action<bool>? IsolatedPanelsChanged;
     public event Action<bool>? ShowInstructionBytesChanged;
     public event Action? FunctionNamingChanged;
+
+    /// <summary>Raised after a theme is imported, so menus can be rebuilt.</summary>
+    public event Action? ThemesChanged;
+
+    // Snapshot of the theme list: a new instance after each import makes the
+    // card selectors rebuild.
+    [ObservableProperty]
+    private IReadOnlyList<ThemeDefinition> _availableThemes = Themes.All.ToArray();
 
     [ObservableProperty]
     private ThemeDefinition _selectedUiTheme = ThemeManager.UiTheme;
@@ -49,6 +56,16 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isAppearanceSelected = true;
 
     public bool IsAiSelected => !IsAppearanceSelected;
+
+    // Disassembly + hex text size.
+    public string TextSizeLabel => TextSizeManager.Format(TextSizeManager.Scale);
+    public bool CanDecreaseTextSize => TextSizeManager.CanDecrease(TextSizeManager.Scale);
+    public bool CanIncreaseTextSize => TextSizeManager.CanIncrease(TextSizeManager.Scale);
+
+    // Decompiler text size.
+    public string DecompilerTextSizeLabel => TextSizeManager.Format(TextSizeManager.DecompilerScale);
+    public bool CanDecreaseDecompilerTextSize => TextSizeManager.CanDecrease(TextSizeManager.DecompilerScale);
+    public bool CanIncreaseDecompilerTextSize => TextSizeManager.CanIncrease(TextSizeManager.DecompilerScale);
 
     public SettingsViewModel()
         : this(ConfigManager.CurrentConfig.DecompilerTextWrapping,
@@ -81,6 +98,50 @@ public partial class SettingsViewModel : ObservableObject
 
         IsAppearanceSelected = false;
         OnPropertyChanged(nameof(IsAiSelected));
+    }
+
+    public void DecreaseTextSize() => ChangeTextSize(-TextSizeManager.Step);
+
+    public void IncreaseTextSize() => ChangeTextSize(TextSizeManager.Step);
+
+    public void DecreaseDecompilerTextSize() => ChangeDecompilerTextSize(-TextSizeManager.Step);
+
+    public void IncreaseDecompilerTextSize() => ChangeDecompilerTextSize(TextSizeManager.Step);
+
+    private void ChangeTextSize(double delta)
+    {
+        TextSizeManager.SetScale(TextSizeManager.Scale + delta);
+        OnPropertyChanged(nameof(TextSizeLabel));
+        OnPropertyChanged(nameof(CanDecreaseTextSize));
+        OnPropertyChanged(nameof(CanIncreaseTextSize));
+    }
+
+    private void ChangeDecompilerTextSize(double delta)
+    {
+        TextSizeManager.SetDecompilerScale(TextSizeManager.DecompilerScale + delta);
+        OnPropertyChanged(nameof(DecompilerTextSizeLabel));
+        OnPropertyChanged(nameof(CanDecreaseDecompilerTextSize));
+        OnPropertyChanged(nameof(CanIncreaseDecompilerTextSize));
+    }
+
+    /// <summary>Refreshes the theme list and applies the imported theme to the interface.</summary>
+    public void ApplyImportedUiTheme(ThemeDefinition theme)
+    {
+        RefreshThemes();
+        SelectedUiTheme = theme;
+    }
+
+    /// <summary>Refreshes the theme list and applies the imported theme to the decompiler.</summary>
+    public void ApplyImportedSyntaxTheme(ThemeDefinition theme)
+    {
+        RefreshThemes();
+        SelectedSyntaxTheme = theme;
+    }
+
+    private void RefreshThemes()
+    {
+        AvailableThemes = Themes.All.ToArray();
+        ThemesChanged?.Invoke();
     }
 
     public void AddCompatibleProvider()
