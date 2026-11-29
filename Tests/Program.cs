@@ -19,6 +19,31 @@ void Assert(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+Test("Disassembly preserves register widths", () =>
+{
+    using var decoder = Gee.External.Capstone.CapstoneDisassembler.CreateX86Disassembler(
+        Gee.External.Capstone.X86.X86DisassembleMode.LittleEndian);
+    decoder.EnableInstructionDetails = true;
+    var cases = new (string Hex, string Register, byte Size)[]
+    {
+        ("85C0", "eax", 4), ("4885C0", "rax", 8),
+        ("6685C0", "ax", 2), ("84C0", "al", 1), ("84E4", "ah", 1),
+        ("85DB", "ebx", 4), ("85C9", "ecx", 4), ("85D2", "edx", 4),
+        ("85F6", "esi", 4), ("85FF", "edi", 4), ("85E4", "esp", 4), ("85ED", "ebp", 4)
+    };
+    foreach (var (hex, register, size) in cases)
+    {
+        var bytes = Convert.FromHexString(hex);
+        var instruction = RevZ.Core.Decompilation.x86.AsmInstruction.Translate(
+            decoder.Disassemble(bytes, 0x12AB).Single());
+        Assert(instruction.Mnemonic == "test" && instruction.Address == 0x12AB,
+            $"{hex}: instruction or address changed.");
+        Assert(instruction.Operands.Length == 2 && instruction.Operands.All(operand =>
+                operand is RevZ.Core.RegisterOperand actual && actual.Formatted == register && actual.Size == size),
+            $"{hex}: expected test {register}, {register} with {size}-byte operands.");
+    }
+});
+
 Symbol Label(string name) => new(SymbolKind.Label, name, new VoidType());
 Node Go(Symbol label) => new GotoNode(new IdentifierNode(label));
 Node Call(string name) => new CallFunctionNode(new Symbol(SymbolKind.Function, name, new VoidType()), null, []);
