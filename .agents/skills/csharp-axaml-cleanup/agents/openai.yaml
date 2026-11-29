@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pulizia C# e AXAML"
+  short_description: "Spaziatura dei blocchi e proprietà AXAML leggibili"
+  default_prompt: "Usa $csharp-axaml-cleanup per pulire la formattazione del codice C# e AXAML senza cambiarne il comportamento."
