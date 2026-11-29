@@ -94,6 +94,9 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     public void SetDisassemblyItems(IEnumerable<DisassemblyEntry> items)
         => DisassemblyView.SetItems(items);
 
+    public void SetShowInstructionBytes(bool show)
+        => DisassemblyView.ShowInstructionBytes = show;
+
     public void RefreshFunction(string name)
         => DecompilerView.RefreshFunction(name);
 

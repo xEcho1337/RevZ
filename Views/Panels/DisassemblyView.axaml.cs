@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using System;
@@ -17,6 +18,24 @@ namespace RevZ.Views.Panels;
 
 public partial class DisassemblyView : UserControl
 {
+    public static readonly StyledProperty<bool> ShowInstructionBytesProperty =
+        AvaloniaProperty.Register<DisassemblyView, bool>(nameof(ShowInstructionBytes), defaultValue: true);
+
+    public static readonly StyledProperty<double> InstructionBytesWidthProperty =
+        AvaloniaProperty.Register<DisassemblyView, double>(nameof(InstructionBytesWidth));
+
+    public bool ShowInstructionBytes
+    {
+        get => GetValue(ShowInstructionBytesProperty);
+        set => SetValue(ShowInstructionBytesProperty, value);
+    }
+
+    public double InstructionBytesWidth
+    {
+        get => GetValue(InstructionBytesWidthProperty);
+        private set => SetValue(InstructionBytesWidthProperty, value);
+    }
+
     private ObservableCollection<DisassemblyEntry>? _pendingItems;
     private Dictionary<DisassemblyEntry, int>? _itemIndices;
     private readonly HashSet<int> _jumpTargetIndices = [];
@@ -32,6 +51,7 @@ public partial class DisassemblyView : UserControl
     public void SetItems(IEnumerable<DisassemblyEntry> items)
     {
         _pendingItems = new ObservableCollection<DisassemblyEntry>(items);
+        UpdateInstructionBytesWidth(_pendingItems);
 
         _itemIndices = new Dictionary<DisassemblyEntry, int>(_pendingItems.Count);
         for (var i = 0; i < _pendingItems.Count; i++)
@@ -46,6 +66,7 @@ public partial class DisassemblyView : UserControl
 
     public async Task SetItemsIncrementallyAsync(IReadOnlyList<DisassemblyEntry> items)
     {
+        UpdateInstructionBytesWidth(items);
         _pendingItems = [];
         DisassemblyList?.ItemsSource = _pendingItems;
 
@@ -67,6 +88,28 @@ public partial class DisassemblyView : UserControl
         JumpGraph?.SetItems(_pendingItems);
         _jumpTargetIndices.Clear();
         UpdateJumpTargetHighlights();
+    }
+
+    private void UpdateInstructionBytesWidth(IEnumerable<DisassemblyEntry> items)
+    {
+        var maxByteCount = items.OfType<InstructionEntry>()
+            .Select(entry => entry.Instruction.Bytes.Length)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (maxByteCount == 0)
+        {
+            InstructionBytesWidth = 0;
+            return;
+        }
+
+        var measurement = new TextBlock
+        {
+            Text = new string('0', maxByteCount * 3 - 1),
+            FontFamily = this.FindResource("CodeFont") as FontFamily ?? FontFamily,
+            FontSize = FontSize
+        };
+        measurement.Measure(Size.Infinity);
+        InstructionBytesWidth = Math.Ceiling(measurement.DesiredSize.Width) + 16;
     }
 
     public void ScrollToFunction(string name)

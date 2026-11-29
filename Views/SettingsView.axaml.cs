@@ -19,6 +19,7 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
     };
     private readonly Action<bool>? _textWrappingChanged;
     private readonly Action<bool>? _isolatedPanelsChanged;
+    private readonly Action<bool>? _showInstructionBytesChanged;
     private readonly Action? _functionNamingChanged;
 
     public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
@@ -81,6 +82,18 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
         }
     }
 
+    public bool ShowInstructionBytes
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _showInstructionBytesChanged?.Invoke(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowInstructionBytes)));
+        }
+    }
+
     public bool IsolatedPanels
     {
         get;
@@ -106,12 +119,15 @@ public partial class SettingsView : UserControl, INotifyPropertyChanged
     }
 
     public SettingsView(bool decompilerTextWrapping, Action<bool>? textWrappingChanged,
-        Action? functionNamingChanged, Action<bool>? isolatedPanelsChanged = null)
+        Action? functionNamingChanged, Action<bool>? isolatedPanelsChanged = null,
+        Action<bool>? showInstructionBytesChanged = null)
     {
         DecompilerTextWrapping = decompilerTextWrapping;
         IsolatedPanels = ConfigManager.CurrentConfig.IsolatedPanels;
+        ShowInstructionBytes = ConfigManager.CurrentConfig.ShowInstructionBytes;
         _textWrappingChanged = textWrappingChanged;
         _isolatedPanelsChanged = isolatedPanelsChanged;
+        _showInstructionBytesChanged = showInstructionBytesChanged;
         _functionNamingChanged = functionNamingChanged;
         var savedProviders = ConfigManager.CurrentConfig.AiProviders ?? [];
         foreach (var definition in AiProviderRegistry.BuiltInDefinitions())

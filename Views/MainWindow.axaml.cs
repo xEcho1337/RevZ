@@ -146,6 +146,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    public bool ShowInstructionBytes
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            foreach (var pane in _workspacePanes)
+                pane.SetShowInstructionBytes(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowInstructionBytes)));
+            SaveConfiguration();
+        }
+    } = true;
+
     public bool IsolatedPanels
     {
         get;
@@ -278,6 +292,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         InvertConditionals = ConfigManager.CurrentConfig.EarlyReturnStyle;
         TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
+        ShowInstructionBytes = ConfigManager.CurrentConfig.ShowInstructionBytes;
         IsSidebarOpen = ConfigManager.CurrentConfig.SidebarOpen;
         IsAgentOpen = ConfigManager.CurrentConfig.AIPanelOpen;
         IsolatedPanels = ConfigManager.CurrentConfig.IsolatedPanels;
@@ -527,6 +542,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ConfigManager.CurrentConfig.SidebarOpen = IsSidebarOpen;
         ConfigManager.CurrentConfig.EarlyReturnStyle = InvertConditionals;
         ConfigManager.CurrentConfig.DecompilerTextWrapping = TextWrapping;
+        ConfigManager.CurrentConfig.ShowInstructionBytes = ShowInstructionBytes;
         ConfigManager.CurrentConfig.IsolatedPanels = IsolatedPanels;
         ConfigManager.CurrentConfig.RecentFiles = RecentFiles.Select(file => file.Path).ToList();
         ConfigManager.Save(ConfigManager.CurrentConfig);
@@ -649,7 +665,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         _focusBeforeSettings = FocusManager?.GetFocusedElement();
         _settingsView = new SettingsView(TextWrapping, value => TextWrapping = value,
-            UpdateFunctionNaming, value => IsolatedPanels = value);
+            UpdateFunctionNaming, value => IsolatedPanels = value,
+            value => ShowInstructionBytes = value);
         SettingsContent.Content = _settingsView;
         IsSettingsOpen = true;
         Dispatcher.UIThread.Post(() => _settingsView?.FocusInitialControl(), DispatcherPriority.Loaded);
@@ -882,6 +899,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         var newPane = new WorkspacePaneView();
         newPane.SetIsolatedPanels(IsolatedPanels);
+        newPane.SetShowInstructionBytes(ShowInstructionBytes);
         newPane.SplitRequested += WorkspacePane_SplitRequested;
         newPane.CloseRequested += WorkspacePane_CloseRequested;
         _workspacePanes.Add(newPane);

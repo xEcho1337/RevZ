@@ -77,6 +77,9 @@ public static class AsmInstruction
             instr.Details.Operands
                 .Select(op => Translate(instr, op))
                 .ToArray()
-        );
+        )
+        {
+            Bytes = instr.Bytes.ToArray()
+        };
     }
 }

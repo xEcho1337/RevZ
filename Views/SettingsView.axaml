@@ -95,6 +95,20 @@
                                               HorizontalAlignment="Left" />
                             </StackPanel>
                             <StackPanel Spacing="3">
+                                <TextBlock Text="Show instruction bytes"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13" />
+                                <TextBlock Text="Show hexadecimal bytes between the address and mnemonic in disassembly."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <ToggleButton Classes="settings-switch"
+                                              AutomationProperties.Name="Show instruction bytes"
+                                              Content="Enabled"
+                                              IsChecked="{Binding ShowInstructionBytes, Mode=TwoWay}"
+                                              HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <StackPanel Spacing="3">
                                 <TextBlock Text="Isolated panels"
                                            Foreground="{DynamicResource TextPrimary}"
                                            FontSize="13" />

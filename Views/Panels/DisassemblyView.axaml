@@ -131,7 +131,7 @@
                     </DataTemplate>
 
                     <DataTemplate DataType="core:InstructionEntry">
-                        <Grid ColumnDefinitions="100,100,*,Auto">
+                        <Grid ColumnDefinitions="100,Auto,100,*,Auto">
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
@@ -139,11 +139,18 @@
                                        Foreground="{DynamicResource TextMuted}"/>
 
                             <TextBlock Grid.Column="1"
+                                       Text="{Binding BytesFormatted}"
+                                       Width="{Binding $parent[panels:DisassemblyView].InstructionBytesWidth}"
+                                       IsVisible="{Binding $parent[panels:DisassemblyView].ShowInstructionBytes}"
+                                       FontFamily="{DynamicResource CodeFont}"
+                                       Foreground="{DynamicResource CodeDim}"/>
+
+                            <TextBlock Grid.Column="2"
                                        Text="{Binding Instruction.Mnemonic}"
                                        FontFamily="{DynamicResource CodeFont}"
                                        Foreground="{DynamicResource CodeType}"/>
 
-                            <ItemsControl Grid.Column="2"
+                            <ItemsControl Grid.Column="3"
                                           ItemsSource="{Binding Instruction.Operands}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -178,7 +185,7 @@
                                 </ItemsControl.DataTemplates>
                             </ItemsControl>
 
-                            <StackPanel Grid.Column="3"
+                            <StackPanel Grid.Column="4"
                                         Orientation="Horizontal"
                                         Margin="20,0,0,0"
                                         IsVisible="{Binding HasComment}">

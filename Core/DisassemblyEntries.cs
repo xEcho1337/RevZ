@@ -1,3 +1,5 @@
+using System;
+
 namespace RevZ.Core;
 
 public abstract class DisassemblyEntry
@@ -9,6 +11,7 @@ public abstract class DisassemblyEntry
 public class InstructionEntry : DisassemblyEntry
 {
     public required AsmInstruction Instruction { get; init; }
+    public string BytesFormatted => BitConverter.ToString(Instruction.Bytes).Replace('-', ' ');
     public bool HasComment => !string.IsNullOrEmpty(Comment);
     public string Comment { get; init; } = string.Empty;
 }
