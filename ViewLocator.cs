@@ -1,7 +1,10 @@
-using System;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using RevZ.ViewModels;
+using RevZ.ViewModels.Panels.Chat;
+using RevZ.ViewModels.Settings;
+using RevZ.Views;
+using RevZ.Views.Panels;
 
 namespace RevZ;
 
@@ -9,22 +12,17 @@ public class ViewLocator : IDataTemplate
 {
     public Control? Build(object? param)
     {
-        if (param is null)
-            return null;
-
-        var name = param.GetType().FullName!.Replace("ViewModel", "View", StringComparison.Ordinal);
-        var type = Type.GetType(name);
-
-        if (type != null)
+        return param switch
         {
-            return (Control)Activator.CreateInstance(type)!;
-        }
-
-        return new TextBlock { Text = "Not Found: " + name };
+            SettingsViewModel settings => new SettingsView(settings),
+            WorkspacePaneViewModel pane => new WorkspacePaneView(pane),
+            ChatToolViewModel chat => new AgentChatView { DataContext = chat },
+            null => null,
+            _ => new TextBlock { Text = "Not Found: " + param.GetType().FullName }
+        };
     }
 
-    public bool Match(object? data)
-    {
-        return data is ViewModelBase;
-    }
+    public bool Match(object? data) => data is SettingsViewModel
+        or WorkspacePaneViewModel
+        or ChatToolViewModel;
 }

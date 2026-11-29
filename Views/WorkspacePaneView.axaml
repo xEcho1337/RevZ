@@ -1,13 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="using:RevZ.Views"
+             xmlns:viewModels="using:RevZ.ViewModels"
              xmlns:panels="clr-namespace:RevZ.Views.Panels"
              x:Class="RevZ.Views.WorkspacePaneView"
-             x:DataType="views:WorkspacePaneView"
+             x:DataType="viewModels:WorkspacePaneViewModel"
              x:Name="Root">
-    <Border x:Name="PaneBorder" Classes="workspace-pane">
+    <Border x:Name="PaneBorder"
+            Classes="workspace-pane">
 
-        <Grid x:Name="PaneContent" RowDefinitions="Auto,*" SizeChanged="PaneContent_OnSizeChanged">
+        <Grid x:Name="PaneContent"
+              RowDefinitions="Auto,*"
+              SizeChanged="PaneContent_OnSizeChanged">
             <Border Grid.Row="0"
                     Classes="top-panel"
                     Height="42">
@@ -44,8 +47,8 @@
                                 <Border.Transitions>
                                     <Transitions>
                                         <DoubleTransition Property="Width"
-                                                           Duration="0:0:0.2"
-                                                           Easing="CubicEaseOut"/>
+                                                          Duration="0:0:0.2"
+                                                          Easing="CubicEaseOut"/>
                                     </Transitions>
                                 </Border.Transitions>
                                 <Border.RenderTransform>
@@ -53,8 +56,8 @@
                                         <TranslateTransform.Transitions>
                                             <Transitions>
                                                 <DoubleTransition Property="X"
-                                                                   Duration="0:0:0.2"
-                                                                   Easing="CubicEaseOut"/>
+                                                                  Duration="0:0:0.2"
+                                                                  Easing="CubicEaseOut"/>
                                             </Transitions>
                                         </TranslateTransform.Transitions>
                                     </TranslateTransform>
@@ -128,7 +131,9 @@
                             Classes="small-button"
                             ToolTip.Tip="Split view"
                             Click="SplitView">
-                        <Viewbox Width="16" Height="16" Stretch="Uniform">
+                        <Viewbox Width="16"
+                                 Height="16"
+                                 Stretch="Uniform">
                             <Svg Path="/Assets/Icons/new/split-horizontal.svg"/>
                         </Viewbox>
                     </Button>
@@ -138,7 +143,9 @@
                             IsVisible="{Binding CanClosePane}"
                             ToolTip.Tip="Close split"
                             Click="ClosePane">
-                        <Viewbox Width="16" Height="16" Stretch="Uniform">
+                        <Viewbox Width="16"
+                                 Height="16"
+                                 Stretch="Uniform">
                             <Svg Path="/Assets/Icons/new/cancel.svg"/>
                         </Viewbox>
                     </Button>

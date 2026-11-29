@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using RevZ.Config;
+using RevZ.Core.AI;
+using RevZ.Theme;
+
+namespace RevZ.ViewModels.Settings;
+
+public partial class SettingsViewModel : ObservableObject
+{
+    private static readonly HashSet<string> BuiltInProviderIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "anthropic", "openai", "deepseek", "google", "mistral"
+    };
+
+    public IReadOnlyList<ThemeDefinition> AvailableThemes => Themes.All;
+    public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
+    public ObservableCollection<AiProviderSettingsViewModel> Providers { get; } = [];
+
+    public bool AiProvidersChanged { get; private set; }
+
+    public event Action<bool>? TextWrappingChanged;
+    public event Action<bool>? IsolatedPanelsChanged;
+    public event Action<bool>? ShowInstructionBytesChanged;
+    public event Action? FunctionNamingChanged;
+
+    [ObservableProperty]
+    private ThemeDefinition _selectedUiTheme = ThemeManager.UiTheme;
+
+    [ObservableProperty]
+    private ThemeDefinition _selectedSyntaxTheme = ThemeManager.SyntaxTheme;
+
+    [ObservableProperty]
+    private string _selectedNaming = ReadNaming();
+
+    [ObservableProperty]
+    private bool _decompilerTextWrapping;
+
+    [ObservableProperty]
+    private bool _showInstructionBytes;
+
+    [ObservableProperty]
+    private bool _isolatedPanels;
+
+    [ObservableProperty]
+    private bool _isAppearanceSelected = true;
+
+    public bool IsAiSelected => !IsAppearanceSelected;
+
+    public SettingsViewModel()
+        : this(ConfigManager.CurrentConfig.DecompilerTextWrapping,
+            ConfigManager.CurrentConfig.ShowInstructionBytes,
+            ConfigManager.CurrentConfig.IsolatedPanels)
+    {
+    }
+
+    public SettingsViewModel(bool decompilerTextWrapping, bool showInstructionBytes, bool isolatedPanels)
+    {
+        DecompilerTextWrapping = decompilerTextWrapping;
+        ShowInstructionBytes = showInstructionBytes;
+        IsolatedPanels = isolatedPanels;
+        LoadProviders();
+    }
+
+    public void SelectAppearance()
+    {
+        if (IsAppearanceSelected)
+            return;
+
+        IsAppearanceSelected = true;
+        OnPropertyChanged(nameof(IsAiSelected));
+    }
+
+    public void SelectAi()
+    {
+        if (!IsAppearanceSelected)
+            return;
+
+        IsAppearanceSelected = false;
+        OnPropertyChanged(nameof(IsAiSelected));
+    }
+
+    public void AddCompatibleProvider()
+    {
+        var index = 1;
+        string id;
+        do id = $"custom-{index++}";
+        while (Providers.Any(provider => string.Equals(provider.Id, id, StringComparison.OrdinalIgnoreCase)));
+
+        Providers.Add(new AiProviderSettingsViewModel(new AiProviderSettings
+        {
+            Id = id,
+            Name = "OpenAI-compatible provider",
+            BaseUrl = "https://api.openai.com/v1",
+            Protocol = AiProviderProtocol.OpenAiCompatible,
+            Enabled = false
+        }, SaveAiProviders));
+        SaveAiProviders();
+    }
+
+    public void RemoveProvider(AiProviderSettingsViewModel provider)
+    {
+        if (!Providers.Remove(provider))
+            return;
+
+        SaveAiProviders();
+    }
+
+    partial void OnSelectedUiThemeChanged(ThemeDefinition value) => ThemeManager.SetUiTheme(value);
+
+    partial void OnSelectedSyntaxThemeChanged(ThemeDefinition value) => ThemeManager.SetSyntaxTheme(value);
+
+    partial void OnSelectedNamingChanged(string value)
+    {
+        ConfigManager.CurrentConfig.FunctionNaming = value;
+        FunctionNamingChanged?.Invoke();
+    }
+
+    partial void OnDecompilerTextWrappingChanged(bool value) => TextWrappingChanged?.Invoke(value);
+
+    partial void OnShowInstructionBytesChanged(bool value) => ShowInstructionBytesChanged?.Invoke(value);
+
+    partial void OnIsolatedPanelsChanged(bool value) => IsolatedPanelsChanged?.Invoke(value);
+
+    private void LoadProviders()
+    {
+        var savedProviders = ConfigManager.CurrentConfig.AiProviders ?? [];
+        foreach (var definition in AiProviderRegistry.BuiltInDefinitions())
+        {
+            var saved = savedProviders.FirstOrDefault(provider =>
+                string.Equals(provider.Id, definition.Id, StringComparison.OrdinalIgnoreCase));
+            Providers.Add(new AiProviderSettingsViewModel(new AiProviderSettings
+            {
+                Id = definition.Id,
+                Name = definition.Name,
+                BaseUrl = definition.BaseUrl,
+                ApiKey = saved?.ApiKey ?? definition.ApiKey,
+                Protocol = definition.Protocol,
+                Enabled = saved?.Enabled ?? !string.IsNullOrWhiteSpace(definition.ApiKey)
+            }, SaveAiProviders, isCustom: false));
+        }
+
+        foreach (var provider in savedProviders.Where(provider =>
+                     !BuiltInProviderIds.Contains(provider.Id)
+                     && !AiProviderRegistry.IsRemovedProvider(provider.Id)
+                     && Enum.IsDefined(provider.Protocol)))
+        {
+            Providers.Add(new AiProviderSettingsViewModel(provider, SaveAiProviders, isCustom: true));
+        }
+    }
+
+    private void SaveAiProviders()
+    {
+        ConfigManager.CurrentConfig.AiProviders = Providers.Select(provider => provider.ToSettings()).ToList();
+        ConfigManager.Save(ConfigManager.CurrentConfig);
+        AiProvidersChanged = true;
+        OnPropertyChanged(nameof(AiProvidersChanged));
+    }
+
+    private static string ReadNaming() => ConfigManager.CurrentConfig.FunctionNaming.ToLowerInvariant() switch
+    {
+        "ghidra" => "Ghidra",
+        "ida" => "IDA",
+        _ => "RevZ"
+    };
+}
+
+public sealed partial class AiProviderSettingsViewModel : ObservableObject
+{
+    private readonly Action _changed;
+
+    public bool IsCustom { get; }
+    public bool ShowsEndpoint => IsCustom;
+
+    [ObservableProperty] private string _id;
+    [ObservableProperty] private string _name;
+    [ObservableProperty] private string _baseUrl;
+    [ObservableProperty] private string? _apiKey;
+    [ObservableProperty] private bool _enabled;
+    [ObservableProperty] private AiProviderProtocol _protocol;
+
+    public AiProviderSettingsViewModel(AiProviderSettings settings, Action changed, bool isCustom = true)
+    {
+        _changed = changed;
+        IsCustom = isCustom;
+        _id = settings.Id;
+        _name = settings.Name;
+        _baseUrl = settings.BaseUrl;
+        _apiKey = settings.ApiKey;
+        _enabled = settings.Enabled;
+        _protocol = settings.Protocol;
+    }
+
+    partial void OnIdChanged(string value) => _changed();
+    partial void OnNameChanged(string value) => _changed();
+    partial void OnBaseUrlChanged(string value) => _changed();
+    partial void OnApiKeyChanged(string? value) => _changed();
+    partial void OnEnabledChanged(bool value) => _changed();
+    partial void OnProtocolChanged(AiProviderProtocol value) => _changed();
+
+    public AiProviderSettings ToSettings() => new()
+    {
+        Id = Id.Trim(),
+        Name = Name.Trim(),
+        BaseUrl = BaseUrl.Trim(),
+        ApiKey = string.IsNullOrWhiteSpace(ApiKey) ? null : ApiKey,
+        Protocol = Protocol,
+        Enabled = Enabled
+    };
+}

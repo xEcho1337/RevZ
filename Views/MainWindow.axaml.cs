@@ -28,7 +28,9 @@ using RevZ.Core.Utils;
 using RevZ.Config;
 using RevZ.Theme;
 using RevZ.Utils;
+using RevZ.ViewModels;
 using RevZ.ViewModels.Panels.Chat;
+using RevZ.ViewModels.Settings;
 
 namespace RevZ.Views;
 
@@ -106,6 +108,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private IReadOnlyList<DisassemblyEntry>? _disassemblyItems;
     private HexDocument? _hexDocument;
     private SettingsView? _settingsView;
+    private SettingsViewModel? _settingsViewModel;
     private IInputElement? _focusBeforeSettings;
     private bool _isPatchingInstruction;
 
@@ -727,9 +730,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
 
         _focusBeforeSettings = FocusManager?.GetFocusedElement();
-        _settingsView = new SettingsView(TextWrapping, value => TextWrapping = value,
-            UpdateFunctionNaming, value => IsolatedPanels = value,
-            value => ShowInstructionBytes = value);
+        var settingsViewModel = new SettingsViewModel(TextWrapping, ShowInstructionBytes, IsolatedPanels);
+        settingsViewModel.TextWrappingChanged += value => TextWrapping = value;
+        settingsViewModel.FunctionNamingChanged += UpdateFunctionNaming;
+        settingsViewModel.IsolatedPanelsChanged += value => IsolatedPanels = value;
+        settingsViewModel.ShowInstructionBytesChanged += value => ShowInstructionBytes = value;
+        _settingsViewModel = settingsViewModel;
+        _settingsView = new SettingsView(settingsViewModel);
         SettingsContent.Content = _settingsView;
         IsSettingsOpen = true;
         Dispatcher.UIThread.Post(() => _settingsView?.FocusInitialControl(), DispatcherPriority.Loaded);
@@ -737,10 +744,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void CloseSettings(object? sender, EventArgs e)
     {
-        if (_settingsView is not { } settings)
+        if (_settingsView is not { } settings || _settingsViewModel is not { } settingsViewModel)
             return;
 
         _settingsView = null;
+        _settingsViewModel = null;
         IsSettingsOpen = false;
         SettingsContent.Content = null;
         SaveConfiguration();
@@ -748,7 +756,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _focusBeforeSettings?.Focus();
         _focusBeforeSettings = null;
 
-        if (!settings.AiProvidersChanged)
+        if (!settingsViewModel.AiProvidersChanged)
             return;
 
         var config = AiConfig.FromEnvironment();

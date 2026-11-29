@@ -1,4 +1,4 @@
-namespace RevZ.Views;
+namespace RevZ.ViewModels;
 
 public enum WorkspaceViewKind
 {
