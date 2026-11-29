@@ -866,7 +866,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (AgentPanelContent is not { } content)
             return;
         content.Clip = IsolatedPanels
-            ? new RectangleGeometry { Rect = new Rect(content.Bounds.Size), RadiusX = 9, RadiusY = 9 }
+            ? new RectangleGeometry
+            {
+                Rect = new Rect(content.Bounds.Size),
+                RadiusX = Math.Max(0, AgentPanel.CornerRadius.TopLeft - AgentPanel.BorderThickness.Left),
+                RadiusY = Math.Max(0, AgentPanel.CornerRadius.TopLeft - AgentPanel.BorderThickness.Top)
+            }
             : null;
     }
 
