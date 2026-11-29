@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RevZ.Views.PendingPatchesView">
+    <StackPanel Margin="24"
+                Spacing="22">
+        <TextBlock Text="Unexported patches"
+                   FontSize="20"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextPrimary}"/>
+        <TextBlock Text="Export your changes before leaving this binary?"
+                   FontSize="14"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondary}"/>
+        <WrapPanel HorizontalAlignment="Right">
+            <Button x:Name="CancelButton"
+                    Classes="settings-action"
+                    Content="Cancel"
+                    Margin="0,0,8,0"
+                    FontSize="14"
+                    Height="34"
+                    Click="Cancel_Click"/>
+            <Button Classes="settings-action"
+                    Content="Discard"
+                    Margin="0,0,8,0"
+                    FontSize="14"
+                    Height="34"
+                    Click="Discard_Click"/>
+            <Button Classes="settings-action"
+                    Content="Export…"
+                    FontSize="14"
+                    Height="34"
+                    Click="Export_Click"/>
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

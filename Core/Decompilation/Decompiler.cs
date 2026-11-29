@@ -16,8 +16,9 @@ using RevZ.Core.Utils;
 
 namespace RevZ.Core.Decompilation;
 
-public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
+public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
 {
+    private readonly X86CpuProfile _cpuProfile = x86CpuProfile;
     public ElfFile File { get; } = file;
 
     public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
@@ -27,6 +28,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
     public bool RenameFunction(string oldName, string newName, out string error)
     {
         error = string.Empty;
+
         if (!SymbolRenamer.TryRenameFunction(Ast, oldName, newName, out error))
             return false;
 
@@ -44,6 +46,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
 
         if (StackRenames.Remove(oldName, out var renames))
             StackRenames[newName] = renames;
+
         if (CurrentFunctionName == oldName)
             CurrentFunctionName = newName;
 
@@ -61,6 +64,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                 continue;
 
             var newName = GetGeneratedFunctionName(function.Address, normalized);
+
             if (newName == function.Name)
                 continue;
 
@@ -109,7 +113,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                 {
                     mod = new Module(CallingConventions.Conventions);
 
-                    const X86DisassembleMode mode = X86DisassembleMode.LittleEndian;
+                    var mode = File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32;
                     var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
                     using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
 
@@ -138,7 +142,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                         Asm[func] = instructions.Select(x86.AsmInstruction.Translate).ToArray();
                         mod.Add(new X86IrBuilder(
                             pointerSize,
-                            cpuProfile: x86CpuProfile,
+                            cpuProfile: _cpuProfile,
                             noReturnTargets: noReturnTargets).Build(func.Name, instructions));
 
                         if ((index + 1) % 1000 == 0 || index + 1 == functions.Length)
@@ -187,7 +191,8 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         if (hasDefinedFunctions || File.Architecture is not (ElfArch.x86 or ElfArch.x64))
             return;
 
-        using var disassembler = CapstoneDisassembler.CreateX86Disassembler(X86DisassembleMode.LittleEndian);
+        using var disassembler = CapstoneDisassembler.CreateX86Disassembler(
+            File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32);
         disassembler.EnableInstructionDetails = true;
         // Function discovery must continue past data or undecodable bytes in executable sections.
         disassembler.EnableSkipDataMode = true;
@@ -228,6 +233,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                         continue;
 
                     var address = (ulong)operand.Immediate;
+
                     if (address >= section.Header.Address
                         && address < section.Header.Address + (ulong)section.Data.Length)
                         inferred.Add((address, sectionIndex));
@@ -260,9 +266,9 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         File.SetFunctions(functions);
     }
 
-    private void ResolveDataReferences()
+    private void ResolveDataReferences(IEnumerable<AsmInstruction>? instructions = null)
     {
-        foreach (var instruction in Asm.Values.SelectMany(instructions => instructions))
+        foreach (var instruction in instructions ?? Asm.Values.SelectMany(items => items))
         {
             foreach (var operand in instruction.Operands)
             {
@@ -278,6 +284,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                     continue;
 
                 var text = BinaryUtils.ResolveString(file, address.Value);
+
                 if (text is null)
                     continue;
 
@@ -287,7 +294,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         }
     }
 
-    private void ResolveCallTargets(Module mod)
+    private void ResolveCallTargets(Module mod, IEnumerable<AsmInstruction>? instructions = null)
     {
         var names = new Dictionary<ulong, string>();
         var externalSignatures = File.GotFunctions
@@ -317,6 +324,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
             if (IsPltFunction(function.StartAddress))
             {
                 function.IsExternal = true;
+
                 if (externalSignatures.TryGetValue(function.Name, out var signature))
                     ConfigureExternalFunction(function, signature);
             }
@@ -346,8 +354,10 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
                     if (!externalFunctions.TryGetValue(address.Value, out var external))
                     {
                         external = new IR.Function(name, address.Value) { IsExternal = true };
+
                         if (externalSignatures.TryGetValue(name, out var signature))
                             ConfigureExternalFunction(external, signature);
+
                         mod.Add(external);
                         externalFunctions[address.Value] = external;
                     }
@@ -362,19 +372,23 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
             }
         }
 
-        foreach (var instruction in Asm.Values.SelectMany(i => i))
+        foreach (var instruction in instructions ?? Asm.Values.SelectMany(i => i))
         {
             foreach (var operand in instruction.Operands)
             {
                 switch (operand)
                 {
                     case ImmediateOperand { ReferenceName: null } immediate:
+
                         if (immediate.Value >= 0 && names.TryGetValue((ulong)immediate.Value, out var name))
-                            immediate.ReferenceName = name;   
+                            immediate.ReferenceName = name;
+
                         break;
                     case LabelOperand { IsMemory: true, ReferenceName: null } memory:
+
                         if (names.TryGetValue(memory.Address, out var labelName))
                             memory.ReferenceName = labelName;
+
                         break;
                 }
             }
@@ -387,6 +401,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
     private bool IsPltFunction(ulong address)
     {
         var function = File.Functions.FirstOrDefault(candidate => candidate.Address == address);
+
         if (function is null || function.SectionIndex >= File.Sections.Count)
             return false;
 
@@ -435,11 +450,13 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         variadic = false;
 
         var match = Regex.Match(signature, @"^(?<return>.*?)\b[A-Za-z_]\w*\s*\((?<parameters>.*)\)\s*;?$");
+
         if (!match.Success)
             return false;
 
         returnType = ParseCType(match.Groups["return"].Value);
         var parameterText = match.Groups["parameters"].Value.Trim();
+
         if (parameterText.Length == 0 || parameterText == "void")
             return true;
 
@@ -447,6 +464,7 @@ public class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfil
         foreach (var rawParameter in parameterText.Split(','))
         {
             var parameter = rawParameter.Trim();
+
             if (parameter == "...")
             {
                 variadic = true;

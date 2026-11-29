@@ -16,33 +16,54 @@
         Height="860"
         Title="RevZ">
     <Window.Resources>
-        <NativeMenu x:Key="UiThemeMenu" />
-        <NativeMenu x:Key="SyntaxThemeMenu" />
+        <NativeMenu x:Key="UiThemeMenu"/>
+        <NativeMenu x:Key="SyntaxThemeMenu"/>
     </Window.Resources>
-    
+
     <NativeMenu.Menu>
         <NativeMenu>
-            <NativeMenuItem Header="File" IsEnabled="true">
-                <NativeMenu>                    
-                    <NativeMenuItem Header="Open…" Click="FileOpen_OnClick" Gesture="Meta+O" />
-                    <NativeMenuItem Header="Export C…" Click="FileSaveAs_OnClick" Gesture="Meta+E" />
-                    <NativeMenuItem Header="Settings" Click="AppSettings_OnClick" Gesture="Meta+I" />
-                </NativeMenu>
-            </NativeMenuItem>
-            <NativeMenuItem Header="Edit" IsEnabled="true">
+            <NativeMenuItem Header="File"
+                            IsEnabled="true">
                 <NativeMenu>
-                    <NativeMenuItem Header="Undo" Gesture="Meta+Z" />
-                    <NativeMenuItem Header="Redo" Gesture="Meta+Y" />
-                    <NativeMenuItem Header="Rename…" Gesture="F2" Click="RenameSymbol_OnClick"/>
-                    <NativeMenuItem ToggleType="CheckBox" Header="Toggle Early Return" Gesture="Meta+J" Click="ToggleInvertConditionals"/>
+                    <NativeMenuItem Header="Open…"
+                                    Click="FileOpen_OnClick"
+                                    Gesture="Meta+O"/>
+                    <NativeMenuItem Header="Export C…"
+                                    Click="FileSaveAs_OnClick"
+                                    Gesture="Meta+E"/>
+                    <NativeMenuItem Header="Export binary…"
+                                    Click="ExportBinary_OnClick"
+                                    Gesture="Meta+S"/>
+                    <NativeMenuItem Header="Settings"
+                                    Click="AppSettings_OnClick"
+                                    Gesture="Meta+I"/>
                 </NativeMenu>
             </NativeMenuItem>
-            <NativeMenuItem Header="View" IsEnabled="True">
+            <NativeMenuItem Header="Edit"
+                            IsEnabled="true">
+                <NativeMenu>
+                    <NativeMenuItem Header="Undo"
+                                    Gesture="Meta+Z"/>
+                    <NativeMenuItem Header="Redo"
+                                    Gesture="Meta+Y"/>
+                    <NativeMenuItem Header="Rename…"
+                                    Gesture="F2"
+                                    Click="RenameSymbol_OnClick"/>
+                    <NativeMenuItem ToggleType="CheckBox"
+                                    Header="Toggle Early Return"
+                                    Gesture="Meta+J"
+                                    Click="ToggleInvertConditionals"/>
+                </NativeMenu>
+            </NativeMenuItem>
+            <NativeMenuItem Header="View"
+                            IsEnabled="True">
                 <NativeMenu>
                     <NativeMenuItem Header="Theme">
                         <NativeMenu>
-                            <NativeMenuItem Header="UI theme" Menu="{DynamicResource UiThemeMenu}" />
-                            <NativeMenuItem Header="Decompiler theme" Menu="{DynamicResource SyntaxThemeMenu}" />
+                            <NativeMenuItem Header="UI theme"
+                                            Menu="{DynamicResource UiThemeMenu}"/>
+                            <NativeMenuItem Header="Decompiler theme"
+                                            Menu="{DynamicResource SyntaxThemeMenu}"/>
                         </NativeMenu>
                     </NativeMenuItem>
                 </NativeMenu>
@@ -50,99 +71,167 @@
         </NativeMenu>
     </NativeMenu.Menu>
 
-    <Border x:Name="WindowChrome" 
+    <Border x:Name="WindowChrome"
             ClipToBounds="True"
-            BorderThickness="0" 
+            BorderThickness="0"
             Background="{DynamicResource AppBackground}">
         <Panel>
-            <DockPanel x:Name="MainInterface" LastChildFill="True"
-                       IsHitTestVisible="{Binding !IsSettingsOpen}">
+            <DockPanel x:Name="MainInterface"
+                       LastChildFill="True"
+                       IsHitTestVisible="{Binding !IsModalOpen}">
                 <Grid x:Name="SidebarLayout">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="{Binding SidebarColWidth}" MinWidth="{Binding SidebarMinWidth}" MaxWidth="400"/>
+                        <ColumnDefinition Width="{Binding SidebarColWidth}"
+                                          MinWidth="{Binding SidebarMinWidth}"
+                                          MaxWidth="400"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="Sidebar" Grid.Column="0" IsVisible="{Binding IsSidebarOpen}" ClipToBounds="True"
+                    <Border x:Name="Sidebar"
+                            Grid.Column="0"
+                            IsVisible="{Binding IsSidebarOpen}"
+                            ClipToBounds="True"
                             Background="{DynamicResource Third}"
                             BorderThickness="0,0,1,0"
                             BorderBrush="{DynamicResource BorderSubtle}">
                         <Grid x:Name="SidebarSections">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*" MinHeight="72"/>
+                                <RowDefinition Height="*"
+                                               MinHeight="72"/>
                                 <RowDefinition Height="5"/>
-                                <RowDefinition Height="2.5*" MinHeight="120"/>
+                                <RowDefinition Height="2.5*"
+                                               MinHeight="120"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4"
+                            <Grid Grid.Row="0"
+                                  ColumnDefinitions="*,Auto,Auto"
+                                  ColumnSpacing="4"
                                   Margin="{Binding SidebarHeaderMargin}">
                                 <TextBlock Text="RevZ"
                                            FontSize="17"
                                            VerticalAlignment="Center"
                                            Margin="8,4,0,0"
                                            Foreground="{DynamicResource TextPrimary}"/>
-                                <Button x:Name="ApplicationMenuButton" Grid.Column="1" Classes="small-button"
-                                        ToolTip.Tip="RevZ menu" AutomationProperties.Name="RevZ menu"
+                                <Button x:Name="ApplicationMenuButton"
+                                        Grid.Column="1"
+                                        Classes="small-button"
+                                        ToolTip.Tip="RevZ menu"
+                                        AutomationProperties.Name="RevZ menu"
                                         Click="OpenApplicationMenu">
-                                    <Viewbox Width="16" Height="16"><Svg Path="/Assets/Icons/new/more-horizontal.svg"/></Viewbox>
+                                    <Viewbox Width="16"
+                                             Height="16">
+                                        <Svg Path="/Assets/Icons/new/more-horizontal.svg"/>
+                                    </Viewbox>
                                     <Button.ContextMenu>
-                                        <ContextMenu x:Name="ApplicationMenu" Classes="application-menu"
+                                        <ContextMenu x:Name="ApplicationMenu"
+                                                     Classes="application-menu"
                                                      Placement="BottomEdgeAlignedLeft">
-                                            <MenuItem x:Name="OpenBinaryMenuItem" Header="Open binary…"
-                                                      InputGesture="Ctrl+O" Click="FallbackFileOpen_OnClick"/>
-                                            <MenuItem x:Name="ExportCMenuItem" Header="Export C…"
-                                                      InputGesture="Ctrl+E" IsEnabled="{Binding HasFileLoaded}"
+                                            <MenuItem x:Name="OpenBinaryMenuItem"
+                                                      Header="Open binary…"
+                                                      InputGesture="Ctrl+O"
+                                                      Click="FallbackFileOpen_OnClick"/>
+                                            <MenuItem x:Name="ExportCMenuItem"
+                                                      Header="Export C…"
+                                                      InputGesture="Ctrl+E"
+                                                      IsEnabled="{Binding HasFileLoaded}"
                                                       Click="FallbackFileSaveAs_OnClick"/>
+                                            <MenuItem Header="Export binary…"
+                                                      InputGesture="Ctrl+S"
+                                                      IsEnabled="{Binding CanExportBinary}"
+                                                      Click="FallbackExportBinary_OnClick"/>
                                             <Separator/>
-                                            <MenuItem Header="Rename…" InputGesture="F2"
-                                                      IsEnabled="{Binding HasFileLoaded}" Click="FallbackRenameSymbol_OnClick"/>
-                                            <MenuItem x:Name="EarlyReturnMenuItem" Header="Early return style"
-                                                      InputGesture="Ctrl+J" ToggleType="CheckBox"
+                                            <MenuItem Header="Rename…"
+                                                      InputGesture="F2"
+                                                      IsEnabled="{Binding HasFileLoaded}"
+                                                      Click="FallbackRenameSymbol_OnClick"/>
+                                            <MenuItem x:Name="EarlyReturnMenuItem"
+                                                      Header="Early return style"
+                                                      InputGesture="Ctrl+J"
+                                                      ToggleType="CheckBox"
                                                       IsChecked="{Binding InvertConditionals, Mode=OneWay}"
                                                       Click="FallbackToggleInvertConditionals"/>
                                             <Separator/>
                                             <MenuItem Header="Panels">
-                                                <MenuItem Header="Sidebar" ToggleType="CheckBox"
+                                                <MenuItem Header="Sidebar"
+                                                          ToggleType="CheckBox"
                                                           IsChecked="{Binding IsSidebarOpen, Mode=OneWay}"
                                                           Click="ToggleSidebar"/>
-                                                <MenuItem Header="Agent" ToggleType="CheckBox"
+                                                <MenuItem Header="Agent"
+                                                          ToggleType="CheckBox"
                                                           IsChecked="{Binding IsAgentOpen, Mode=OneWay}"
                                                           Click="ToggleAgentPanel"/>
                                             </MenuItem>
                                             <MenuItem Header="Appearance">
-                                                <MenuItem x:Name="FallbackUiThemeMenu" Header="UI theme"/>
-                                                <MenuItem x:Name="FallbackSyntaxThemeMenu" Header="Decompiler theme"/>
+                                                <MenuItem x:Name="FallbackUiThemeMenu"
+                                                          Header="UI theme"/>
+                                                <MenuItem x:Name="FallbackSyntaxThemeMenu"
+                                                          Header="Decompiler theme"/>
                                             </MenuItem>
                                             <Separator/>
-                                            <MenuItem x:Name="SettingsMenuItem" Header="Settings…"
-                                                      InputGesture="Ctrl+I" Click="FallbackAppSettings_OnClick"/>
+                                            <MenuItem x:Name="SettingsMenuItem"
+                                                      Header="Settings…"
+                                                      InputGesture="Ctrl+I"
+                                                      Click="FallbackAppSettings_OnClick"/>
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                 </Button>
-                                <Button x:Name="CollapseSidebarButton" Grid.Column="2" Classes="small-button"
-                                        ToolTip.Tip="Hide sidebar" AutomationProperties.Name="Hide sidebar" Click="ToggleSidebar">
-                                    <Viewbox Width="17" Height="17"><Svg Path="/Assets/Icons/new/split-horizontal.svg"/></Viewbox>
+                                <Button x:Name="CollapseSidebarButton"
+                                        Grid.Column="2"
+                                        Classes="small-button"
+                                        ToolTip.Tip="Hide sidebar"
+                                        AutomationProperties.Name="Hide sidebar"
+                                        Click="ToggleSidebar">
+                                    <Viewbox Width="17"
+                                             Height="17">
+                                        <Svg Path="/Assets/Icons/new/split-horizontal.svg"/>
+                                    </Viewbox>
                                 </Button>
                             </Grid>
-                            <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="0,0,0,8">
-                                <Grid ColumnDefinitions="*,Auto" Margin="16,0,12,6">
-                                    <TextBlock Text="Binaries" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextMuted}" FontSize="12"/>
-                                    <Button Grid.Column="1" Classes="small-button" ToolTip.Tip="Open binary"
-                                            AutomationProperties.Name="Open binary" Click="FallbackFileOpen_OnClick">
-                                        <Viewbox Width="16" Height="16"><Svg Path="/Assets/Icons/new/add.svg"/></Viewbox>
+                            <Grid Grid.Row="1"
+                                  RowDefinitions="Auto,Auto,*"
+                                  Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="*,Auto"
+                                      Margin="16,0,12,6">
+                                    <TextBlock Text="Binaries"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="12"/>
+                                    <Button Grid.Column="1"
+                                            Classes="small-button"
+                                            ToolTip.Tip="Open binary"
+                                            AutomationProperties.Name="Open binary"
+                                            Click="FallbackFileOpen_OnClick">
+                                        <Viewbox Width="16"
+                                                 Height="16">
+                                            <Svg Path="/Assets/Icons/new/add.svg"/>
+                                        </Viewbox>
                                     </Button>
                                 </Grid>
-                                <TextBlock Grid.Row="1" Text="Open a binary to start." IsVisible="{Binding NoRecentFiles}"
-                                           Margin="16,0,16,8" FontSize="12" Foreground="{DynamicResource TextMuted}"/>
-                                <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding RecentFiles}" Margin="8,0">
+                                <TextBlock Grid.Row="1"
+                                           Text="Open a binary to start."
+                                           IsVisible="{Binding NoRecentFiles}"
+                                           Margin="16,0,16,8"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMuted}"/>
+                                <ScrollViewer Grid.Row="2"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding RecentFiles}"
+                                                  Margin="8,0">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="utils:RecentFile">
-                                                <Button Classes="sidebar-action" Click="ShowRecentFile" ToolTip.Tip="{Binding Path}">
-                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                                        <Viewbox Width="15" Height="15"><Svg Path="/Assets/Icons/new/code.svg"/></Viewbox>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                <Button Classes="sidebar-action"
+                                                        Click="ShowRecentFile"
+                                                        ToolTip.Tip="{Binding Path}">
+                                                    <Grid ColumnDefinitions="Auto,*"
+                                                          ColumnSpacing="8">
+                                                        <Viewbox Width="15"
+                                                                 Height="15">
+                                                            <Svg Path="/Assets/Icons/new/code.svg"/>
+                                                        </Viewbox>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Name}"
+                                                                   TextTrimming="CharacterEllipsis"/>
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -150,53 +239,125 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </Grid>
-                            <GridSplitter x:Name="SidebarSectionSplitter" Grid.Row="2" Classes="sidebar-section-splitter"
-                                          ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
-                                          ToolTip.Tip="Resize sections" AutomationProperties.Name="Resize Binaries and Symbols"/>
-                            <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*" Margin="8,0,8,8">
-                                <TextBlock Text="Symbols" Margin="8,8,8,10" FontSize="12"
+                            <GridSplitter x:Name="SidebarSectionSplitter"
+                                          Grid.Row="2"
+                                          Classes="sidebar-section-splitter"
+                                          ResizeDirection="Rows"
+                                          ResizeBehavior="PreviousAndNext"
+                                          ToolTip.Tip="Resize sections"
+                                          AutomationProperties.Name="Resize Binaries and Symbols"/>
+                            <Grid Grid.Row="3"
+                                  RowDefinitions="Auto,Auto,*"
+                                  Margin="8,0,8,8">
+                                <TextBlock Text="Symbols"
+                                           Margin="8,8,8,10"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMuted}"/>
-                                <TextBox x:Name="SymbolsFilter" Grid.Row="1" Classes="search-input" Margin="0,0,0,8"
-                                         IsVisible="{Binding IsWorkSpaceOpen}" PlaceholderText="Filter symbols"
+                                <TextBox x:Name="SymbolsFilter"
+                                         Grid.Row="1"
+                                         Classes="search-input"
+                                         Margin="0,0,0,8"
+                                         IsVisible="{Binding IsWorkSpaceOpen}"
+                                         PlaceholderText="Filter symbols"
                                          TextChanged="SymbolsFilter_OnTextChanged">
                                     <TextBox.InnerLeftContent>
-                                        <Viewbox Classes="search-input-icon"><Svg Path="/Assets/Icons/new/filter.svg"/></Viewbox>
+                                        <Viewbox Classes="search-input-icon">
+                                            <Svg Path="/Assets/Icons/new/filter.svg"/>
+                                        </Viewbox>
                                     </TextBox.InnerLeftContent>
                                 </TextBox>
-                                <TextBlock Grid.Row="2" Text="Open a binary to browse its symbols."
-                                           IsVisible="{Binding !IsWorkSpaceOpen}" Margin="8,0" TextWrapping="Wrap"
-                                           FontSize="12" Foreground="{DynamicResource TextMuted}"/>
-                                <TreeView x:Name="FunctionsTree" Grid.Row="2" IsVisible="{Binding IsWorkSpaceOpen}"
-                                          Background="Transparent" BorderThickness="0" Padding="0"
-                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FunctionSelected">
+                                <TextBlock Grid.Row="2"
+                                           Text="Open a binary to browse its symbols."
+                                           IsVisible="{Binding !IsWorkSpaceOpen}"
+                                           Margin="8,0"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMuted}"/>
+                                <TreeView x:Name="FunctionsTree"
+                                          Grid.Row="2"
+                                          IsVisible="{Binding IsWorkSpaceOpen}"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          Padding="0"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          SelectionChanged="FunctionSelected">
                                     <TreeView.Styles>
-                                        <Style Selector="TreeViewItem"><Setter Property="IsExpanded" Value="True"/></Style>
+                                        <Style Selector="TreeViewItem">
+                                            <Setter Property="IsExpanded"
+                                                    Value="True"/>
+                                        </Style>
                                     </TreeView.Styles>
                                     <TreeView.ItemTemplate>
-                                        <TreeDataTemplate x:DataType="views:TreeNode" ItemsSource="{Binding Children}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Viewbox Width="14" Height="14"><Svg Path="{Binding IconPath}"/></Viewbox>
-                                                <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                        <TreeDataTemplate x:DataType="views:TreeNode"
+                                                          ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="8">
+                                                <Viewbox Width="14"
+                                                         Height="14">
+                                                    <Svg Path="{Binding IconPath}"/>
+                                                </Viewbox>
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="13"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </TreeDataTemplate>
                                     </TreeView.ItemTemplate>
                                 </TreeView>
                             </Grid>
-                            <Border Grid.Row="4" BorderThickness="0,1,0,0"
-                                    BorderBrush="{DynamicResource BorderSubtle}" Padding="8">
-                                <Button Classes="sidebar-action" Click="FallbackAppSettings_OnClick">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Viewbox Width="16" Height="16"><Svg Path="/Assets/Icons/new/settings.svg"/></Viewbox>
-                                        <TextBlock Text="Settings" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
+                            <Border Grid.Row="4"
+                                    BorderThickness="0,1,0,0"
+                                    BorderBrush="{DynamicResource BorderSubtle}"
+                                    Padding="8">
+                                <StackPanel Spacing="4">
+                                    <Button x:Name="ExportBinaryButton"
+                                            Classes="sidebar-action"
+                                            Click="FallbackExportBinary_OnClick"
+                                            IsVisible="{Binding HasFileLoaded}"
+                                            IsEnabled="{Binding CanExportBinary}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto"
+                                              ColumnSpacing="10">
+                                            <Viewbox Width="16"
+                                                     Height="16">
+                                                <Svg Path="/Assets/Icons/new/save.svg"/>
+                                            </Viewbox>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="Export binary…"
+                                                       VerticalAlignment="Center"/>
+                                            <Ellipse Grid.Column="2"
+                                                     Width="7"
+                                                     Height="7"
+                                                     Fill="{DynamicResource Warning}"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding HasUnexportedPatches}"
+                                                     ToolTip.Tip="{Binding PendingPatchesLabel}"/>
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="sidebar-action"
+                                            Click="FallbackAppSettings_OnClick">
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="10">
+                                            <Viewbox Width="16"
+                                                     Height="16">
+                                                <Svg Path="/Assets/Icons/new/settings.svg"/>
+                                            </Viewbox>
+                                            <TextBlock Text="Settings"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
                             </Border>
                         </Grid>
                     </Border>
-                    <GridSplitter Grid.Column="0" Width="4" HorizontalAlignment="Right"
-                                  Background="Transparent" ResizeDirection="Columns" IsVisible="{Binding IsSidebarOpen}"/>
-                    <Grid Grid.Column="1" RowDefinitions="32,*">
+                    <GridSplitter Grid.Column="0"
+                                  Width="4"
+                                  HorizontalAlignment="Right"
+                                  Background="Transparent"
+                                  ResizeDirection="Columns"
+                                  IsVisible="{Binding IsSidebarOpen}"/>
+                    <Grid Grid.Column="1"
+                          RowDefinitions="32,*">
 
                         <!-- Shared Title Bar -->
                         <Border x:Name="CustomTitleBar"
@@ -204,69 +365,87 @@
                                 Background="Transparent"
                                 Classes="top-panel"
                                 PointerPressed="Header_OnPointerPressed">
-                            <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="0">
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Panel Width="72" IsVisible="{Binding IsMac}"/>
-                                <Button x:Name="RestoreSidebarButton" Classes="small-button" Margin="8,0"
-                                        IsVisible="{Binding !IsSidebarOpen}" Click="ToggleSidebar"
-                                        ToolTip.Tip="Show sidebar" AutomationProperties.Name="Show sidebar">
-                                    <Viewbox Width="17" Height="17"><Svg Path="/Assets/Icons/new/split-horizontal.svg"/></Viewbox>
-                                </Button>
-                            </StackPanel>
-                            <TextBlock Grid.Column="1"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       FontSize="12"
-                                       Text="{Binding TitleBarText}"/>
+                            <Grid ColumnDefinitions="*,Auto,*"
+                                  ColumnSpacing="0">
+                                <StackPanel Grid.Column="0"
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Left">
+                                    <Panel Width="72"
+                                           IsVisible="{Binding IsMac}"/>
+                                    <Button x:Name="RestoreSidebarButton"
+                                            Classes="small-button"
+                                            Margin="8,0"
+                                            IsVisible="{Binding !IsSidebarOpen}"
+                                            Click="ToggleSidebar"
+                                            ToolTip.Tip="Show sidebar"
+                                            AutomationProperties.Name="Show sidebar">
+                                        <Viewbox Width="17"
+                                                 Height="17">
+                                            <Svg Path="/Assets/Icons/new/split-horizontal.svg"/>
+                                        </Viewbox>
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="12"
+                                           Text="{Binding TitleBarText}"/>
 
-                            <StackPanel Grid.Column="2"
-                                        Orientation="Horizontal"
-                                        HorizontalAlignment="Right"
-                                        IsVisible="{Binding !IsMac}">
-                                <Button Classes="title-button" Click="MinimizeWindow">
-                                    <Path Data="M 0,8 L 8,8"
-                                          Width="10"
-                                          Height="1"
-                                          Stroke="{DynamicResource TextPrimary}"
-                                          StrokeThickness="1.8"
-                                          Stretch="Fill"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
-                                </Button>
-                                <Button Classes="title-button" Click="MaximizeWindow">
+                                <StackPanel Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Right"
+                                            IsVisible="{Binding !IsMac}">
+                                    <Button Classes="title-button"
+                                            Click="MinimizeWindow">
+                                        <Path Data="M 0,8 L 8,8"
+                                              Width="10"
+                                              Height="1"
+                                              Stroke="{DynamicResource TextPrimary}"
+                                              StrokeThickness="1.8"
+                                              Stretch="Fill"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                                    </Button>
+                                    <Button Classes="title-button"
+                                            Click="MaximizeWindow">
 
-                                    <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
-                                          Width="10"
-                                          Height="10"
-                                          Stroke="{DynamicResource TextPrimary}"
-                                          StrokeThickness="1.8"
-                                          Stretch="Fill"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
+                                        <Path Data="M 0,0 L 8,0 L 8,8 L 0,8 L 0,0"
+                                              Width="10"
+                                              Height="10"
+                                              Stroke="{DynamicResource TextPrimary}"
+                                              StrokeThickness="1.8"
+                                              Stretch="Fill"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
 
-                                </Button>
-                                <Button Classes="title-button close-button" Click="CloseWindow">
+                                    </Button>
+                                    <Button Classes="title-button close-button"
+                                            Click="CloseWindow">
 
-                                    <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
-                                          Width="10"
-                                          Height="10"
-                                          Stroke="{DynamicResource TextPrimary}"
-                                          StrokeThickness="1.8"
-                                          Stretch="Fill"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
+                                        <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                                              Width="10"
+                                              Height="10"
+                                              Stroke="{DynamicResource TextPrimary}"
+                                              StrokeThickness="1.8"
+                                              Stretch="Fill"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
 
-                                </Button>
-                            </StackPanel>
+                                    </Button>
+                                </StackPanel>
                             </Grid>
                         </Border>
 
                         <!-- Content Area -->
-                        <Grid x:Name="ContentGrid" Classes="workspace-content" Grid.Row="1"
-                              Background="{DynamicResource AppBackground}" DragDrop.AllowDrop="True">
+                        <Grid x:Name="ContentGrid"
+                              Classes="workspace-content"
+                              Grid.Row="1"
+                              Background="{DynamicResource AppBackground}"
+                              DragDrop.AllowDrop="True">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="300"/>
+                                <ColumnDefinition Width="*"
+                                                  MinWidth="300"/>
                                 <ColumnDefinition Width="{Binding AgentColWidth}"
                                                   MinWidth="{Binding AgentPanelMinWidth}"/>
                             </Grid.ColumnDefinitions>
@@ -289,7 +468,8 @@
                                     Classes="agent-panel"
                                     MinWidth="200"
                                     IsVisible="{Binding IsAgentOpen}">
-                                <Grid x:Name="AgentPanelContent" SizeChanged="AgentPanelContent_OnSizeChanged">
+                                <Grid x:Name="AgentPanelContent"
+                                      SizeChanged="AgentPanelContent_OnSizeChanged">
                                     <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
                                 </Grid>
                             </Border>
@@ -332,16 +512,50 @@
                 </Border>
             </Border>
 
-            <Grid x:Name="SettingsOverlay" IsVisible="{Binding IsSettingsOpen}"
-                  ZIndex="200" KeyboardNavigation.TabNavigation="Cycle" KeyDown="SettingsOverlay_OnKeyDown">
-                <Border Background="#99000000" PointerPressed="DismissSettingsBackdrop"/>
-                <Border x:Name="SettingsSurface" Margin="32" MaxWidth="900" MaxHeight="660"
+            <Grid x:Name="SettingsOverlay"
+                  IsVisible="{Binding IsSettingsOpen}"
+                  ZIndex="200"
+                  KeyboardNavigation.TabNavigation="Cycle"
+                  KeyDown="SettingsOverlay_OnKeyDown">
+                <Border Background="#99000000"
+                        PointerPressed="DismissSettingsBackdrop"/>
+                <Border x:Name="SettingsSurface"
+                        Margin="32"
+                        MaxWidth="900"
+                        MaxHeight="660"
                         Background="{DynamicResource Secondary}"
-                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                        CornerRadius="12" ClipToBounds="True" BoxShadow="0 16 60 0 #66000000">
+                        BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        ClipToBounds="True"
+                        BoxShadow="0 16 60 0 #66000000">
                     <ContentControl x:Name="SettingsContent"
-                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"
                                     SizeChanged="SettingsContent_OnSizeChanged"/>
+                </Border>
+            </Grid>
+            <Grid x:Name="PatchOverlay"
+                  IsVisible="{Binding IsPatchOpen}"
+                  ZIndex="200"
+                  KeyboardNavigation.TabNavigation="Cycle"
+                  KeyDown="PatchOverlay_OnKeyDown">
+                <Border Background="#99000000"
+                        PointerPressed="DismissPatchBackdrop"/>
+                <Border x:Name="PatchSurface"
+                        Margin="24"
+                        MaxWidth="620"
+                        MaxHeight="500"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource Secondary}"
+                        BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        ClipToBounds="True"
+                        BoxShadow="0 16 60 0 #66000000">
+                    <ContentControl x:Name="PatchContent"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"/>
                 </Border>
             </Grid>
         </Panel>

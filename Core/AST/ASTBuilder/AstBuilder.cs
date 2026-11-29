@@ -9,9 +9,9 @@ using RevZ.Core.IR;
 
 namespace RevZ.Core.AST.ASTBuilder;
 
-public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
+public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, SymbolTable? rootSymbols = null)
 {
-    private readonly SymbolTable _rootSyms = new(null);
+    private readonly SymbolTable _rootSyms = rootSymbols ?? new(null);
     private readonly List<Node> _rootNodes = [];
 
     private FunctionNode BuildFunc(Function func)
@@ -22,6 +22,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
             var param = func.Parameters[index];
             var symbol = new Symbol(SymbolKind.FunctionParam, param.Item2, param.Item1);
             syms.Add(symbol);
+
             if (func.CallConv is { } callConv && index < callConv.Arguments.Length)
                 syms.AddAlias(callConv.Arguments[index].Name, symbol);
         }
@@ -59,7 +60,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
         var timer = Stopwatch.StartNew();
         Console.WriteLine($"[AST] Building symbols for {mod.Functions.Count} functions...");
         foreach (var func in mod.Functions)
-            _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
+            if (_rootSyms.Get(func.Name) is null)
+                _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
         var functions = mod.Functions
             .Where(func => !func.IsExternal)
@@ -76,9 +78,12 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null)
                     ? Stopwatch.StartNew()
                     : null;
                 rootNodes[index] = BuildFunc(functions[index]);
+
                 if (functionTimer != null)
                     Console.WriteLine($"[AST] Function {index + 1}/{functions.Length} '{functions[index].Name}' completed in {functionTimer.Elapsed.TotalSeconds:F3}s");
+
                 var count = Interlocked.Increment(ref completed);
+
                 if (count % 1000 == 0 || count == functions.Length)
                     Console.WriteLine($"[AST] Functions: {count}/{functions.Length} ({timer.Elapsed.TotalSeconds:F1}s)");
             });

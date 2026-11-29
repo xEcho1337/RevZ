@@ -23,6 +23,7 @@ using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
 using RevZ.Core.Elf.Parser;
 using RevZ.Core.Hex;
+using RevZ.Core.Patching;
 using RevZ.Core.Utils;
 using RevZ.Config;
 using RevZ.Theme;
@@ -36,13 +37,16 @@ public record FunctionItem(string Name, ulong Address);
 public enum NodeKind
 {
     Challenge,
+
     Section,
+
     Function
 }
 
 public enum ThemeMenuKind
 {
     Ui,
+
     Syntax
 }
 
@@ -56,7 +60,9 @@ public sealed class TreeNode : INotifyPropertyChanged
         get => _name;
         set
         {
-            if (_name == value) return;
+            if (_name == value)
+                return;
+
             _name = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
         }
@@ -78,7 +84,9 @@ public sealed class TreeNode : INotifyPropertyChanged
         get => _payload;
         set
         {
-            if (ReferenceEquals(_payload, value)) return;
+            if (ReferenceEquals(_payload, value))
+                return;
+
             _payload = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Payload)));
         }
@@ -99,17 +107,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private HexDocument? _hexDocument;
     private SettingsView? _settingsView;
     private IInputElement? _focusBeforeSettings;
+    private bool _isPatchingInstruction;
 
     public bool IsSettingsOpen
     {
         get;
         private set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSettingsOpen)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsModalOpen)));
         }
     }
+
+    public bool IsModalOpen => IsSettingsOpen || IsPatchOpen;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -123,7 +137,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             foreach (var pane in _workspacePanes)
                 pane.SetDecompilerOptions(value, TextWrapping);
@@ -137,7 +153,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             foreach (var pane in _workspacePanes)
                 pane.SetDecompilerOptions(InvertConditionals, value);
@@ -151,7 +169,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             foreach (var pane in _workspacePanes)
                 pane.SetShowInstructionBytes(value);
@@ -165,14 +185,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             foreach (var pane in _workspacePanes)
                 pane.SetIsolatedPanels(value);
+
             if (WorkspacePanesGrid is not null)
                 foreach (var divider in WorkspacePanesGrid.Children.OfType<Border>()
                              .Where(border => border.Classes.Contains("workspace-divider")))
                     divider.IsVisible = !value;
+
             AgentPanel?.Classes.Set("isolated", value);
             ContentGrid?.Classes.Set("isolated", value);
             UpdateAgentPanelClip();
@@ -190,9 +214,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         private set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkspaceLoading)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanExportBinary)));
         }
     }
 
@@ -203,7 +230,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         private set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasFileLoaded)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkSpaceOpen)));
@@ -226,9 +255,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             if (field && SidebarLayout?.ColumnDefinitions[0].ActualWidth is >= 200 and var width)
                 _savedSidebarWidth = width;
+
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSidebarOpen)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SidebarColWidth)));
@@ -242,9 +274,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             if (field)
                 _savedAgentWidth = Math.Max(200, ContentGrid?.ColumnDefinitions[1].ActualWidth ?? 250);
+
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAgentOpen)));
             FirePanelStateChanged();
@@ -284,12 +319,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _workspacePanes.Add(InitialWorkspacePane);
         InitialWorkspacePane.SplitRequested += WorkspacePane_SplitRequested;
         InitialWorkspacePane.CloseRequested += WorkspacePane_CloseRequested;
+        InitialWorkspacePane.InstructionPatchRequested += WorkspacePane_InstructionPatchRequested;
         InitialWorkspacePane.SetCanClosePane(false);
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
-        
+
         InvertConditionals = ConfigManager.CurrentConfig.EarlyReturnStyle;
         TextWrapping = ConfigManager.CurrentConfig.DecompilerTextWrapping;
         ShowInstructionBytes = ConfigManager.CurrentConfig.ShowInstructionBytes;
@@ -300,6 +336,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ThemeManager.ThemeChanged += SaveConfiguration;
         InitializeThemeMenu();
         InitializeFallbackThemeMenu();
+
         if (IsMac)
         {
             OpenBinaryMenuItem.InputGesture = new KeyGesture(Key.O, KeyModifiers.Meta);
@@ -309,6 +346,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         // Keep the native resize border on X11 while avoiding a second title bar.
+
         if (!IsMac)
             WindowDecorations = WindowDecorations.BorderOnly;
 
@@ -320,6 +358,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         DataContext = this;
         LoadRecentFiles();
+
         if (!Design.IsDesignMode)
             _ = PrintAvailableModelsAsync();
 
@@ -335,9 +374,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void FitToScreen()
     {
-        if (WindowState != WindowState.Normal) return;
+        if (WindowState != WindowState.Normal)
+            return;
+
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
-        if (screen is null) return;
+
+        if (screen is null)
+            return;
 
         var scale = screen.Scaling;
         var area = screen.WorkingArea;
@@ -390,6 +433,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (node.Kind == NodeKind.Function && node.Name == oldName)
         {
             node.Name = newName;
+
             if (node.Payload is FunctionItem item)
                 node.Payload = item with { Name = newName };
         }
@@ -464,6 +508,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void LoadThemes()
     {
         var themes = ThemeLoader.LoadAll();
+
         if (themes.Count == 0)
             themes = [new ThemeDefinition("github-dark", "GitHub Dark")];
 
@@ -487,6 +532,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         });
 
         var path = files.FirstOrDefault()?.TryGetLocalPath();
+
         if (string.IsNullOrWhiteSpace(path))
             return;
 
@@ -498,6 +544,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Themes.ReplaceAll(ThemeLoader.LoadAll());
         var theme = Themes.All.FirstOrDefault(candidate => candidate.Id == imported!.Id);
+
         if (theme is not null)
         {
             if (kind == ThemeMenuKind.Ui)
@@ -521,6 +568,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void SetTheme(string themeName, ThemeMenuKind kind)
     {
         var theme = Themes.All.FirstOrDefault(candidate => candidate.Name == themeName);
+
         if (theme is null)
             return;
 
@@ -528,6 +576,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ThemeManager.SetUiTheme(theme);
         else
             ThemeManager.SetSyntaxTheme(theme);
+
         UpdateThemeMenuChecks();
     }
 
@@ -568,6 +617,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private RecentFile AddOrPromoteRecentFile(string path, ElfParser? parser = null)
     {
         var existing = RecentFiles.FirstOrDefault(file => file.Path == path);
+
         if (existing is not null)
             RecentFiles.Remove(existing);
 
@@ -583,6 +633,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        if (HasUnexportedPatches && !_allowCloseWithPatches)
+        {
+            e.Cancel = true;
+
+            if (!_confirmingClose)
+                _ = ConfirmCloseWithPatchesAsync();
+
+            return;
+        }
+
+        ClosePatchEditor();
         SaveConfiguration();
         ThemeManager.ThemeChanged -= SaveConfiguration;
         RevZTools.FunctionChanged -= OnRevbroFunctionChanged;
@@ -627,7 +688,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.TryGetFiles() is not { } files) return;
+        if (e.DataTransfer.TryGetFiles() is not { } files)
+            return;
 
         foreach (var file in files)
         {
@@ -645,8 +707,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void FileOpen_OnClick(object? sender, EventArgs e)
     {
-        if (IsSettingsOpen)
+        if (IsModalOpen || IsWorkspaceLoading || _isExportingBinary)
             return;
+
         OpenFileAndShow(sender, new RoutedEventArgs());
     }
 
@@ -654,13 +717,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         FileOpen_OnClick(sender, e);
     }
-    
+
     private void AppSettings_OnClick(object? sender, System.EventArgs args)
         => ShowSettings();
 
     public void ShowSettings()
     {
-        if (_settingsView != null)
+        if (IsModalOpen)
             return;
 
         _focusBeforeSettings = FocusManager?.GetFocusedElement();
@@ -687,6 +750,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (!settings.AiProvidersChanged)
             return;
+
         var config = AiConfig.FromEnvironment();
         foreach (var session in ChatViewModel.Sessions)
             session.UpdateProviderConfiguration(config);
@@ -742,10 +806,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         AppSettings_OnClick(sender, e);
     }
-    
+
     private async void FileSaveAs_OnClick(object? sender, EventArgs e)
     {
-        if (IsSettingsOpen || _decompiler is not { } decompiler)
+        if (IsModalOpen || _decompiler is not { } decompiler)
             return;
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -755,6 +819,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             DefaultExtension = "c",
             FileTypeChoices = [new FilePickerFileType("C source") { Patterns = ["*.c"] }]
         });
+
         if (file == null)
             return;
 
@@ -796,7 +861,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (IsSettingsOpen || IsMac || e.KeyModifiers != KeyModifiers.Control)
+        if (IsModalOpen || IsMac || e.KeyModifiers != KeyModifiers.Control)
             return;
 
         switch (e.Key)
@@ -805,6 +870,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 FileOpen_OnClick(sender, e);
                 break;
             case Key.S:
+                ExportBinary_OnClick(sender, e);
+                break;
             case Key.E:
                 FileSaveAs_OnClick(sender, e);
                 break;
@@ -882,6 +949,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (AgentPanelContent is not { } content)
             return;
+
         content.Clip = IsolatedPanels
             ? new RectangleGeometry
             {
@@ -902,13 +970,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         newPane.SetShowInstructionBytes(ShowInstructionBytes);
         newPane.SplitRequested += WorkspacePane_SplitRequested;
         newPane.CloseRequested += WorkspacePane_CloseRequested;
+        newPane.InstructionPatchRequested += WorkspacePane_InstructionPatchRequested;
         _workspacePanes.Add(newPane);
 
         if (_decompiler is not null)
         {
             newPane.SetDecompiler(_decompiler, InvertConditionals, TextWrapping);
+
             if (_hexDocument is not null)
                 newPane.SetHexDocument(_hexDocument);
+
             if (_disassemblyItems is not null)
                 newPane.SetDisassemblyItems(_disassemblyItems);
         }
@@ -928,6 +999,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         pane.SplitRequested -= WorkspacePane_SplitRequested;
         pane.CloseRequested -= WorkspacePane_CloseRequested;
+        pane.InstructionPatchRequested -= WorkspacePane_InstructionPatchRequested;
         _workspacePanes.Remove(pane);
         RebuildWorkspacePaneLayout();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
@@ -998,7 +1070,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             var parser = new ElfParser(path);
-            var file = AddOrPromoteRecentFile(path, parser);
+            var file = new RecentFile(path, parser);
 
             await LoadWorkspaceAsync(file);
         }
@@ -1012,13 +1084,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (sender is Button { DataContext: RecentFile file })
         {
-            var promotedFile = AddOrPromoteRecentFile(file.Path, file.HasParser ? file.Parser : null);
-            await LoadWorkspaceAsync(promotedFile);
+            await LoadWorkspaceAsync(file);
         }
     }
 
     private async Task LoadWorkspaceAsync(RecentFile file)
     {
+        if (!await TryLeaveWorkspaceAsync())
+            return;
+
+        file = AddOrPromoteRecentFile(file.Path, file.HasParser ? file.Parser : null);
         IsWorkspaceLoading = true;
         TitleBarText = $"RevZ — {file.Path}";
         ShowWorkspacePanels();
@@ -1028,9 +1103,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             var decompiler = await Task.Run(() =>
             {
-                file.Parser.TraversePipeline();
+                var parser = file.ReloadParser();
+                parser.TraversePipeline();
 
-                var result = file.Parser.CreateDecompiler();
+                var result = parser.CreateDecompiler();
                 result.Run();
 
                 return result;
@@ -1041,6 +1117,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Unable to load workspace: {ex}");
+            NotifyPatchState();
             DialogUtils.ShowErrorAsync("Decompilation failed", ex.Message);
         }
         finally
@@ -1053,9 +1130,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         IsSidebarOpen = true;
     }
-    
+
     private void RenameSymbol_OnClick(object? sender, EventArgs e) => RequestRename();
+
     private void FallbackRenameSymbol_OnClick(object? sender, RoutedEventArgs e) => RequestRename();
+
     private void RequestRename()
         => Dispatcher.UIThread.Post(() =>
         {
@@ -1069,6 +1148,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var nodes = new List<TreeNode>();
         _decompiler = decompiler;
         _hexDocument = hexDocument;
+        _patchSession = new BinaryPatchSession(decompiler, hexDocument);
+        NotifyPatchState();
         RevZTools.SetDecompiler(decompiler);
         foreach (var pane in _workspacePanes)
             pane.SetDecompilerOptions(InvertConditionals, TextWrapping);
@@ -1084,6 +1165,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         for (var i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
+
             if (section.Header.Size == 0)
                 continue;
 
@@ -1145,6 +1227,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         var entryFunction = decompiler.File.FindEntryPoint();
+
         if (entryFunction is not null)
         {
             foreach (var pane in _workspacePanes)
@@ -1180,6 +1263,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (FunctionsTree == null || SymbolsFilter == null)
             return;
+
         var query = SymbolsFilter.Text?.Trim();
         FunctionsTree.ItemsSource = string.IsNullOrEmpty(query) ? _functionTreeRoots
             : _functionTreeRoots.Select(node => FilterSymbols(node, query)).OfType<TreeNode>().ToArray();
@@ -1189,10 +1273,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (node.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
             return node;
+
         var children = node.Children.Select(child => FilterSymbols(child, query)).OfType<TreeNode>().ToArray();
+
         if (children.Length == 0)
             return null;
-        var filtered = new TreeNode { Name = node.Name, Kind = node.Kind, Payload = node.Payload };
+
+        var filtered = new TreeNode
+        {
+            Name = node.Name,
+            Kind = node.Kind,
+            Payload = node.Payload
+        };
         foreach (var child in children)
             filtered.Children.Add(child);
         return filtered;
@@ -1228,10 +1320,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         for (var i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
+
             if (section.Header.Size == 0)
                 continue;
 
             var isExec = (section.Header.Flags & 0x4) != 0;
+
             if (isExec)
             {
                 displayList.Add(new CommentEntry
@@ -1319,7 +1413,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             for (var i = 0; i < count; i++)
             {
-                if (i > 0) bytes.Append(", ");
+                if (i > 0)
+                    bytes.Append(", ");
+
                 bytes.Append($"0x{data[offset + i]:X2}");
             }
 

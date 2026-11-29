@@ -50,12 +50,20 @@ public partial class HexView : UserControl
             HexTable.SelectRange(offset);
     }
 
+    public void RefreshDocument(HexDocument document)
+    {
+        CancelSearch();
+        _lastSearch = null;
+        HexTable.RefreshDocument(document);
+    }
+
     private static string FormatSize(int length)
         => length >= 1024 * 1024 ? $"{length / (1024.0 * 1024):0.##} MiB" : length >= 1024 ? $"{length / 1024.0:0.##} KiB" : $"{length} B";
 
     private void UpdateSelection()
     {
         var document = HexTable.Document;
+
         if (document is not { Length: > 0 })
         {
             SelectionStatus.Text = document is null ? "No file loaded" : "Empty file";
@@ -64,11 +72,13 @@ public partial class HexView : UserControl
                 value.Value = "—";
             return;
         }
+
         var start = HexTable.SelectionStart;
         var length = HexTable.SelectionLength;
         var section = document.SectionAt(start)?.Name ?? "Unmapped";
         var range = length == 1 ? $"0x{start:X8}" : $"0x{start:X8}–0x{start + length - 1:X8}";
         SelectionStatus.Text = $"{range} · {length:N0} B · {section}";
+
         if (InspectorPanel.IsVisible)
         {
             InspectorOffset.Text = $"@ 0x{start:X8} · entropy {document.EntropyAt(start):0.00}";
@@ -98,16 +108,20 @@ public partial class HexView : UserControl
     {
         if (e.Key != Key.Enter)
             return;
+
         e.Handled = true;
         var input = OffsetInput.Text?.Trim() ?? string.Empty;
+
         if (input.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             input = input[2..];
+
         if (!ulong.TryParse(input, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var offset) ||
             HexTable.Document is not { } document || offset >= (ulong)document.Length)
         {
             MessageLabel.Text = "Offset outside file";
             return;
         }
+
         HexTable.SelectRange((int)offset);
         HexTable.FocusTable();
         MessageLabel.Text = "Read only";
@@ -117,6 +131,7 @@ public partial class HexView : UserControl
     {
         CancelSearch();
         _lastSearch = null;
+
         if (MessageLabel is not null)
             MessageLabel.Text = "Read only";
     }
@@ -125,6 +140,7 @@ public partial class HexView : UserControl
     {
         CancelSearch();
         _lastSearch = null;
+
         if (SearchInput is not null)
             SearchInput.PlaceholderText = SearchMode.SelectedIndex == 1 ? "Find UTF-8 text…" : "Find bytes…";
     }
@@ -133,20 +149,25 @@ public partial class HexView : UserControl
     {
         if (e.Key != Key.Enter)
             return;
+
         e.Handled = true;
         await FindAsync(e.KeyModifiers.HasFlag(KeyModifiers.Shift));
     }
 
     private async void FindNext(object? sender, RoutedEventArgs e) => await FindAsync(false);
+
     private async void FindPrevious(object? sender, RoutedEventArgs e) => await FindAsync(true);
 
     private async Task FindAsync(bool backwards)
     {
         CancelSearch();
+
         if (HexTable.Document is not { } document || string.IsNullOrEmpty(SearchInput.Text))
             return;
+
         var query = SearchInput.Text;
         HexPattern pattern;
+
         if (SearchMode.SelectedIndex == 1)
             pattern = HexPattern.FromText(query);
         else if (!HexPattern.TryParse(query, out pattern))
@@ -154,6 +175,7 @@ public partial class HexView : UserControl
             MessageLabel.Text = "Use hex pairs or ?? wildcards";
             return;
         }
+
         var key = $"{SearchMode.SelectedIndex}:{query}";
         var start = _lastSearch == key
             ? HexTable.SelectionStart + (backwards ? -1 : 1)
@@ -161,17 +183,22 @@ public partial class HexView : UserControl
         var cancellation = new CancellationTokenSource();
         _searchCancellation = cancellation;
         MessageLabel.Text = "Searching…";
+
         try
         {
             var offset = await Task.Run(() => document.Find(pattern, start, backwards, cancellation.Token), cancellation.Token);
+
             if (cancellation.IsCancellationRequested || !ReferenceEquals(document, HexTable.Document))
                 return;
+
             _lastSearch = key;
+
             if (offset < 0)
             {
                 MessageLabel.Text = "No matches";
                 return;
             }
+
             HexTable.SelectRange(offset, pattern.Bytes.Length);
             MessageLabel.Text = $"Match at 0x{offset:X8}";
         }
@@ -180,6 +207,7 @@ public partial class HexView : UserControl
         {
             if (ReferenceEquals(_searchCancellation, cancellation))
                 _searchCancellation = null;
+
             cancellation.Dispose();
         }
     }
@@ -188,23 +216,29 @@ public partial class HexView : UserControl
     {
         _searchCancellation?.Cancel();
         _searchCancellation = null;
+
         if (MessageLabel?.Text == "Searching…")
             MessageLabel.Text = "Read only";
     }
 
     private async void CopyHex(object? sender, RoutedEventArgs e) => await CopyAsync(false);
+
     private async void CopyText(object? sender, RoutedEventArgs e) => await CopyAsync(true);
 
     private async Task CopyAsync(bool asText)
     {
         if (HexTable.Document is not { } document || HexTable.SelectionLength == 0)
             return;
+
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+
         if (clipboard is null)
             return;
+
         var start = HexTable.SelectionStart;
         var length = HexTable.SelectionLength;
         MessageLabel.Text = "Copying…";
+
         try
         {
             var text = await Task.Run(() => asText
@@ -223,6 +257,7 @@ public partial class HexView : UserControl
     {
         if (HexTable.Document is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
             return;
+
         try
         {
             await clipboard.SetTextAsync($"0x{HexTable.SelectionStart:X8}");
@@ -243,6 +278,7 @@ public partial class HexView : UserControl
     private async void OnViewerKeyDown(object? sender, KeyEventArgs e)
     {
         var command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+
         if (command && e.Key is Key.F or Key.G)
         {
             var input = e.Key == Key.F ? SearchInput : OffsetInput;

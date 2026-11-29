@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,6 +14,7 @@ using System.Threading.Tasks;
 using Avalonia.Svg.Skia;
 using RevZ.Core.Utils;
 using RevZ.Core;
+using RevZ.Core.Patching;
 
 namespace RevZ.Views.Panels;
 
@@ -40,17 +42,100 @@ public partial class DisassemblyView : UserControl
     private Dictionary<DisassemblyEntry, int>? _itemIndices;
     private readonly HashSet<int> _jumpTargetIndices = [];
     private const string JumpTargetClass = "jump-target";
+    private InstructionEntry? _contextInstruction;
+
+    public event EventHandler<InstructionPatchRequestedEventArgs>? PatchRequested;
 
     public DisassemblyView()
     {
         InitializeComponent();
 
         DisassemblyList.SizeChanged += (_, _) => SyncJumpGraph();
+        DisassemblyList.AddHandler(PointerPressedEvent, OnContextPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private void OnContextPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(DisassemblyList).Properties.IsRightButtonPressed)
+            return;
+
+        var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        _contextInstruction = row?.DataContext as InstructionEntry;
+
+        if (_contextInstruction is not null && row?.IsSelected == false)
+            DisassemblyList.SelectedItem = _contextInstruction;
+
+        UpdatePatchAvailability();
+    }
+
+    private void UpdatePatchAvailability()
+        => PatchInstructionMenuItem.IsEnabled = DisassemblyList.SelectedItems?.Count == 1
+            && _contextInstruction is { Instruction.Bytes.Length: > 0 }
+            && ReferenceEquals(DisassemblyList.SelectedItem, _contextInstruction);
+
+    private void PatchInstruction_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (PatchInstructionMenuItem.IsEnabled && _contextInstruction is { } entry
+            && DisassemblyList.SelectedItems?.Count == 1 && ReferenceEquals(DisassemblyList.SelectedItem, entry))
+            PatchRequested?.Invoke(this, new InstructionPatchRequestedEventArgs(entry.Instruction));
+    }
+
+    public void SelectInstruction(ulong address)
+    {
+        var entry = _pendingItems?.OfType<InstructionEntry>().FirstOrDefault(entry => entry.Address == address);
+
+        if (entry is null)
+            return;
+
+        DisassemblyList.SelectedItem = entry;
+        DisassemblyList.ScrollIntoView(entry);
+    }
+
+    public void RefreshInstructions(IEnumerable<AsmInstruction> instructions)
+    {
+        if (_pendingItems is null || _itemIndices is null)
+            return;
+
+        var replacements = instructions.GroupBy(instruction => instruction.Address)
+            .ToDictionary(group => group.Key, group => group.First());
+        var selection = DisassemblyList.SelectedItems?.OfType<InstructionEntry>()
+            .Select(entry => entry.Address).ToHashSet() ?? [];
+        var offset = _scrollViewer?.Offset;
+        _contextInstruction = null;
+        PatchInstructionMenuItem.IsEnabled = false;
+        for (var index = 0; index < _pendingItems.Count; index++)
+        {
+            if (_pendingItems[index] is not InstructionEntry old || !replacements.TryGetValue(old.Address, out var instruction))
+                continue;
+
+            var entry = new InstructionEntry
+            {
+                Address = instruction.Address,
+                Instruction = instruction,
+                Comment = instruction.Comment ?? string.Empty
+            };
+            _itemIndices.Remove(old);
+            _itemIndices[entry] = index;
+            _pendingItems[index] = entry;
+
+            if (selection.Contains(entry.Address))
+                DisassemblyList.SelectedItems?.Add(entry);
+        }
+        JumpGraph.SetItems(_pendingItems);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_scrollViewer is not null && offset.HasValue)
+                _scrollViewer.Offset = offset.Value;
+
+            SyncJumpGraph();
+        }, DispatcherPriority.Loaded);
     }
 
     public void SetItems(IEnumerable<DisassemblyEntry> items)
     {
         _pendingItems = new ObservableCollection<DisassemblyEntry>(items);
+        _contextInstruction = null;
+        PatchInstructionMenuItem.IsEnabled = false;
         UpdateInstructionBytesWidth(_pendingItems);
 
         _itemIndices = new Dictionary<DisassemblyEntry, int>(_pendingItems.Count);
@@ -67,6 +152,8 @@ public partial class DisassemblyView : UserControl
     public async Task SetItemsIncrementallyAsync(IReadOnlyList<DisassemblyEntry> items)
     {
         UpdateInstructionBytesWidth(items);
+        _contextInstruction = null;
+        PatchInstructionMenuItem.IsEnabled = false;
         _pendingItems = [];
         DisassemblyList?.ItemsSource = _pendingItems;
 
@@ -96,6 +183,7 @@ public partial class DisassemblyView : UserControl
             .Select(entry => entry.Instruction.Bytes.Length)
             .DefaultIfEmpty(0)
             .Max();
+
         if (maxByteCount == 0)
         {
             InstructionBytesWidth = 0;
@@ -150,20 +238,24 @@ public partial class DisassemblyView : UserControl
             return;
 
         var index = items.IndexOf(item);
+
         if (index < 0)
             return;
 
         var container = DisassemblyList.ContainerFromIndex(index);
+
         if (container == null)
             return;
 
         var scrollViewer = DisassemblyList.GetVisualDescendants()
             .OfType<ScrollViewer>()
             .FirstOrDefault();
+
         if (scrollViewer == null)
             return;
 
         var point = container.TranslatePoint(new Point(0, 0), DisassemblyList);
+
         if (!point.HasValue)
             return;
 
@@ -180,6 +272,7 @@ public partial class DisassemblyView : UserControl
         // space inside the panel do not leave the focus on another panel, otherwise Ctrl+C
         // would be handled by that panel instead of the disassembly list.
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+
         if (focused is Visual visual
             && (ReferenceEquals(visual, DisassemblyList) || DisassemblyList.IsVisualAncestorOf(visual)))
             return;
@@ -193,6 +286,7 @@ public partial class DisassemblyView : UserControl
                               || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
 
         // Ctrl+C on every platform, Ctrl+Insert is the traditional Linux/Unix alternative.
+
         if (!hasCopyModifier || (e.Key != Key.C && e.Key != Key.Insert))
             return;
 
@@ -200,6 +294,7 @@ public partial class DisassemblyView : UserControl
             return;
 
         var textToCopy = BuildCopyText(listBox, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+
         if (string.IsNullOrEmpty(textToCopy))
             return;
 
@@ -222,6 +317,7 @@ public partial class DisassemblyView : UserControl
             {
                 case InstructionEntry ins:
                     // only if ALT is pressed then copy the address
+
                     if (includeAddress)
                         sb.Append(ins.AddressFormatted.PadRight(12));
 
@@ -256,6 +352,7 @@ public partial class DisassemblyView : UserControl
         try
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+
             if (clipboard == null)
                 return;
 
@@ -291,7 +388,7 @@ public partial class DisassemblyView : UserControl
         if (_scrollViewer != null)
             _scrollViewer.ScrollChanged += OnScrollChanged;
     }
-    
+
     private void OnDisassemblyListDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         if (_scrollViewer is not null)
@@ -299,7 +396,7 @@ public partial class DisassemblyView : UserControl
 
         _scrollViewer = null;
     }
-    
+
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         SyncJumpGraph();
@@ -307,12 +404,14 @@ public partial class DisassemblyView : UserControl
 
     private void OnDisassemblySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        UpdatePatchAvailability();
         UpdateJumpTargetHighlights();
     }
 
     /// <summary>
     /// Highlights the rows reached by the currently selected jump instructions.
     /// </summary>
+
     private void UpdateJumpTargetHighlights()
     {
         if (JumpGraph == null || DisassemblyList == null || _itemIndices == null)
@@ -352,12 +451,14 @@ public partial class DisassemblyView : UserControl
     /// Keeps the jump graph glued to the list: the visible row closest to the middle of the
     /// viewport is used as an anchor, every other row is placed relative to it.
     /// </summary>
+
     private void SyncJumpGraph()
     {
         if (JumpGraph == null || DisassemblyList == null || _itemIndices == null)
             return;
 
         var containers = DisassemblyList.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+
         if (containers.Count == 0)
         {
             JumpGraph.ClearAnchor();
@@ -371,16 +472,23 @@ public partial class DisassemblyView : UserControl
 
         foreach (var container in containers)
         {
-            if (container.DataContext is not DisassemblyEntry entry) continue;
-            if (!_itemIndices.TryGetValue(entry, out var index)) continue;
+            if (container.DataContext is not DisassemblyEntry entry)
+                continue;
+
+            if (!_itemIndices.TryGetValue(entry, out var index))
+                continue;
 
             JumpGraph.RecordRowHeight(entry, container.Bounds.Height);
 
             var position = container.TranslatePoint(new Point(0, 0), JumpGraph);
-            if (position is not { } point) continue;
+
+            if (position is not { } point)
+                continue;
 
             var distance = Math.Abs(point.Y + container.Bounds.Height / 2 - center);
-            if (distance >= bestDistance) continue;
+
+            if (distance >= bestDistance)
+                continue;
 
             bestDistance = distance;
             bestIndex = index;

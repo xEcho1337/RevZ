@@ -15,7 +15,8 @@ public class ElfParser
 
     public ElfParser(string path)
     {
-        var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read);
+        // Keep a snapshot so saving a patch can also replace the source file.
+        var fileStream = new MemoryStream(File.ReadAllBytes(path), writable: false);
         _binaryReader = new BinaryReader(fileStream);
 
         _file = new ElfFile();
@@ -37,10 +38,10 @@ public class ElfParser
         _file.Architecture = (ElfArch)_binaryReader.ReadUInt16(); // e_machine
 
         _file.Version = _binaryReader.ReadUInt32(); // e_version
-        _file.EntryPoint = _binaryReader.ReadUInt64(); // e_entry
-        _binaryReader.ReadUInt64(); // e_phoff
+        _file.EntryPoint = _file.Is64Bit ? _binaryReader.ReadUInt64() : _binaryReader.ReadUInt32(); // e_entry
+        _binaryReader.BaseStream.Seek(_file.Is64Bit ? 8 : 4, SeekOrigin.Current); // e_phoff
 
-        _file.SectionHeaderOffset = _binaryReader.ReadUInt64(); // e_shoff
+        _file.SectionHeaderOffset = _file.Is64Bit ? _binaryReader.ReadUInt64() : _binaryReader.ReadUInt32(); // e_shoff
 
         _binaryReader.ReadUInt32(); // e_flags
         _binaryReader.ReadUInt16(); // e_ehsize

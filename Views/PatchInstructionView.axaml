@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RevZ.Views.PatchInstructionView"
+             Focusable="True">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Padding="24,20"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto"
+                  RowDefinitions="Auto,Auto"
+                  RowSpacing="8">
+                <TextBlock Text="Patch instruction"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimary}"/>
+                <Button Grid.Row="0"
+                        Grid.Column="1"
+                        Classes="small-button"
+                        Click="Cancel_Click"
+                        AutomationProperties.Name="Close patch editor"
+                        ToolTip.Tip="Close">
+                    <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                          Width="10"
+                          Height="10"
+                          Stroke="{DynamicResource TextPrimary}"
+                          StrokeThickness="1.5"
+                          Stretch="Fill"/>
+                </Button>
+                <TextBlock x:Name="LocationLabel"
+                           Grid.Row="1"
+                           Grid.Column="0"
+                           FontSize="14"
+                           FontFamily="{DynamicResource CodeFont}"
+                           Foreground="{DynamicResource TextSecondary}"/>
+            </Grid>
+        </Border>
+        <ScrollViewer Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24"
+                        Spacing="22">
+                <Grid ColumnDefinitions="90,*"
+                      RowDefinitions="Auto,Auto"
+                      RowSpacing="8">
+                    <TextBlock Text="Original"
+                               FontSize="14"
+                               Foreground="{DynamicResource TextSecondary}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="OriginalInstructionLabel"
+                               Grid.Row="0"
+                               Grid.Column="1"
+                               FontSize="16"
+                               FontFamily="{DynamicResource CodeFont}"
+                               Foreground="{DynamicResource TextPrimary}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="OriginalBytesLabel"
+                               Grid.Row="1"
+                               Grid.Column="1"
+                               FontSize="14"
+                               FontFamily="{DynamicResource CodeFont}"
+                               Foreground="{DynamicResource TextSecondary}"
+                               TextWrapping="Wrap"/>
+                </Grid>
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Assembly"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}"/>
+                    <TextBox x:Name="AssemblyInput"
+                             FontFamily="{DynamicResource CodeFont}"
+                             FontSize="16"
+                             MinHeight="42"
+                             VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Replacement instruction"
+                             TextChanged="AssemblyInput_TextChanged"/>
+                    <Grid ColumnDefinitions="*,Auto"
+                          ColumnSpacing="16">
+                        <TextBlock x:Name="EncodedBytesLabel"
+                                   FontFamily="{DynamicResource CodeFont}"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ByteCountLabel"
+                                   Grid.Column="1"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource TextSecondary}"/>
+                    </Grid>
+                    <TextBlock x:Name="ValidationLabel"
+                               IsVisible="False"
+                               FontSize="14"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Danger}"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2"
+                Padding="24,16"
+                BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="10">
+                <Button Classes="settings-action"
+                        Content="Cancel"
+                        Click="Cancel_Click"
+                        FontSize="14"
+                        Height="34"/>
+                <Button x:Name="ApplyPatchButton"
+                        Classes="settings-action"
+                        Content="Apply"
+                        IsEnabled="False"
+                        FontSize="14"
+                        Height="34"
+                        Click="ApplyPatch_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

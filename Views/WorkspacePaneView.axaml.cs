@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using RevZ.Core;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Hex;
+using RevZ.Core.Patching;
 using RevZ.Views.Panels;
 
 namespace RevZ.Views;
@@ -23,6 +24,7 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     public new event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? SplitRequested;
     public event EventHandler? CloseRequested;
+    public event EventHandler<InstructionPatchRequestedEventArgs>? InstructionPatchRequested;
 
     public bool IsDisassemblyOpen { get; private set; } = true;
     public bool IsDecompilerOpen { get; private set; } = true;
@@ -43,7 +45,12 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     private void UpdatePaneClip()
     {
         PaneContent.Clip = PaneBorder.Classes.Contains("isolated")
-            ? new RectangleGeometry { Rect = new Rect(PaneContent.Bounds.Size), RadiusX = 9, RadiusY = 9 }
+            ? new RectangleGeometry
+            {
+                Rect = new Rect(PaneContent.Bounds.Size),
+                RadiusX = 9,
+                RadiusY = 9
+            }
             : null;
     }
 
@@ -58,6 +65,7 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     {
         InitializeComponent();
         DataContext = this;
+        DisassemblyView.PatchRequested += (_, args) => InstructionPatchRequested?.Invoke(this, args);
     }
 
     public void SelectViewKind(WorkspaceViewKind view)
@@ -97,8 +105,19 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     public void SetShowInstructionBytes(bool show)
         => DisassemblyView.ShowInstructionBytes = show;
 
+    public void SelectInstruction(ulong address)
+        => DisassemblyView.SelectInstruction(address);
+
     public void RefreshFunction(string name)
         => DecompilerView.RefreshFunction(name);
+
+    public void RefreshPatchedFunctions(IEnumerable<string> names, IEnumerable<AsmInstruction> instructions, HexDocument document)
+    {
+        DisassemblyView.RefreshInstructions(instructions);
+        foreach (var name in names)
+            DecompilerView.RefreshFunction(name);
+        HexView.RefreshDocument(document);
+    }
 
     public void RenameFunction(string oldName, string newName)
         => DecompilerView.RenameFunction(oldName, newName);
@@ -145,6 +164,7 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     private void ClosePane(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
+
         if (CanClosePane)
             CloseRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -196,10 +216,12 @@ public partial class WorkspacePaneView : UserControl, INotifyPropertyChanged
     private void UpdateSelectionIndicator()
     {
         var selectedButton = GetSelectedButton();
+
         if (selectedButton is null || selectedButton.Bounds.Width <= 0)
             return;
 
         WorkspaceSelectionIndicator.Width = selectedButton.Bounds.Width;
+
         if (WorkspaceSelectionIndicator.RenderTransform is TranslateTransform transform)
             transform.X = selectedButton.Bounds.X;
     }

@@ -11,4 +11,6 @@ public class RecentFile(string path, ElfParser? parser = null)
     public string Path { get; } = path;
     public ElfParser Parser => _parser ??= new ElfParser(Path);
     public bool HasParser => _parser != null;
+
+    public ElfParser ReloadParser() => _parser = new ElfParser(Path);
 }

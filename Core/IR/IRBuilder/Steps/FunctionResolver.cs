@@ -50,6 +50,9 @@ public class FunctionResolver(List<Function> functions, ImmutableArray<CallingCo
     {
         foreach (var func in functions)
         {
+            if (func.HasSignature && func.CallConv is not null)
+                continue;
+
             var res = FindCallConv(func);
             func.CallConv = res.Item1;
 

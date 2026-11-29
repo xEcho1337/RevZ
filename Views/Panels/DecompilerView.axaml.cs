@@ -39,7 +39,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private SmartWhitespaceSectionProvider? _whitespaceProvider;
     private TextEditor? _editor;
     private Decompiler? _decompiler;
-    
+
     private InlineRenameSession? _rename;
     public event EventHandler<RenameResult>? SymbolRenamed;
     private bool _renameIsFunction;
@@ -51,11 +51,15 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
             _sources.Clear();
+
             if (SelectedTab is not null)
                 ShowFunction(SelectedTab.Name);
+
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InvertConditionals)));
         }
     }
@@ -65,10 +69,14 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
+
             field = value;
+
             if (_editor is not null)
                 _editor.WordWrap = value;
+
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextWrapping)));
         }
     }
@@ -78,7 +86,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         get;
         set
         {
-            if (field == value) return;
+            if (field == value)
+                return;
 
             field?.IsSelected = false;
             field = value;
@@ -116,6 +125,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     public TabData OpenTab(string name, TextDocument document)
     {
         var existing = Tabs.FirstOrDefault(t => t.Name == name);
+
         if (existing is not null)
         {
             SelectedTab = existing;
@@ -131,6 +141,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     public TabData OpenTab(string name, string text)
     {
         var existing = Tabs.FirstOrDefault(t => t.Name == name);
+
         if (existing is not null)
         {
             existing.Document.Text = text;
@@ -168,8 +179,21 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         _sources.Remove(name);
         var tab = Tabs.FirstOrDefault(item => item.Name == name);
+
         if (tab is not null)
+        {
+            var active = ReferenceEquals(tab, SelectedTab);
+            var caret = _editor?.CaretOffset ?? 0;
+            var offset = _editor?.TextArea.TextView.ScrollOffset ?? default;
             tab.Document.Text = BuildFunctionSource(name);
+
+            if (active && _editor is not null)
+            {
+                _editor.CaretOffset = Math.Min(caret, tab.Document.TextLength);
+                _editor.ScrollToVerticalOffset(offset.Y);
+                _editor.ScrollToHorizontalOffset(offset.X);
+            }
+        }
     }
 
     public void RenameFunction(string oldName, string newName)
@@ -177,14 +201,17 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         CommitPendingRename();
 
         MoveKey(_stackRenames, oldName, newName);
+
         if (_decompiler is not null)
         {
             MoveKey(_decompiler.StackRenames, oldName, newName);
+
             if (_decompiler.CurrentFunctionName == oldName)
                 _decompiler.CurrentFunctionName = newName;
         }
 
         var tab = Tabs.FirstOrDefault(item => item.Name == oldName);
+
         if (tab is not null)
         {
             tab.Name = newName;
@@ -208,7 +235,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private static void MoveKey<T>(IDictionary<string, T> dict, string oldKey, string newKey)
     {
-        if (!dict.TryGetValue(oldKey, out var value)) return;
+        if (!dict.TryGetValue(oldKey, out var value))
+            return;
+
         dict.Remove(oldKey);
         dict[newKey] = value;
     }
@@ -219,6 +248,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return EmptyText;
 
         var function = _decompiler.Ast.GetFunctionNode(name);
+
         if (function is null)
             return $"// No decompiled body found for {name}";
 
@@ -241,6 +271,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             };
 
             var source = builder.Build(function);
+
             if (_stackRenames.TryGetValue(name, out var renames))
             {
                 foreach (var (original, replacement) in renames)
@@ -266,13 +297,15 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void CloseTab(TabData tab)
     {
         var index = Tabs.IndexOf(tab);
-        if (index < 0) return;
+
+        if (index < 0)
+            return;
 
         Tabs.RemoveAt(index);
 
-        if (!ReferenceEquals(SelectedTab, tab)) 
+        if (!ReferenceEquals(SelectedTab, tab))
             return;
-        
+
         if (Tabs.Count > 0)
             SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
         else
@@ -282,6 +315,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void Tab_Click(object? sender, RoutedEventArgs e)
     {
         CommitPendingRename();
+
         if (sender is not Border { DataContext: TabData tab })
             return;
 
@@ -299,6 +333,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void CloseTab_Click(object? sender, RoutedEventArgs e)
     {
         CommitPendingRename();
+
         if (sender is not Button { DataContext: TabData tab })
             return;
 
@@ -313,6 +348,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         _editor = editor;
         editor.WordWrap = TextWrapping;
+
         if (_editorConfigured)
             return;
 
@@ -320,6 +356,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         var separator = DecompilerEditor.TextArea.LeftMargins
             .FirstOrDefault(x => x.GetType().Name.Equals("Line"));
+
         if (separator is Line control)
         {
             control.Stroke = Brushes.Transparent;
@@ -344,7 +381,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (SelectedTab is not null)
             editor.Document = SelectedTab.Document;
-        
+
         DecompilerEditor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         DecompilerEditor.TextArea.TextView.ScrollOffsetChanged += OnEditorScrolled;
     }
@@ -354,7 +391,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _rename?.Cancel();
         DecompilerEditor.RemoveHandler(KeyDownEvent, OnEditorKeyDown);
         DecompilerEditor.TextArea.TextView.ScrollOffsetChanged -= OnEditorScrolled;
-        if (_editor == null) return;
+
+        if (_editor == null)
+            return;
 
         _editor.TextArea.TextEntering -= TextArea_TextEntering;
         _editor.TextArea.RemoveHandler(KeyDownEvent, TextArea_KeyDown);
@@ -366,7 +405,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void TextArea_TextEntering(object? sender, TextInputEventArgs e)
     {
-        if (_editor == null || string.IsNullOrEmpty(e.Text)) return;
+        if (_editor == null || string.IsNullOrEmpty(e.Text))
+            return;
 
         if (_inlineRenameActive || _rename is not null)
             return;
@@ -379,7 +419,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         try
         {
-            if (_editor == null) return;
+            if (_editor == null)
+                return;
+
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _editor.TextArea.TextView.Redraw();
@@ -393,7 +435,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void TextArea_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (_editor == null) return;
+        if (_editor == null)
+            return;
 
         if (e.Key == Key.F2)
         {
@@ -418,7 +461,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (e.Key is not (Key.Tab or Key.Enter))
             return;
-        
+
         if (!IsPositionValidForWhitespace(_editor.Document, _editor.CaretOffset))
             e.Handled = true;
     }
@@ -432,11 +475,13 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     public void BeginRename()
     {
-        if (_rename is not null || _decompiler is null) return;
+        if (_rename is not null || _decompiler is null)
+            return;
 
         var editor = DecompilerEditor;
         var text = editor.Text;
         var offset = editor.SelectionLength > 0 ? editor.SelectionStart : editor.CaretOffset;
+
         if (CIdentifierScanner.Resolve(text, offset, IsDecompiledFunction) is not { } target)
             return;
 
@@ -472,7 +517,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private bool CanRename(RenameTarget target)
     {
-        if (_decompiler is null || SelectedTab is null) return false;
+        if (_decompiler is null || SelectedTab is null)
+            return false;
 
         if (target.IsFunction)
             return IsDecompiledFunction(target.Name);
@@ -480,6 +526,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         var name = target.Name;
         var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var renames)
                              && renames.Values.Contains(name);
+
         if (name.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack)
             return true;
 
@@ -489,28 +536,35 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void PersistRename(string oldName, string newName)
     {
-        if (_editor is null || SelectedTab is null || _decompiler is null) return;
+        if (_editor is null || SelectedTab is null || _decompiler is null)
+            return;
+
         var tabName = SelectedTab.Name;
-    
+
         var isRenamedStack = _stackRenames.TryGetValue(tabName, out var existing)
                              && existing.Values.Contains(oldName);
-    
+
         if (oldName.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack)
         {
             if (!_stackRenames.TryGetValue(tabName, out var renames))
                 _stackRenames[tabName] = renames = [];
-    
+
             var original = renames.FirstOrDefault(x => x.Value == oldName).Key;
-            if (string.IsNullOrEmpty(original)) original = oldName;
+
+            if (string.IsNullOrEmpty(original))
+                original = oldName;
+
             renames[original] = newName;
-    
+
             if (!_decompiler.StackRenames.TryGetValue(tabName, out var shared))
                 _decompiler.StackRenames[tabName] = shared = [];
+
             shared[original] = newName;
         }
         else
         {
             var function = _decompiler.Ast.GetFunctionNode(tabName);
+
             if (function is null)
             {
                 Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.");
@@ -522,16 +576,18 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             else
             {
                 var index = _decompiler.Ast.RootNodes.IndexOf(function);
-                if (index >= 0) _decompiler.Ast.RootNodes[index] = renamed;
+
+                if (index >= 0)
+                    _decompiler.Ast.RootNodes[index] = renamed;
             }
         }
-    
+
         var caret = _editor.CaretOffset;
         _sources.Remove(tabName);
         SelectedTab.Document.Text = BuildFunctionSource(tabName);
         _editor.CaretOffset = Math.Min(caret, SelectedTab.Document.TextLength);
     }
-    
+
     public void CommitPendingRename() => _rename?.CommitOrCancel();
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
@@ -548,6 +604,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         }
 
         // Prevent "InvalidOperationException: No undo group should be open" exception
+
         if (IsUndoOrRedo(e))
         {
             _rename.Cancel();
@@ -563,8 +620,12 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 break;
 
             case Key.Escape:
-                if (RenamePopup.IsOpen) RenamePopup.IsOpen = false;
-                else _rename.Cancel();
+
+                if (RenamePopup.IsOpen)
+                    RenamePopup.IsOpen = false;
+                else
+                    _rename.Cancel();
+
                 e.Handled = true;
                 break;
 
@@ -574,21 +635,24 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 break;
         }
     }
-       
+
     private static bool IsUndoOrRedo(KeyEventArgs e)
     {
         var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
         if (!e.KeyModifiers.HasFlag(modifier))
             return false;
 
         return e.Key == Key.Z || (e.Key == Key.Y && !OperatingSystem.IsMacOS());
     }
-    
+
     private void ShowSuggestions(IReadOnlyList<string> items)
     {
         SuggestionsList.ItemsSource = items;
         SuggestionsList.SelectedIndex = -1;
-        if (items.Count == 0 || _rename is null) return;
+
+        if (items.Count == 0 || _rename is null)
+            return;
 
         var textView = DecompilerEditor.TextArea.TextView;
         var location = DecompilerEditor.Document.GetLocation(_rename.PrimaryStart);
@@ -603,7 +667,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private void MoveSuggestion(int delta)
     {
         var count = SuggestionsList.ItemCount;
-        if (count == 0) return;
+
+        if (count == 0)
+            return;
 
         var i = SuggestionsList.SelectedIndex;
         SuggestionsList.SelectedIndex = i < 0 ? (delta > 0 ? 0 : count - 1) : (i + delta + count) % count;
@@ -629,34 +695,40 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         RenamePopup.IsOpen = false;
         _rename = null;
         var isFunction = _renameIsFunction;
+
         if (!result.Committed || result.OldName == result.NewName)
             return;
 
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (isFunction) PersistFunctionRename(result.OldName, result.NewName);
-            else PersistRename(result.OldName, result.NewName);
+            if (isFunction)
+                PersistFunctionRename(result.OldName, result.NewName);
+            else
+                PersistRename(result.OldName, result.NewName);
+
             SymbolRenamed?.Invoke(this, result);
         });
     }
-    
+
     private void PersistFunctionRename(string oldName, string newName)
     {
-        if (_decompiler is null) return;
+        if (_decompiler is null)
+            return;
 
         if (!_decompiler.RenameFunction(oldName, newName, out var error))
         {
             Utils.DialogUtils.ShowErrorAsync("Rename function", error);
-            RefreshAllTabs(); 
+            RefreshAllTabs();
             return;
         }
 
         RevZTools.NotifyFunctionRenamed(oldName, newName);
     }
-    
+
     private void BeginInlineRename()
     {
-        if (_editor is null || SelectedTab is null || _decompiler is null) return;
+        if (_editor is null || SelectedTab is null || _decompiler is null)
+            return;
 
         if (!TryGetIdentifier(_editor.Document.Text, _editor.CaretOffset, out var name))
         {
@@ -674,6 +746,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                              && stackRenames.ContainsValue(name);
         var isStackSlot = name.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack;
         var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
+
         if (!_inlineFunctionRename && !isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
         {
             Utils.DialogUtils.ShowErrorAsync("Rename variable", $"'{name}' is not a renameable variable.");
@@ -681,6 +754,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         }
 
         var position = _editor.CaretOffset;
+
         if (position >= _editor.Document.Text.Length || !IsIdentifierPart(_editor.Document.GetCharAt(position)))
             position--;
 
@@ -701,7 +775,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void CommitInlineRename()
     {
-        if (_editor is null || !_inlineRenameActive) return;
+        if (_editor is null || !_inlineRenameActive)
+            return;
 
         var text = _editor.Document.Text;
         var end = _inlineRenameOffset;
@@ -738,7 +813,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _inlineFunctionRename = false;
 
         _whitespaceProvider?.AllowRename = false;
-        if (_editor is null) return;
+
+        if (_editor is null)
+            return;
 
         var text = _editor.Document.Text;
         var end = _inlineRenameOffset;
@@ -764,10 +841,13 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
     private void ApplyRename(string oldName, string newName, int offset)
     {
-        if (_editor is null || SelectedTab is null || _decompiler is null) return;
+        if (_editor is null || SelectedTab is null || _decompiler is null)
+            return;
+
         var document = _editor.Document;
         var isRenamedStack = _stackRenames.TryGetValue(SelectedTab.Name, out var existing)
                              && existing.Values.Contains(oldName);
+
         if (oldName.StartsWith("stack_", StringComparison.Ordinal) || isRenamedStack)
         {
             if (ContainsIdentifierOutside(document.Text, newName, offset))
@@ -776,32 +856,44 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
                 CancelInlineRename();
                 return;
             }
+
             if (!_stackRenames.TryGetValue(SelectedTab.Name, out var renames))
                 _stackRenames[SelectedTab.Name] = renames = [];
+
             var original = renames.FirstOrDefault(x => x.Value == oldName).Key;
-            if (string.IsNullOrEmpty(original)) original = oldName;
+
+            if (string.IsNullOrEmpty(original))
+                original = oldName;
+
             renames[original] = newName;
+
             if (!_decompiler.StackRenames.TryGetValue(SelectedTab.Name, out var sharedRenames))
                 _decompiler.StackRenames[SelectedTab.Name] = sharedRenames = [];
+
             sharedRenames[original] = newName;
         }
         else
         {
             var function = _decompiler.Ast.GetFunctionNode(SelectedTab.Name);
+
             if (function is null)
             {
                 Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.");
                 CancelInlineRename();
                 return;
             }
+
             if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out var error))
             {
                 Utils.DialogUtils.ShowErrorAsync("Rename variable", error);
                 CancelInlineRename();
                 return;
             }
+
             var index = _decompiler.Ast.RootNodes.IndexOf(function);
-            if (index >= 0) _decompiler.Ast.RootNodes[index] = renamed;
+
+            if (index >= 0)
+                _decompiler.Ast.RootNodes[index] = renamed;
         }
 
         _sources.Remove(SelectedTab.Name);
@@ -813,25 +905,26 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     private static bool TryGetIdentifier(string text, int offset, out string identifier)
     {
         identifier = string.Empty;
-        
-        if (text.Length == 0) return false;
-        
+
+        if (text.Length == 0)
+            return false;
+
         var position = Math.Clamp(offset, 0, text.Length - 1);
-        
+
         if (!IsIdentifierPart(text[position]) && position > 0 && IsIdentifierPart(text[position - 1]))
             position--;
-        
+
         if (!IsIdentifierPart(text[position]))
             return false;
-        
+
         var start = position;
         while (start > 0 && IsIdentifierPart(text[start - 1]))
             start--;
-        
+
         var end = position + 1;
         while (end < text.Length && IsIdentifierPart(text[end]))
             end++;
-        
+
         identifier = text[start..end];
         return identifier.Length > 0 && (char.IsLetter(identifier[0]) || identifier[0] == '_');
     }
@@ -846,7 +939,8 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             if (IsIdentifierPart(text[i]))
             {
                 var start = i++;
-                while (i < text.Length && IsIdentifierPart(text[i])) i++;
+                while (i < text.Length && IsIdentifierPart(text[i]))
+                    i++;
                 var token = text[start..i];
                 result.Append(token == oldName ? newName : token);
             }
@@ -863,9 +957,16 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         for (var i = 0; i < text.Length;)
         {
-            if (!IsIdentifierPart(text[i])) { i++; continue; }
+            if (!IsIdentifierPart(text[i]))
+            {
+                i++;
+                continue;
+            }
+
             var start = i++;
-            while (i < text.Length && IsIdentifierPart(text[i])) i++;
+            while (i < text.Length && IsIdentifierPart(text[i]))
+                i++;
+
             if (start != excludedOffset && text[start..i] == name)
                 return true;
         }
@@ -881,16 +982,19 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             return true;
 
         var textBefore = document.GetText(line.Offset, offset - line.Offset);
+
         if (textBefore.All(c => c is ' ' or '\t'))
             return true;
 
         var textAfter = document.GetText(offset, line.EndOffset - offset);
+
         if (textAfter.All(c => c is ' ' or '\t'))
             return true;
 
         for (var i = offset - 1; i >= line.Offset; i--)
         {
             var c = document.GetCharAt(i);
+
             if (c != ' ' && c != '\t')
             {
                 return c is ';' or '{' or '}';
@@ -938,6 +1042,7 @@ public class SmartWhitespaceSectionProvider : IReadOnlySectionProvider
     public bool AllowRename { get; set; }
 
     // Do not allow edits in the decompiled source unless rename is active.
+
     public bool CanInsert(int offset) => AllowRename;
 
     public IEnumerable<ISegment> GetDeletableSegments(ISegment segment)

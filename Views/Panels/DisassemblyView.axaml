@@ -2,27 +2,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="clr-namespace:RevZ.Core"
              xmlns:panels="clr-namespace:RevZ.Views.Panels"
-             x:Class="RevZ.Views.Panels.DisassemblyView">
-    
+             x:Class="RevZ.Views.Panels.DisassemblyView"
+             FontSize="14">
+
     <UserControl.Styles>
         <Style Selector="Border.right-panel">
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource BorderSubtle}"/>
+            <Setter Property="BorderThickness"
+                    Value="0,0,1,0"/>
         </Style>
     </UserControl.Styles>
-    
+
     <Grid RowDefinitions="*">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" MinWidth="4"/>
-            <ColumnDefinition Width="*" MinWidth="100"/>
+            <ColumnDefinition Width="Auto"
+                              MinWidth="4"/>
+            <ColumnDefinition Width="*"
+                              MinWidth="100"/>
         </Grid.ColumnDefinitions>
-        <Border Grid.Column="0" MinWidth="4" Classes="right-panel">
+        <Border Grid.Column="0"
+                MinWidth="4"
+                Classes="right-panel">
             <panels:JumpGraphView x:Name="JumpGraph"/>
         </Border>
 
-        <Border Grid.Column="1" MinWidth="100">
-            <ListBox
-                x:Name="DisassemblyList"
+        <Border Grid.Column="1"
+                MinWidth="100">
+            <ListBox x:Name="DisassemblyList"
                      AttachedToVisualTree="OnDisassemblyListAttached"
                      DetachedFromVisualTree="OnDisassemblyListDetached"
                      SelectionMode="Multiple"
@@ -34,54 +41,73 @@
                      SelectionChanged="OnDisassemblySelectionChanged"
                      KeyDown="DisassemblyList_KeyDown">
 
+                <ListBox.ContextMenu>
+                    <ContextMenu Classes="application-menu">
+                        <MenuItem x:Name="PatchInstructionMenuItem"
+                                  Header="Patch instruction…"
+                                  IsEnabled="False"
+                                  Click="PatchInstruction_OnClick"/>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel Orientation="Vertical" />
+                        <VirtualizingStackPanel Orientation="Vertical"/>
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
 
                 <ListBox.Styles>
                     <Style Selector="ListBoxItem">
-                        <Setter Property="Padding" Value="15,2"/>
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Padding"
+                                Value="15,2"/>
+                        <Setter Property="HorizontalContentAlignment"
+                                Value="Stretch"/>
                     </Style>
                     <Style Selector="ListBoxItem.jump-target:not(:selected)">
-                        <Setter Property="Background" Value="{DynamicResource HighlightSubtle}"/>
+                        <Setter Property="Background"
+                                Value="{DynamicResource HighlightSubtle}"/>
                     </Style>
                     <Style Selector="ListBoxItem.jump-target:not(:selected):pointerover">
-                        <Setter Property="Background" Value="{DynamicResource Highlight}"/>
+                        <Setter Property="Background"
+                                Value="{DynamicResource Highlight}"/>
                     </Style>
                 </ListBox.Styles>
 
                 <ListBox.DataTemplates>
                     <DataTemplate DataType="core:CommentEntry">
-                        <Grid ColumnDefinitions="100,*" Margin="0,15">
+                        <Grid ColumnDefinitions="100,*"
+                              Margin="0,15">
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
                                        FontFamily="{DynamicResource CodeFont}"
                                        Foreground="{DynamicResource CodeDim}"/>
 
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal">
                                 <TextBlock Text="{Binding Value}"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource CodeComment}"
                                            FontWeight="Bold"
                                            FontSize="14"
                                            FontFamily="{DynamicResource CodeFont}"/>
-                                <TextBlock Text=":" Foreground="{DynamicResource CodeFunc}" FontFamily="{DynamicResource CodeFont}"/>
+                                <TextBlock Text=":"
+                                           Foreground="{DynamicResource CodeFunc}"
+                                           FontFamily="{DynamicResource CodeFont}"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
 
                     <DataTemplate DataType="core:FunctionEntry">
-                        <Grid ColumnDefinitions="100,*" Margin="0,15">
+                        <Grid ColumnDefinitions="100,*"
+                              Margin="0,15">
                             <TextBlock Grid.Column="0"
                                        Text="{Binding AddressFormatted}"
                                        FontFamily="{DynamicResource CodeFont}"
                                        Foreground="{DynamicResource CodeDim}"/>
 
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal">
                                 <TextBlock Text="{Binding Name}"
                                            Foreground="{DynamicResource CodeFunc}"
                                            FontWeight="Bold"
@@ -92,27 +118,33 @@
                     </DataTemplate>
 
                     <DataTemplate DataType="core:LabelEntry">
-                        <Grid ColumnDefinitions="100,*" Margin="0, 15, 0, 5">
+                        <Grid ColumnDefinitions="100,*"
+                              Margin="0, 15, 0, 5">
                             <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
                                        Text="{Binding AddressFormatted}"
                                        FontFamily="{DynamicResource CodeFont}"
                                        Foreground="{DynamicResource CodeDim}"/>
 
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,10,0,5">
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        Margin="0,10,0,5">
                                 <TextBlock Text="{Binding Name}"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource CodeAddress}"
                                            FontWeight="Bold"
                                            FontSize="14"
                                            FontFamily="{DynamicResource CodeFont}"/>
-                                <TextBlock Text=":" Foreground="{DynamicResource CodeAddress}" FontFamily="{DynamicResource CodeFont}"/>
+                                <TextBlock Text=":"
+                                           Foreground="{DynamicResource CodeAddress}"
+                                           FontFamily="{DynamicResource CodeFont}"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
 
                     <DataTemplate DataType="core:PaddingEntry">
-                        <Grid ColumnDefinitions="100,*" Margin="0, 10, 0, 5" />
+                        <Grid ColumnDefinitions="100,*"
+                              Margin="0, 10, 0, 5"/>
                     </DataTemplate>
 
                     <DataTemplate DataType="core:DataEntry">
@@ -154,7 +186,8 @@
                                           ItemsSource="{Binding Instruction.Operands}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="8"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
 
@@ -195,14 +228,15 @@
                                 <TextBlock Text="{Binding Comment}"
                                            Foreground="{DynamicResource CodeComment}"
                                            FontFamily="{DynamicResource CodeFont}"
-                                           FontStyle="Italic" Margin="5,0,0,0"/>
+                                           FontStyle="Italic"
+                                           Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
                 </ListBox.DataTemplates>
             </ListBox>
         </Border>
-        
+
         <GridSplitter Grid.Column="1"
                       HorizontalAlignment="Left"
                       Width="4"

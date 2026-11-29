@@ -26,6 +26,7 @@
 
     <ItemGroup>
         <TrimmerRootAssembly Include="RevZ" />
+        <TrimmerRootAssembly Include="Iced" />
     </ItemGroup>
 
     <ItemGroup>
@@ -53,6 +54,7 @@
         <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.0.0.2" />
         <PackageReference Include="Dock.Model.Mvvm" Version="12.0.0.2" />
         <PackageReference Include="Gee.External.Capstone" Version="2.3.0" />
+        <PackageReference Include="Iced" Version="1.22.0" />
         <PackageReference Include="MessageBox.Avalonia" Version="12.0.0" />
         <PackageReference Include="ModelContextProtocol" Version="2.3.0" />
         <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.3.0" />

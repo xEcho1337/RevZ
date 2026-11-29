@@ -11,13 +11,26 @@ var failures = new List<string>();
 var passed = 0;
 void Test(string name, Action action)
 {
-    try { action(); Console.WriteLine($"PASS: {name}"); passed++; }
-    catch (Exception error) { failures.Add(name); Console.Error.WriteLine($"FAIL: {name}: {error}"); }
+    try
+    {
+        action();
+        Console.WriteLine($"PASS: {name}");
+        passed++;
+    }
+    catch (Exception error)
+    {
+        failures.Add(name);
+        Console.Error.WriteLine($"FAIL: {name}: {error}");
+    }
 }
 void Assert(bool condition, string message)
 {
-    if (!condition) throw new InvalidOperationException(message);
+    if (!condition)
+        throw new InvalidOperationException(message);
 }
+
+InstructionPatching.Run(Test, Assert);
+IntelInstructionAssembly.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
@@ -146,24 +159,24 @@ Test("Shared continuation labels remain reachable", () =>
 });
 
 foreach (var entryIsTrue in new[] { false, true })
-foreach (var explicitGoto in new[] { false, true })
-{
-    Test($"Join after a loop is structured (entryIsTrue={entryIsTrue}, explicitGoto={explicitGoto})", () =>
+    foreach (var explicitGoto in new[] { false, true })
     {
-        var entry = Label("LOOP_ENTRY");
-        var join = Label("JOIN");
-        Node Target(Symbol label) => explicitGoto ? Go(label) : new IdentifierNode(label);
-        var enter = Block(Call("enter"), Target(entry));
-        var skip = Block(Call("skip"), Target(join));
-        var body = Block(new IfStmtNode(condition, entryIsTrue ? enter : skip, entryIsTrue ? skip : enter),
-            new LabelNode(entry), new WhileStmtNode(null, Block(Call("loop"), new BreakStmtNode())),
-            Go(join), new LabelNode(join), Call("common"), new ReturnNode(new NumberLiteral(7)));
-        var after = Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep());
-        Equivalent(body, after);
-        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
-        Assert(!source.Contains("goto ") && !source.Contains("JOIN:"), "A local join needs no goto or label.");
-    });
-}
+        Test($"Join after a loop is structured (entryIsTrue={entryIsTrue}, explicitGoto={explicitGoto})", () =>
+        {
+            var entry = Label("LOOP_ENTRY");
+            var join = Label("JOIN");
+            Node Target(Symbol label) => explicitGoto ? Go(label) : new IdentifierNode(label);
+            var enter = Block(Call("enter"), Target(entry));
+            var skip = Block(Call("skip"), Target(join));
+            var body = Block(new IfStmtNode(condition, entryIsTrue ? enter : skip, entryIsTrue ? skip : enter),
+                new LabelNode(entry), new WhileStmtNode(null, Block(Call("loop"), new BreakStmtNode())),
+                Go(join), new LabelNode(join), Call("common"), new ReturnNode(new NumberLiteral(7)));
+            var after = Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep());
+            Equivalent(body, after);
+            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+            Assert(!source.Contains("goto ") && !source.Contains("JOIN:"), "A local join needs no goto or label.");
+        });
+    }
 
 Test("Join structuring preserves an externally referenced entry", () =>
 {
@@ -193,7 +206,13 @@ var mainBytes = Convert.FromHexString(
     "B800000000E86FFFFFFFB800000000E883FFFFFFB800000000C9C3");
 FunctionNode FixtureMain()
 {
-    var file = new ElfFile { Path = "main-control-flow-fixture", Is64Bit = true, IsLittleEndian = true, Architecture = ElfArch.x64 };
+    var file = new ElfFile
+    {
+        Path = "main-control-flow-fixture",
+        Is64Bit = true,
+        IsLittleEndian = true,
+        Architecture = ElfArch.x64
+    };
     var text = new byte[0x1F0E - 0x1A0D];
     mainBytes.CopyTo(text, 0x1EA8 - 0x1A0D);
     new byte[] { 0x48, 0x8B, 0x07, 0xC3 }.CopyTo(text, 0);
@@ -201,7 +220,13 @@ FunctionNode FixtureMain()
     text[0x1E6C - 0x1A0D] = 0xC3;
     text[0x1E8A - 0x1A0D] = 0xC3;
     file.Sections.Add(new ElfSection(new ElfSectionHeader(), "", []));
-    file.Sections.Add(new ElfSection(new ElfSectionHeader { Address = 0x1A0D, Size = (ulong)text.Length, Flags = 6, Type = 1 }, ".text", text));
+    file.Sections.Add(new ElfSection(new ElfSectionHeader
+    {
+        Address = 0x1A0D,
+        Size = (ulong)text.Length,
+        Flags = 6,
+        Type = 1
+    }, ".text", text));
     file.SectionHeaders.AddRange(file.Sections.Select(section => section.Header));
     file.SetFunctions([
         new("func0x1A0D", 0x1A0D, 1, 4), new("func0x1BE7", 0x1BE7, 1, 4),
@@ -211,7 +236,10 @@ FunctionNode FixtureMain()
     foreach (var function in file.Functions)
         file.Symbols.Add(new ElfSymbol(function.Name, new ElfSymbolEntry
         {
-            Section = 1, Address = function.Address, Size = function.Size, Info = 0x12
+            Section = 1,
+            Address = function.Address,
+            Size = function.Size,
+            Info = 0x12
         }));
     var decompiler = new Decompiler(file);
     decompiler.Run();
@@ -222,21 +250,31 @@ var main = FixtureMain();
 Test("Assembly-to-AST main preserves call traces and low-byte test", () =>
 {
     foreach (var argc in new[] { 0, 1, 2, 3 })
-    foreach (var result in new[] { 0, 1, 2, 0x7F, 0x80, 0xFF, 0x100, 0x101, 0xFF00, 0xFFFF })
-    foreach (var noReturn in new string?[] { null, "func0x1E8A", "func0x1E6C" })
-    {
-        var expected = new List<string> { "func0x1A0D" };
-        if (argc <= 1) expected.Add("func0x1E8A");
-        expected.Add("func0x1BE7");
-        if ((byte)result != 0) expected.Add("func0x1E6C");
-        expected.Add("func0x1E8A");
-        if (noReturn is not null && expected.IndexOf(noReturn) is var stop && stop >= 0)
-            expected = expected.Take(stop + 1).ToList();
-        var execution = new AstExecution(main.Body, argc, result, noReturn);
-        Assert(execution.Calls.SequenceEqual(expected), $"argc={argc}, result={result}, noreturn={noReturn}: [{string.Join(",", execution.Calls)}], expected [{string.Join(",", expected)}]");
-        Assert(execution.ValidationArguments.All(argument => argument == 0x9000), "Validator must receive argv[1].");
-        if (noReturn is null) Assert(execution.ReturnValue == 0, "Expected return 0.");
-    }
+        foreach (var result in new[] { 0, 1, 2, 0x7F, 0x80, 0xFF, 0x100, 0x101, 0xFF00, 0xFFFF })
+            foreach (var noReturn in new string?[] { null, "func0x1E8A", "func0x1E6C" })
+            {
+                var expected = new List<string> { "func0x1A0D" };
+
+                if (argc <= 1)
+                    expected.Add("func0x1E8A");
+
+                expected.Add("func0x1BE7");
+
+                if ((byte)result != 0)
+                    expected.Add("func0x1E6C");
+
+                expected.Add("func0x1E8A");
+
+                if (noReturn is not null && expected.IndexOf(noReturn) is var stop && stop >= 0)
+                    expected = expected.Take(stop + 1).ToList();
+
+                var execution = new AstExecution(main.Body, argc, result, noReturn);
+                Assert(execution.Calls.SequenceEqual(expected), $"argc={argc}, result={result}, noreturn={noReturn}: [{string.Join(",", execution.Calls)}], expected [{string.Join(",", expected)}]");
+                Assert(execution.ValidationArguments.All(argument => argument == 0x9000), "Validator must receive argv[1].");
+
+                if (noReturn is null)
+                    Assert(execution.ReturnValue == 0, "Expected return 0.");
+            }
 });
 Test("Assembly-to-source main has sequential optional calls", () =>
 {
@@ -250,14 +288,30 @@ Test("Assembly-to-source main has sequential optional calls", () =>
 FunctionNode FixtureFunction(string name, string hex)
 {
     var bytes = Convert.FromHexString(hex);
-    var file = new ElfFile { Path = name, Is64Bit = true, IsLittleEndian = true, Architecture = ElfArch.x64 };
+    var file = new ElfFile
+    {
+        Path = name,
+        Is64Bit = true,
+        IsLittleEndian = true,
+        Architecture = ElfArch.x64
+    };
     file.Sections.Add(new ElfSection(new ElfSectionHeader(), "", []));
     file.Sections.Add(new ElfSection(new ElfSectionHeader
-        { Address = 0x401010, Size = (ulong)bytes.Length, Flags = 6, Type = 1 }, ".text", bytes));
+    {
+        Address = 0x401010,
+        Size = (ulong)bytes.Length,
+        Flags = 6,
+        Type = 1
+    }, ".text", bytes));
     file.SectionHeaders.AddRange(file.Sections.Select(section => section.Header));
     file.SetFunctions([new(name, 0x401010, 1, (ulong)bytes.Length)]);
     file.Symbols.Add(new ElfSymbol(name, new ElfSymbolEntry
-        { Section = 1, Address = 0x401010, Size = (ulong)bytes.Length, Info = 0x12 }));
+    {
+        Section = 1,
+        Address = 0x401010,
+        Size = (ulong)bytes.Length,
+        Info = 0x12
+    }));
     var decompiler = new Decompiler(file);
     decompiler.Run();
     return decompiler.Ast.GetFunctionNode(name)!;
@@ -267,16 +321,16 @@ Test("String scan preserves its counter, syscall and error result", () =>
 {
     var scan = FixtureFunction("out", "4889FE803F00741DBA000000004883C201803C160075F6B80100000089C70F0548C1E83FC3BA00000000EBEB");
     foreach (var length in new[] { 0, 1, 2, 7, 64 })
-    foreach (var result in new long[] { 0, 1, 64, -1, -9 })
-    {
-        var memory = Enumerable.Range(0, length + 1)
-            .ToDictionary(index => 0x9000L + index, index => index == length ? 0L : 65L);
-        var execution = new AstExecution(scan.Body, 0x9000, memory: memory, syscallResult: result);
-        Assert(execution.Syscalls.Count == 1, $"Length {length}: expected exactly one syscall.");
-        Assert(execution.Syscalls[0].SequenceEqual(new long[] { 1, 1, 0x9000, length }),
-            $"Length {length}: incorrect write arguments [{string.Join(",", execution.Syscalls[0])}].");
-        Assert(execution.ReturnValue == (result < 0 ? 1 : 0), "Return must depend on the syscall result.");
-    }
+        foreach (var result in new long[] { 0, 1, 64, -1, -9 })
+        {
+            var memory = Enumerable.Range(0, length + 1)
+                .ToDictionary(index => 0x9000L + index, index => index == length ? 0L : 65L);
+            var execution = new AstExecution(scan.Body, 0x9000, memory: memory, syscallResult: result);
+            Assert(execution.Syscalls.Count == 1, $"Length {length}: expected exactly one syscall.");
+            Assert(execution.Syscalls[0].SequenceEqual(new long[] { 1, 1, 0x9000, length }),
+                $"Length {length}: incorrect write arguments [{string.Join(",", execution.Syscalls[0])}].");
+            Assert(execution.ReturnValue == (result < 0 ? 1 : 0), "Return must depend on the syscall result.");
+        }
     var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
     Console.WriteLine(source);
     Assert(!source.Contains("loop_ptr"), "The scan must not invent a pointer recurrence.");
@@ -290,15 +344,20 @@ Test("Self loop with a fixed address stays fixed", () =>
     var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
     Assert(!source.Contains("loop_ptr"), "Address arithmetic must not become pointer induction.");
     var keepsPolling = false;
+
     try
     {
         _ = new AstExecution(scan.Body, 0x9000, memory: new Dictionary<long, long>
-            { [0x9001] = 1, [0x9002] = 0 });
+        {
+            [0x9001] = 1,
+            [0x9002] = 0
+        });
     }
     catch (InvalidOperationException error) when (error.Message == "Test AST did not terminate.")
     {
         keepsPolling = true;
     }
+
     Assert(keepsPolling, "A fixed nonzero address must not turn into a terminating pointer walk.");
 });
 
@@ -333,7 +392,10 @@ foreach (var withPreheader in new[] { false, true })
             "An unconditional backedge must become an infinite while.");
         var execution = new AstExecution(repeat.Body, callLimit: 6);
         var expected = Enumerable.Repeat(39L, 6).ToArray();
-        if (withPreheader) expected[0] = 110;
+
+        if (withPreheader)
+            expected[0] = 110;
+
         Assert(execution.Syscalls.Select(call => call[0]).SequenceEqual(expected),
             "The preheader must run once and the loop call must run on every iteration.");
     });
