@@ -62,6 +62,10 @@ public sealed class CurrentConfig
     public string DecompilerTheme { get; set; } = "github-dark";
     public string FunctionNaming { get; set; } = "revz"; // accepted: ghidra, ida, revz
     public bool DecompileOnDemand { get; set; }
+    public bool PetEnabled { get; set; }
+    public string SelectedPetId { get; set; } = "kirby";
+    public double PetPositionX { get; set; } = 0.9;
+    public double PetPositionY { get; set; } = 0.8;
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
     public bool SidebarOpen { get; set; } = true;

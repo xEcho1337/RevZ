@@ -5,6 +5,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RevZ.Config;
 using RevZ.Core.AI;
+using RevZ.Core.Pets;
 using RevZ.Theme;
 
 namespace RevZ.ViewModels.Settings;
@@ -24,6 +25,9 @@ public partial class SettingsViewModel : ObservableObject
     public event Action<bool>? TextWrappingChanged;
     public event Action<bool>? IsolatedPanelsChanged;
     public event Action<bool>? ShowInstructionBytesChanged;
+    public event Action<bool>? PetEnabledChanged;
+    public event Action<PetDefinition?>? SelectedPetChanged;
+    public IReadOnlyList<PetDefinition> AvailablePets => PetCatalog.All;
     public event Action? FunctionNamingChanged;
 
     /// <summary>Raised after a theme is imported, so menus can be rebuilt.</summary>
@@ -54,6 +58,12 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _decompileOnDemand = ConfigManager.CurrentConfig.DecompileOnDemand;
+
+    [ObservableProperty]
+    private bool _petEnabled = ConfigManager.CurrentConfig.PetEnabled;
+
+    [ObservableProperty]
+    private PetDefinition? _selectedPet = PetCatalog.Find(ConfigManager.CurrentConfig.SelectedPetId);
 
     [ObservableProperty]
     private bool _isAppearanceSelected = true;
@@ -193,6 +203,23 @@ public partial class SettingsViewModel : ObservableObject
     {
         ConfigManager.CurrentConfig.DecompileOnDemand = value;
         ConfigManager.Save(ConfigManager.CurrentConfig);
+    }
+
+    partial void OnPetEnabledChanged(bool value)
+    {
+        ConfigManager.CurrentConfig.PetEnabled = value;
+        ConfigManager.Save(ConfigManager.CurrentConfig);
+        PetEnabledChanged?.Invoke(value);
+    }
+
+    partial void OnSelectedPetChanged(PetDefinition? value)
+    {
+        if (value is null)
+            return;
+
+        ConfigManager.CurrentConfig.SelectedPetId = value.Id;
+        ConfigManager.Save(ConfigManager.CurrentConfig);
+        SelectedPetChanged?.Invoke(value);
     }
 
     private void LoadProviders()

@@ -3,6 +3,7 @@
         xmlns:views="using:RevZ.Views"
         xmlns:utils="using:RevZ.Core.Utils"
         xmlns:panels="clr-namespace:RevZ.Views.Panels"
+        xmlns:controls="using:RevZ.Views.Controls"
         x:Class="RevZ.Views.MainWindow"
         x:Name="Root"
         x:DataType="views:MainWindow"
@@ -475,6 +476,11 @@
                     </Grid>
                 </Grid>
             </DockPanel>
+
+            <controls:PetOverlay x:Name="PetOverlay"
+                                 IsVisible="False"
+                                 IsHitTestVisible="{Binding !IsModalOpen}"
+                                 ZIndex="100"/>
 
             <!-- Decompiling progress overlay -->
             <Border ZIndex="150"

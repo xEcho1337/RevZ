@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:panels="using:RevZ.Views.Panels"
+             xmlns:pets="using:RevZ.Core.Pets"
+             xmlns:controls="using:RevZ.Views.Controls"
+             x:Class="RevZ.Views.Panels.PetCardSelector"
+             x:DataType="panels:PetCardSelector"
+             x:Name="Root">
+    <ListBox Classes="pet-cards"
+             SelectionMode="Single"
+             ItemsSource="{Binding ItemsSource, ElementName=Root}"
+             SelectedItem="{Binding SelectedItem, ElementName=Root, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+            <DataTemplate DataType="pets:PetDefinition">
+                <StackPanel Spacing="7">
+                    <Border Background="{DynamicResource AppBackground}"
+                            CornerRadius="4"
+                            Height="72">
+                        <controls:AnimatedPetImage AssetPath="{Binding AssetPath}"
+                                                   Width="64"
+                                                   Height="64"/>
+                    </Border>
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

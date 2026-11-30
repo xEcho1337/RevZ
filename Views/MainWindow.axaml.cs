@@ -319,6 +319,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        PetOverlay.IsVisible = ConfigManager.CurrentConfig.PetEnabled;
         _workspacePanes.Add(InitialWorkspacePane);
         InitialWorkspacePane.SplitRequested += WorkspacePane_SplitRequested;
         InitialWorkspacePane.CloseRequested += WorkspacePane_CloseRequested;
@@ -723,6 +724,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         settingsViewModel.IsolatedPanelsChanged += value => IsolatedPanels = value;
         settingsViewModel.ShowInstructionBytesChanged += value => ShowInstructionBytes = value;
         settingsViewModel.ThemesChanged += RefreshThemeMenus;
+        settingsViewModel.PetEnabledChanged += value => PetOverlay.IsVisible = value;
+        settingsViewModel.SelectedPetChanged += PetOverlay.SetPet;
         _settingsViewModel = settingsViewModel;
         _settingsView = new SettingsView(settingsViewModel);
         SettingsContent.Content = _settingsView;
