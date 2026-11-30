@@ -106,6 +106,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
     {
         InitializeComponent();
         DataContext = this;
+        AddHandler(KeyDownEvent, OnDecompilerKeyDown, RoutingStrategies.Tunnel);
     }
 
     public void SetDecompiler(Decompiler decompiler)
@@ -326,7 +327,30 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (Tabs.Count > 0)
             SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
         else
+        {
+            SelectedTab = null;
             _editor?.Text = EmptyText;
+        }
+
+        if (_decompiler is not null)
+            _decompiler.CurrentFunctionName = SelectedTab?.Name;
+    }
+
+    private void OnDecompilerKeyDown(object? sender, KeyEventArgs e)
+    {
+        var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
+        if (e.Key != Key.W || e.KeyModifiers != modifier)
+            return;
+
+        e.Handled = true;
+        CommitPendingRename();
+
+        if (SelectedTab is { } tab)
+        {
+            CloseTab(tab);
+            _editor?.TextArea.Focus();
+        }
     }
 
     private void Tab_Click(object? sender, RoutedEventArgs e)
