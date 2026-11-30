@@ -241,7 +241,6 @@
                                                             <TextBox Grid.Column="1"
                                                                      Text="{Binding CustomAnswer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                      PlaceholderText="Type your own answer (optional)"
-                                                                     Classes="chat-input"
                                                                      VerticalContentAlignment="Center"
                                                                      TextWrapping="Wrap"
                                                                      AcceptsReturn="True"
@@ -251,7 +250,6 @@
                                                         <TextBox IsVisible="{Binding ShowStandaloneInput}"
                                                                  Text="{Binding CustomAnswer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                  PlaceholderText="Type your own answer (optional)"
-                                                                 Classes="chat-input"
                                                                  TextWrapping="Wrap"
                                                                  Margin="0,0,0,5"
                                                                  AcceptsReturn="True"
@@ -297,7 +295,7 @@
                                                       StrokeDashOffset="0"/>
                                             </Canvas>
                                         </Viewbox>
-                                        <TextBlock Text="Working"
+                                        <TextBlock Text="{Binding Text}"
                                                    Foreground="{DynamicResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>

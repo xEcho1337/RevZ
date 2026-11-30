@@ -35,21 +35,21 @@ public partial class ChatSessionViewModel : ObservableObject
     public bool HasMessages => Messages.Count > 0;
     public bool NoMessagesShown => !HasMessages;
 
-    private ThinkChatMessage _thinkingMessage = new()
+    private readonly ThinkChatMessage _thinkingMessage = new()
     {
-        Text = "Thinking",
+        Text = "Working",
         Timestamp = DateTime.Now
     };
-    private bool _isProcessing;
+
     private CancellationTokenSource? _responseCancellation;
     private QuestionChatMessage? _pendingQuestion;
 
     public bool IsProcessing
     {
-        get => _isProcessing;
+        get;
         private set
         {
-            if (!SetProperty(ref _isProcessing, value))
+            if (!SetProperty(ref field, value))
                 return;
 
             SendCommand.NotifyCanExecuteChanged();
@@ -213,6 +213,7 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             if (ReferenceEquals(_responseCancellation, cancellation))
                 _responseCancellation = null;
+            
             IsProcessing = false;
         }
     }
@@ -225,16 +226,20 @@ public partial class ChatSessionViewModel : ObservableObject
     partial void OnSelectedModelChanged(string? value)
     {
         Client.Model = value ?? string.Empty;
+        
         if (!ReasoningEffortOptions.Contains(SelectedReasoningEffort))
             SelectedReasoningEffort = ReasoningEfforts.Default;
+        
         OnPropertyChanged(nameof(ReasoningEffortOptions));
     }
 
     public void UpdateProviderConfiguration(AiConfig config)
     {
         Client.UpdateConfiguration(config);
+        
         if (!ReasoningEffortOptions.Contains(SelectedReasoningEffort))
             SelectedReasoningEffort = ReasoningEfforts.Default;
+        
         OnPropertyChanged(nameof(ReasoningEffortOptions));
     }
 
@@ -310,8 +315,10 @@ public sealed class QuestionChatMessage : ChatMessage
             request.Questions.Select(question => new QuestionPromptViewModel(question)));
         _completion = completion;
         _cancelExecution = cancelExecution;
+        
         foreach (var question in Questions)
             question.Changed += OnQuestionChanged;
+        
         SubmitCommand = new RelayCommand(Submit, () => !IsAnswered && Questions.All(question => question.IsValid));
         CancelCommand = new RelayCommand(Cancel, () => !IsAnswered);
     }
@@ -372,8 +379,6 @@ public sealed class QuestionChatMessage : ChatMessage
 public sealed class QuestionPromptViewModel : ObservableObject
 {
     private readonly AiQuestion _question;
-    private AiQuestionOption? _selectedOption;
-    private string _customAnswer = string.Empty;
 
     public QuestionPromptViewModel(AiQuestion question)
     {
@@ -389,7 +394,6 @@ public sealed class QuestionPromptViewModel : ObservableObject
     public string Header => _question.Header;
     public string Question => _question.Question;
     public bool IsMultiple => _question.Multiple;
-    public bool IsRequired => _question.Required;
     public bool ShowOptions => Options.Count > 0;
     public bool ShowSingleOptions => ShowOptions && !IsMultiple;
     public bool ShowCustomOption => _question.Custom && Options.Count > 0;
@@ -397,7 +401,6 @@ public sealed class QuestionPromptViewModel : ObservableObject
     public bool ShowCustomRadio => _question.Custom && Options.Count > 0 && !IsMultiple;
     public bool ShowCustomCheckBox => _question.Custom && Options.Count > 0 && IsMultiple;
     public string CustomGroupName => $"question_{_question.Key}";
-    public string? Placeholder => _question.Placeholder;
     public ObservableCollection<QuestionOptionViewModel> Options { get; }
 
     public bool IsCustomSelected
@@ -412,27 +415,27 @@ public sealed class QuestionPromptViewModel : ObservableObject
 
     public AiQuestionOption? SelectedOption
     {
-        get => _selectedOption;
+        get;
         set
         {
-            if (SetProperty(ref _selectedOption, value))
+            if (SetProperty(ref field, value))
                 Changed?.Invoke();
         }
     }
 
     public string CustomAnswer
     {
-        get => _customAnswer;
+        get;
         set
         {
-            if (SetProperty(ref _customAnswer, value))
+            if (SetProperty(ref field, value))
             {
                 if (Options.Count > 0 && !IsCustomSelected && !string.IsNullOrWhiteSpace(value))
                     IsCustomSelected = true;
                 Changed?.Invoke();
             }
         }
-    }
+    } = string.Empty;
 
     public bool IsValid => !_question.Required || Value is not null;
 
@@ -463,31 +466,21 @@ public sealed class QuestionPromptViewModel : ObservableObject
     private void OnOptionChanged() => Changed?.Invoke();
 }
 
-public sealed class QuestionOptionViewModel : ObservableObject
+public sealed class QuestionOptionViewModel(AiQuestionOption option, string groupName) : ObservableObject
 {
-    private bool _isSelected;
-
-    public QuestionOptionViewModel(AiQuestionOption option, string groupName)
-    {
-        Value = option.Value;
-        Label = option.Label;
-        Description = option.Description;
-        GroupName = groupName;
-    }
-
     public event Action? Changed;
-    public string Value { get; }
-    public string Label { get; }
-    public string? Description { get; }
-    public string GroupName { get; }
+    public string Value { get; } = option.Value;
+    public string Label { get; } = option.Label;
+    public string? Description { get; } = option.Description;
+    public string GroupName { get; } = groupName;
     public string Display => string.IsNullOrWhiteSpace(Description) ? Label : $"{Label} — {Description}";
 
     public bool IsSelected
     {
-        get => _isSelected;
+        get;
         set
         {
-            if (SetProperty(ref _isSelected, value))
+            if (SetProperty(ref field, value))
                 Changed?.Invoke();
         }
     }

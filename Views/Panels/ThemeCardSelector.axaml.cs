@@ -15,7 +15,6 @@ public partial class ThemeCardSelector : OptionSelector
     public static readonly StyledProperty<bool> UseSyntaxPreviewProperty =
         AvaloniaProperty.Register<ThemeCardSelector, bool>(nameof(UseSyntaxPreview));
 
-    /// <summary>Raised when the "Upload your own" card is clicked.</summary>
     public static readonly RoutedEvent<RoutedEventArgs> UploadRequestedEvent =
         RoutedEvent.Register<ThemeCardSelector, RoutedEventArgs>(nameof(UploadRequested), RoutingStrategies.Bubble);
 
@@ -95,41 +94,29 @@ public partial class ThemeCardSelector : OptionSelector
     }
 }
 
-/// <summary>Placeholder card that opens the theme import flow.</summary>
 public sealed class UploadThemeCardItem(double previewHeight)
 {
     public double PreviewHeight { get; } = previewHeight;
 }
 
-public abstract class ThemeCardItem : INotifyPropertyChanged
+public abstract class ThemeCardItem(ThemeDefinition theme) : INotifyPropertyChanged
 {
-    private bool _isSelected;
-
-    protected ThemeCardItem(ThemeDefinition theme)
-    {
-        Theme = theme;
-        CardBackground = Brush.Parse(theme.Colors.Surface);
-        NormalBorder = Brush.Parse(theme.Colors.Border);
-        Accent = Brush.Parse(theme.Colors.Accent);
-        Label = Brush.Parse(theme.Colors.TextPrimary);
-    }
-
-    public ThemeDefinition Theme { get; }
+    public ThemeDefinition Theme { get; } = theme;
     public string Name => Theme.Name;
-    public IBrush CardBackground { get; }
-    public IBrush NormalBorder { get; }
-    public IBrush Accent { get; }
-    public IBrush Label { get; }
+    public IBrush CardBackground { get; } = Brush.Parse(theme.Colors.Surface);
+    public IBrush NormalBorder { get; } = Brush.Parse(theme.Colors.Border);
+    public IBrush Accent { get; } = Brush.Parse(theme.Colors.Accent);
+    public IBrush Label { get; } = Brush.Parse(theme.Colors.TextPrimary);
 
     public bool IsSelected
     {
-        get => _isSelected;
+        get;
         set
         {
-            if (_isSelected == value)
+            if (field == value)
                 return;
 
-            _isSelected = value;
+            field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderBrush)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderThickness)));
