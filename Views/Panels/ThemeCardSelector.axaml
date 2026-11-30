@@ -3,65 +3,6 @@
              xmlns:panels="clr-namespace:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.ThemeCardSelector"
              x:DataType="panels:ThemeCardSelector">
-    <UserControl.Styles>
-        <Style Selector="Button.theme-card">
-            <Setter Property="Background"
-                    Value="Transparent"/>
-            <Setter Property="BorderThickness"
-                    Value="0"/>
-            <Setter Property="Padding"
-                    Value="0"/>
-            <Setter Property="CornerRadius"
-                    Value="8"/>
-            <Setter Property="HorizontalContentAlignment"
-                    Value="Stretch"/>
-            <Setter Property="Cursor"
-                    Value="Hand"/>
-        </Style>
-        <Style Selector="Button.theme-card:pointerover /template/ ContentPresenter">
-            <Setter Property="Background"
-                    Value="{DynamicResource SurfaceHover}"/>
-        </Style>
-        <Style Selector="Button.theme-card:pressed /template/ ContentPresenter">
-            <Setter Property="Background"
-                    Value="{DynamicResource SurfacePressed}"/>
-        </Style>
-        <Style Selector="TextBlock.syntax-token">
-            <Setter Property="FontSize"
-                    Value="8"/>
-            <Setter Property="FontFamily"
-                    Value="{DynamicResource CodeFont}"/>
-            <Setter Property="VerticalAlignment"
-                    Value="Center"/>
-        </Style>
-
-        <!-- "Upload your own" card -->
-        <Style Selector="Button.upload-card Rectangle.upload-outline">
-            <Setter Property="Stroke"
-                    Value="{DynamicResource BorderSubtle}"/>
-        </Style>
-        <Style Selector="Button.upload-card:pointerover Rectangle.upload-outline">
-            <Setter Property="Stroke"
-                    Value="{DynamicResource Accent}"/>
-        </Style>
-        <Style Selector="Button.upload-card Path.upload-plus">
-            <Setter Property="Stroke"
-                    Value="{DynamicResource TextMuted}"/>
-        </Style>
-        <Style Selector="Button.upload-card:pointerover Path.upload-plus">
-            <Setter Property="Stroke"
-                    Value="{DynamicResource Accent}"/>
-        </Style>
-        <Style Selector="Button.upload-card TextBlock.upload-label">
-            <Setter Property="Foreground"
-                    Value="{DynamicResource TextSecondary}"/>
-        </Style>
-        <Style Selector="Button.upload-card:pointerover TextBlock.upload-label">
-            <Setter Property="Foreground"
-                    Value="{DynamicResource TextPrimary}"/>
-        </Style>
-    </UserControl.Styles>
-
     <ItemsControl x:Name="CardsControl">
         <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -80,7 +21,7 @@
                             BorderBrush="{Binding BorderBrush}"
                             BorderThickness="{Binding BorderThickness}"
                             CornerRadius="8"
-                            Padding="8">
+                            Padding="{Binding ContentPadding}">
                         <StackPanel Spacing="7">
                             <!-- Mini window: outline, sidebar divider and top bar use the theme border color. -->
                             <Border Height="52"
@@ -163,16 +104,13 @@
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
-                                <Path Grid.Column="1"
-                                      IsVisible="{Binding CheckVisible}"
-                                      Data="M 0,4 L 3,7 L 8,0"
-                                      Stroke="{Binding Accent}"
-                                      StrokeThickness="2"
-                                      StrokeLineCap="Round"
-                                      Width="10"
-                                      Height="8"
-                                      Stretch="Uniform"
-                                      VerticalAlignment="Center"/>
+                                <Svg Grid.Column="1"
+                                     IsVisible="{Binding CheckVisible}"
+                                     Path="/Assets/Icons/new/checkmark.svg"
+                                     CurrentColor="{ReflectionBinding Accent.Color}"
+                                     Width="14"
+                                     Height="14"
+                                     VerticalAlignment="Center"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -190,7 +128,7 @@
                             BorderBrush="{Binding BorderBrush}"
                             BorderThickness="{Binding BorderThickness}"
                             CornerRadius="8"
-                            Padding="8">
+                            Padding="{Binding ContentPadding}">
                         <StackPanel Spacing="7">
                             <Border Height="60"
                                     CornerRadius="4"
@@ -271,16 +209,13 @@
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
-                                <Path Grid.Column="1"
-                                      IsVisible="{Binding CheckVisible}"
-                                      Data="M 0,4 L 3,7 L 8,0"
-                                      Stroke="{Binding Accent}"
-                                      StrokeThickness="2"
-                                      StrokeLineCap="Round"
-                                      Width="10"
-                                      Height="8"
-                                      Stretch="Uniform"
-                                      VerticalAlignment="Center"/>
+                                <Svg Grid.Column="1"
+                                     IsVisible="{Binding CheckVisible}"
+                                     Path="/Assets/Icons/new/checkmark.svg"
+                                     CurrentColor="{ReflectionBinding Accent.Color}"
+                                     Width="14"
+                                     Height="14"
+                                     VerticalAlignment="Center"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -306,15 +241,12 @@
                             <Border Height="{Binding PreviewHeight}"
                                     CornerRadius="4"
                                     Background="{DynamicResource Surface}">
-                                <Path Classes="upload-plus"
-                                      Data="M 6,0 L 6,12 M 0,6 L 12,6"
-                                      StrokeThickness="1.5"
-                                      StrokeLineCap="Round"
-                                      Width="14"
-                                      Height="14"
-                                      Stretch="Uniform"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"/>
+                                <Svg Classes="upload-plus"
+                                     Path="/Assets/Icons/new/add.svg"
+                                     Width="20"
+                                     Height="20"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"/>
                             </Border>
                             <TextBlock Classes="upload-label"
                                        Text="Upload your own"

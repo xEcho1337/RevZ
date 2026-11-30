@@ -133,12 +133,14 @@ public abstract class ThemeCardItem : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderBrush)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderThickness)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ContentPadding)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CheckVisible)));
         }
     }
 
     public IBrush BorderBrush => IsSelected ? Accent : NormalBorder;
     public Thickness BorderThickness => IsSelected ? new Thickness(2) : new Thickness(1);
+    public Thickness ContentPadding => IsSelected ? new Thickness(7) : new Thickness(8);
     public bool CheckVisible => IsSelected;
 
     public event PropertyChangedEventHandler? PropertyChanged;

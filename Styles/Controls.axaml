@@ -1,7 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
-        xmlns:controls="using:RevZ.Views.Controls">
+        xmlns:controls="using:RevZ.Views.Controls"
+        xmlns:panels="using:RevZ.Views.Panels">
     <Styles.Resources>
         <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     </Styles.Resources>
@@ -451,9 +452,31 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Margin" Value="0" />
         <Setter Property="Width" Value="32" />
-        <Setter Property="Height" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="Button.title-button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+
+    <Style Selector="Button.title-button:pressed">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
     </Style>
 
     <Style Selector="Button.tool-button">
@@ -983,7 +1006,7 @@
     </Style>
 
     <Style Selector="ToggleButton.settings-switch:checked /template/ Ellipse#Knob">
-        <Setter Property="RenderTransform" Value="translateX(18px)"/>
+        <Setter Property="RenderTransform" Value="translateX(16px)"/>
         <Setter Property="Fill" Value="White"/>
     </Style>
 
@@ -1095,4 +1118,55 @@
     <Style Selector="Border.settings-field:pointerover">
         <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
     </Style>
+
+    <Style Selector="panels|ThemeCardSelector Button.theme-card">
+        <Setter Property="Background"
+                Value="Transparent"/>
+        <Setter Property="BorderThickness"
+                Value="0"/>
+        <Setter Property="Padding"
+                Value="0"/>
+        <Setter Property="CornerRadius"
+                Value="8"/>
+        <Setter Property="HorizontalContentAlignment"
+                Value="Stretch"/>
+        <Setter Property="Cursor"
+                Value="Hand"/>
+    </Style>
+
+    <Style Selector="panels|ThemeCardSelector Button.theme-card:pointerover /template/ ContentPresenter">
+        <Setter Property="Background"
+                Value="Transparent"/>
+    </Style>
+
+    <Style Selector="panels|ThemeCardSelector Button.theme-card:pressed /template/ ContentPresenter">
+        <Setter Property="Background"
+                Value="{DynamicResource SurfacePressed}"/>
+    </Style>
+
+    <Style Selector="panels|ThemeCardSelector TextBlock.syntax-token">
+        <Setter Property="FontSize"
+                Value="8"/>
+        <Setter Property="FontFamily"
+                Value="{DynamicResource CodeFont}"/>
+        <Setter Property="VerticalAlignment"
+                Value="Center"/>
+    </Style>
+
+    <!-- "Upload your own" card -->
+    <Style Selector="panels|ThemeCardSelector Button.upload-card Rectangle.upload-outline">
+        <Setter Property="Stroke"
+                Value="{DynamicResource BorderSubtle}"/>
+    </Style>
+
+    <Style Selector="panels|ThemeCardSelector Button.upload-card svg|Svg.upload-plus">
+        <Setter Property="CurrentColor"
+                Value="{ReflectionBinding Color, Source={StaticResource TextMuted}}"/>
+    </Style>
+
+    <Style Selector="panels|ThemeCardSelector Button.upload-card TextBlock.upload-label">
+        <Setter Property="Foreground"
+                Value="{DynamicResource TextSecondary}"/>
+    </Style>
+
 </Styles>
