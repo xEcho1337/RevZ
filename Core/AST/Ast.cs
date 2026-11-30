@@ -178,12 +178,17 @@ public record StackSlotNode(Node Address) : Node
         };
 
     private static bool IsStackBase(string name)
-        => name is "rsp" or "rbp"
+        => IsStackRegister(name, "rsp")
+            || IsStackRegister(name, "rbp")
             || name.StartsWith("stack_", StringComparison.Ordinal)
             || name.StartsWith("rsp_", StringComparison.Ordinal)
             || name.StartsWith("rbp_", StringComparison.Ordinal)
             || name.StartsWith("phi_rsp", StringComparison.Ordinal)
             || name.StartsWith("phi_rbp", StringComparison.Ordinal);
+
+    private static bool IsStackRegister(string name, string register)
+        => name.StartsWith(register, StringComparison.Ordinal)
+            && name.AsSpan(register.Length).IndexOfAnyExceptInRange('0', '9') < 0;
 
     private static string FormatMagnitude(long number)
     {

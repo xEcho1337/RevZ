@@ -32,6 +32,7 @@ void Assert(bool condition, string message)
 InstructionPatching.Run(Test, Assert);
 IntelInstructionAssembly.Run(Test, Assert);
 OnDemandDecompilation.Run(Test, Assert);
+ComparisonSimplification.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
@@ -200,6 +201,33 @@ Test("Printing distinguishes stack values from stack addresses", () =>
     Assert(source.Split("consume(&stack_0x8);").Length == 2, "Only the actual stack address may gain address-of.");
 });
 
+Test("SSA stack-register versions preserve slot values, addresses and indexed accesses", () =>
+{
+    foreach (var name in new[] { "rbp", "rbp2", "rbp12", "rsp", "rsp2", "rsp12", "rbp_2", "rsp_2", "phi_rbp2", "phi_rsp2" })
+    {
+        var frame = new IdentifierNode(new Symbol(SymbolKind.Variable, name, new UnknownType(8)));
+        var address = new BinaryOperationNode(BinaryOperation.Operator.Sub, frame, new NumberLiteral(8));
+        Node Invoke(Node argument) => new CallFunctionNode(new Symbol(SymbolKind.Function, "consume", new VoidType()), null, [argument]);
+        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
+            .Build(Block(Invoke(new StackSlotNode(address)), Invoke(new MemAddressNode(address)), Invoke(address)));
+        Assert(source.Split("consume(stack_0x8);").Length == 3, $"{name}: stack loads lost their slot identity.");
+        Assert(source.Contains("consume(&stack_0x8);"), $"{name}: a stack address lost address-of.");
+
+        var index = new IdentifierNode(new Symbol(SymbolKind.Variable, "index", new IntType(false, 8)));
+        var indexed = new BinaryOperationNode(BinaryOperation.Operator.Sub,
+            new BinaryOperationNode(BinaryOperation.Operator.Add, frame, index), new NumberLiteral(0x20));
+        var indexedSource = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(Block(Invoke(new StackSlotNode(indexed))));
+        Assert(indexedSource.Contains("consume(stack_0x20[index]);"), $"{name}: indexed stack access was not recognized.");
+    }
+
+    foreach (var name in new[] { "rbx2", "rbp2buffer", "rspointer", "rbpx", "rbp٢" })
+    {
+        var address = new BinaryOperationNode(BinaryOperation.Operator.Sub,
+            new IdentifierNode(new Symbol(SymbolKind.Variable, name, new UnknownType(8))), new NumberLiteral(8));
+        Assert(!StackSlotNode.IsAddress(address), $"Unrelated variable {name} was treated as a stack register.");
+    }
+});
+
 // The supplied main, with returning stubs to ensure control-flow preservation does not rely on noreturn guesses.
 var mainBytes = Convert.FromHexString(
     "F30F1EFA554889E54883EC20897DEC488975E0488D3D5E210000E846FBFFFF837DEC017F0A" +
@@ -317,6 +345,21 @@ FunctionNode FixtureFunction(string name, string hex)
     decompiler.Run();
     return decompiler.Ast.GetFunctionNode(name)!;
 }
+
+Test("sw-04 loop exit checks the saved canary through its stack slot", () =>
+{
+    // main from sw-04: a stack buffer loop followed by the stack-canary check.
+    var function = FixtureFunction("sw04_main",
+        "554889E54881EC2001000064488B042528000000488945F831C0488D85F0FEFFFFBA00010000BE000000004889C7E851FEFFFF" +
+        "488D3DF10D0000B800000000E830FEFFFF488B15292E0000488D85F0FEFFFFBE000100004889C7E835FEFFFF488D85F0FEFFFF" +
+        "4889C7E8E6FDFFFF488985E8FEFFFF4883BDE8FEFFFF007444488B85E8FEFFFF4883E8010FB68405F0FEFFFF3C0A7513488B85" +
+        "E8FEFFFF4883E801C68405F0FEFFFF00488D85F0FEFFFF488D35650D00004889C7E8DAFEFFFF85C07411488D3D7A0D0000E875" +
+        "FDFFFFE95FFFFFFF90488D3D840D0000E863FDFFFFB800000000488B4DF864482B0C25280000007405E86AFDFFFFC9C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Contains("stack_0x8 = __stack_chk_guard;"), "The canary save slot was lost.");
+    Assert(source.Contains("stack_0x8 != __stack_chk_guard"), "The epilogue must compare the saved stack slot directly.");
+    Assert(!source.Contains("*(rbp2 -"), "A raw SSA frame pointer leaked into the canary check.");
+});
 
 Test("String scan preserves its counter, syscall and error result", () =>
 {

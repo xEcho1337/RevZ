@@ -1,5 +1,5 @@
 using System;
-using System.Reflection.Metadata.Ecma335;
+using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
 
@@ -115,6 +115,9 @@ public static class AlgebraicSimplification
 
         switch (operation.Op)
         {
+            case BinaryOperation.Operator.Sub:
+                SimplifyZeroComparisons(operation);
+                return null;
             case BinaryOperation.Operator.LShift
                 or BinaryOperation.Operator.RShift
                 or BinaryOperation.Operator.RShiftLogical
@@ -130,6 +133,32 @@ public static class AlgebraicSimplification
                 return CreateAllOnes(operation.Result);
             default:
                 return null;
+        }
+    }
+
+    private static void SimplifyZeroComparisons(BinaryOperation subtraction)
+    {
+        var result = subtraction.Result;
+
+        if (result.Type.Size is not (1 or 2 or 4 or 8)
+            || !IsNumeric(result.Type)
+            || !IsNumeric(subtraction.Lhs.Type)
+            || !IsNumeric(subtraction.Rhs.Type)
+            || subtraction.Lhs.Type.Size != result.Type.Size
+            || subtraction.Rhs.Type.Size != result.Type.Size)
+            return;
+
+        foreach (var comparison in result.UsedBy.OfType<Comparison>().Distinct().ToArray())
+        {
+            var zero = ReferenceEquals(comparison.Lhs, result) ? comparison.Rhs : comparison.Lhs;
+
+            if (comparison.Op is not (Comparison.Operand.Equal or Comparison.Operand.NotEqual)
+                || !IsZero(zero)
+                || zero.Type.Size != result.Type.Size)
+                continue;
+
+            comparison.UpdateOperand(zero, subtraction.Rhs);
+            comparison.UpdateOperand(result, subtraction.Lhs);
         }
     }
 
