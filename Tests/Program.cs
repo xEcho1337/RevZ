@@ -31,6 +31,7 @@ void Assert(bool condition, string message)
 
 InstructionPatching.Run(Test, Assert);
 IntelInstructionAssembly.Run(Test, Assert);
+OnDemandDecompilation.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {

@@ -61,6 +61,7 @@ public sealed class CurrentConfig
     public string UITheme { get; set; } = "github-dark";
     public string DecompilerTheme { get; set; } = "github-dark";
     public string FunctionNaming { get; set; } = "revz"; // accepted: ghidra, ida, revz
+    public bool DecompileOnDemand { get; set; }
     public bool AIPanelOpen { get; set; } = true;
     public bool FunctionsPanelOpen { get; set; }
     public bool SidebarOpen { get; set; } = true;

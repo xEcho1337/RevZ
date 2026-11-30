@@ -53,6 +53,9 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isolatedPanels;
 
     [ObservableProperty]
+    private bool _decompileOnDemand = ConfigManager.CurrentConfig.DecompileOnDemand;
+
+    [ObservableProperty]
     private bool _isAppearanceSelected = true;
 
     public bool IsAiSelected => !IsAppearanceSelected;
@@ -185,6 +188,12 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnShowInstructionBytesChanged(bool value) => ShowInstructionBytesChanged?.Invoke(value);
 
     partial void OnIsolatedPanelsChanged(bool value) => IsolatedPanelsChanged?.Invoke(value);
+
+    partial void OnDecompileOnDemandChanged(bool value)
+    {
+        ConfigManager.CurrentConfig.DecompileOnDemand = value;
+        ConfigManager.Save(ConfigManager.CurrentConfig);
+    }
 
     private void LoadProviders()
     {

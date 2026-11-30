@@ -32,7 +32,7 @@ public partial class RevZTools
         var decompiler = RequireDecompiler(out var error);
         if (decompiler is null) return error;
 
-        var function = decompiler.Ast.GetFunctionNode(functionName);
+        var function = decompiler.DecompileFunction(functionName);
         if (function is null) return $"Function '{functionName}' was not found.";
 
         var builder = new SourceCodeBuilder
@@ -96,7 +96,7 @@ public partial class RevZTools
         var decompiler = RequireDecompiler(out var error);
         if (decompiler is null) throw new InvalidOperationException(error);
 
-        var function = decompiler.Ast.GetFunctionNode(functionName);
+        var function = decompiler.DecompileFunction(functionName);
 
         if (function is null)
             throw new InvalidOperationException($"Function '{functionName}' was not found.");
@@ -206,10 +206,8 @@ public partial class RevZTools
     public List<string> ListFunctions()
     {
         var decompiler = RequireDecompiler(out _);
-        return decompiler?.Ast.RootNodes
-            .OfType<FunctionNode>()
-            .OrderBy(f => f.Symbol.Name)
-            .Select(f => f.Symbol.Name)
+        return decompiler?.GetFunctionNames()
+            .OrderBy(name => name, StringComparer.Ordinal)
             .ToList() ?? [];
     }
 

@@ -14,6 +14,8 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
     private readonly ImmutableArray<CallingConvention> CallConvs = callConvs;
 
     private readonly List<Function> _functions = [];
+    private readonly HashSet<Function> _finishedFunctions = [];
+    private IReadOnlySet<Function>? _readOnlyStringTargets;
     public IReadOnlyList<Function> Functions => _functions.AsReadOnly();
 
     public void Add(Function func)
@@ -23,8 +25,16 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
     public void FinishIr()
     {
-        var total = Stopwatch.StartNew();
-        Console.WriteLine($"[IR] FinishIr: {_functions.Count} functions");
+        PrepareIr();
+        FinishFunctions(_functions);
+    }
+
+    public void PrepareIr()
+    {
+        if (_readOnlyStringTargets is not null)
+            return;
+
+        Console.WriteLine($"[IR] Preparing {_functions.Count} functions");
 
         var phase = Stopwatch.StartNew();
         Console.WriteLine("[IR] Control-flow graph...");
@@ -43,11 +53,23 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         new CallArgumentResolver(_functions, CallConvs).Run();
         Console.WriteLine($"[IR] Call arguments completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-        phase.Restart();
+        _readOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
+    }
+
+    public void FinishFunctions(IEnumerable<Function> requestedFunctions)
+    {
+        PrepareIr();
+        var functions = requestedFunctions.Where(function => !_finishedFunctions.Contains(function)).ToList();
+
+        if (functions.Count == 0)
+            return;
+
+        var total = Stopwatch.StartNew();
+        var phase = Stopwatch.StartNew();
+
         Console.WriteLine("[IR] Optimizing functions in parallel...");
         // Snapshot callee effects before workers start mutating instruction lists.
-        var readOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
-        Parallel.ForEach(_functions, function => OptimizeFunction(function, readOnlyStringTargets));
+        Parallel.ForEach(functions, function => OptimizeFunction(function, _readOnlyStringTargets!));
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
         // Branch simplification can remove CFG edges and blocks. Rebuild loop
@@ -55,12 +77,12 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         // have been rewritten by the preceding optimization passes.
         phase.Restart();
         Console.WriteLine("[IR] Rebuilding control-flow metadata...");
-        new ControlFlowGraphBuilder(_functions).RebuildLoops();
+        new ControlFlowGraphBuilder(functions).RebuildLoops();
         Console.WriteLine($"[IR] Control-flow metadata rebuilt in {phase.Elapsed.TotalSeconds:F3}s");
 
         phase.Restart();
         Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
-        PhiElimination.Run(_functions);
+        PhiElimination.Run(functions);
         Console.WriteLine($"[IR] Phi elimination completed in {phase.Elapsed.TotalSeconds:F3}s");
 
         // Phi elimination introduces edge-local copies. Running the general
@@ -72,8 +94,9 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         phase.Restart();
         Console.WriteLine("[IR] Finalizing post-phi constants...");
         var postPhiReadOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
-        Parallel.ForEach(_functions.Where(function => function.Loops.Count == 0),
+        Parallel.ForEach(functions.Where(function => function.Loops.Count == 0),
             function => OptimizeFunction(function, postPhiReadOnlyStringTargets));
+        _finishedFunctions.UnionWith(functions);
         Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
     }

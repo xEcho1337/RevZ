@@ -19,6 +19,12 @@ public partial class Decompiler
 {
     internal IReadOnlyList<RecompiledFunction> PrepareInstructionPatch(int fileOffset, byte[] replacement)
     {
+        lock (_decompilationGate)
+            return PrepareInstructionPatchCore(fileOffset, replacement);
+    }
+
+    private IReadOnlyList<RecompiledFunction> PrepareInstructionPatchCore(int fileOffset, byte[] replacement)
+    {
         var affected = Asm.Keys.Where(function =>
         {
             var section = File.Sections[function.SectionIndex];
@@ -65,16 +71,19 @@ public partial class Decompiler
                 }).OfType<ulong>().ToHashSet();
             foreach (var callee in File.Functions.Where(item => item.Address != function.Address && targets.Contains(item.Address)))
             {
-                if (Ast.GetFunctionNode(callee.Name) is not { } node)
+                var node = Ast.GetFunctionNode(callee.Name);
+                var signature = _module?.Functions.FirstOrDefault(item => item.Name == callee.Name);
+
+                if (node is null && signature is null)
                     continue;
 
                 module.Add(new IR.Function(callee.Name, callee.Address)
                 {
                     IsExternal = true,
                     HasSignature = true,
-                    Parameters = node.Parameters,
-                    ReturnType = node.Symbol.Type,
-                    CallConv = node.CallConv
+                    Parameters = node?.Parameters ?? signature!.Parameters,
+                    ReturnType = node?.Symbol.Type ?? signature!.ReturnType,
+                    CallConv = node?.CallConv ?? signature!.CallConv
                 });
             }
 
@@ -97,6 +106,12 @@ public partial class Decompiler
     }
 
     internal void CommitInstructionPatch(int fileOffset, byte[] replacement, IReadOnlyList<RecompiledFunction> functions)
+    {
+        lock (_decompilationGate)
+            CommitInstructionPatchCore(fileOffset, replacement, functions);
+    }
+
+    private void CommitInstructionPatchCore(int fileOffset, byte[] replacement, IReadOnlyList<RecompiledFunction> functions)
     {
         if (functions.Any(item => !Asm.ContainsKey(item.Function)))
             throw new InvalidOperationException("The function changed while the patch was being prepared. Try again.");
@@ -124,6 +139,13 @@ public partial class Decompiler
                 Ast.RootNodes[index] = item.Node;
             else
                 Ast.RootNodes.Add(item.Node);
+
+            if (_module?.Functions.FirstOrDefault(function => function.Name == item.Function.Name) is { } signature)
+            {
+                signature.Parameters = item.Node.Parameters;
+                signature.ReturnType = item.Node.Symbol.Type;
+                signature.CallConv = item.Node.CallConv;
+            }
         }
     }
 }

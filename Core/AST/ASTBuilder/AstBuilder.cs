@@ -55,7 +55,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, 
         );
     }
 
-    public Ast Build()
+    public Ast Build(IEnumerable<Function>? selectedFunctions = null)
     {
         var timer = Stopwatch.StartNew();
         Console.WriteLine($"[AST] Building symbols for {mod.Functions.Count} functions...");
@@ -63,7 +63,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, 
             if (_rootSyms.Get(func.Name) is null)
                 _rootSyms.Add(new Symbol(SymbolKind.Function, func.Name, func.Type));
 
-        var functions = mod.Functions
+        var functions = (selectedFunctions ?? mod.Functions)
             .Where(func => !func.IsExternal)
             .ToArray();
         var rootNodes = new FunctionNode[functions.Length];

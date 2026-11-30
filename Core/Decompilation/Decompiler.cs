@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using RevZ.Config;
@@ -19,6 +20,10 @@ namespace RevZ.Core.Decompilation;
 public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
 {
     private readonly X86CpuProfile _cpuProfile = x86CpuProfile;
+    private readonly object _decompilationGate = new();
+    private Module? _module;
+    private IReadOnlyList<string> _functionNames = [];
+    public DecompilationMode Mode { get; private set; }
     public ElfFile File { get; } = file;
 
     public Dictionary<ElfFunction, AsmInstruction[]> Asm { get; } = [];
@@ -27,7 +32,21 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
     public bool RenameFunction(string oldName, string newName, out string error)
     {
+        lock (_decompilationGate)
+            return RenameFunctionCore(oldName, newName, out error);
+    }
+
+    private bool RenameFunctionCore(string oldName, string newName, out string error)
+    {
         error = string.Empty;
+
+        if (oldName != newName && _module?.Functions.Any(function => function.Name == newName) == true)
+        {
+            error = $"A function named '{newName}' already exists.";
+            return false;
+        }
+
+        DecompileFunction(oldName);
 
         if (!SymbolRenamer.TryRenameFunction(Ast, oldName, newName, out error))
             return false;
@@ -49,6 +68,19 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
         if (CurrentFunctionName == oldName)
             CurrentFunctionName = newName;
+
+        _functionNames = _functionNames.Select(name => name == oldName ? newName : name).ToArray();
+
+        if (_module is not null)
+        {
+            foreach (var function in _module.Functions.Where(function => function.Name == oldName))
+                function.Name = newName;
+
+            Ast.RootSyms = new SymbolTable(null);
+            foreach (var function in _module.Functions)
+                Ast.RootSyms.Add(Ast.GetFunctionNode(function.Name)?.Symbol
+                    ?? new Symbol(SymbolKind.Function, function.Name, function.Type));
+        }
 
         return true;
     }
@@ -95,12 +127,14 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
     private bool _alreadyRan;
 #endif
 
-    public void Run()
+    public void Run(DecompilationMode mode = DecompilationMode.All)
     {
 #if DEBUG
         Debug.Assert(!_alreadyRan, "cannot run Decompiler twice");
         _alreadyRan = true;
 #endif
+
+        Mode = mode;
 
         var total = Stopwatch.StartNew();
         Console.WriteLine("[Decompiler] Starting...");
@@ -113,9 +147,9 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
                 {
                     mod = new Module(CallingConventions.Conventions);
 
-                    var mode = File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32;
+                    var disassemblyMode = File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32;
                     var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
-                    using var disassembler = CapstoneDisassembler.CreateX86Disassembler(mode);
+                    using var disassembler = CapstoneDisassembler.CreateX86Disassembler(disassemblyMode);
 
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
@@ -169,15 +203,70 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
         mod.Print();
         phaseTimer.Restart();
         Console.WriteLine("[Decompiler] Finishing IR...");
-        mod.FinishIr();
+        _module = mode == DecompilationMode.OnDemand ? mod : null;
+        _functionNames = mod.Functions.Where(function => !function.IsExternal)
+            .Select(function => function.Name).ToArray();
+
+        if (mode == DecompilationMode.OnDemand)
+            mod.PrepareIr();
+        else
+            mod.FinishIr();
+
         Console.WriteLine($"[Decompiler] IR completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
         phaseTimer.Restart();
         Console.WriteLine("[Decompiler] Building AST...");
-        _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr)).Build();
+        _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr))
+            .Build(mode == DecompilationMode.OnDemand ? Array.Empty<IR.Function>() : null);
         Console.WriteLine($"[Decompiler] AST completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[Decompiler] Completed in {total.Elapsed.TotalSeconds:F3}s");
     }
+
+    public FunctionNode? DecompileFunction(string name)
+    {
+        lock (_decompilationGate)
+        {
+            if (Ast.GetFunctionNode(name) is { } cached)
+                return cached;
+
+            var function = _module?.Functions.FirstOrDefault(function => !function.IsExternal && function.Name == name);
+
+            if (function is null)
+                return null;
+
+            _module!.FinishFunctions([function]);
+            var result = new AstBuilder(_module, address => BinaryUtils.ResolveString(File, address), Ast.RootSyms)
+                .Build([function]).GetFunctionNode(name);
+
+            if (result is not null)
+                Ast.RootNodes.Add(result);
+
+            return result;
+        }
+    }
+
+    public Task<FunctionNode?> DecompileFunctionAsync(string name)
+        => Task.Run(() => DecompileFunction(name));
+
+    public IReadOnlyList<FunctionNode> DecompileAll()
+    {
+        lock (_decompilationGate)
+        {
+            if (_module is null)
+                return Ast.RootNodes.OfType<FunctionNode>().ToArray();
+
+            var missing = _module.Functions.Where(function => !function.IsExternal
+                && Ast.GetFunctionNode(function.Name) is null).ToArray();
+            _module.FinishFunctions(missing);
+            Ast.RootNodes.AddRange(new AstBuilder(_module, address => BinaryUtils.ResolveString(File, address), Ast.RootSyms)
+                .Build(missing).RootNodes);
+
+            return _module.Functions.Where(function => !function.IsExternal)
+                .Select(function => Ast.GetFunctionNode(function.Name)!).ToArray();
+        }
+    }
+
+    public IReadOnlyList<string> GetFunctionNames() => _functionNames;
 
     private void EnsureFunctionsForStrippedBinary()
     {

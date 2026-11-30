@@ -132,7 +132,7 @@ internal static class InstructionPatching
             assert(!System.IO.Directory.GetFiles(fixture.Directory, ".revz-*.tmp").Any(), "Temporary patch files were left behind.");
         });
 
-        (Decompiler Decompiler, BinaryPatchSession Session) WorkingCopy(Fixture fixture)
+        (Decompiler Decompiler, BinaryPatchSession Session) WorkingCopy(Fixture fixture, DecompilationMode mode = DecompilationMode.All)
         {
             var file = fixture.File;
             var functions = new[]
@@ -150,11 +150,25 @@ internal static class InstructionPatching
                     Info = 0x12
                 }));
             var decompiler = new Decompiler(file);
-            decompiler.Run();
+            decompiler.Run(mode);
             return (decompiler, new BinaryPatchSession(decompiler, new HexDocument("original.elf", fixture.Image.ToArray(),
                 [new HexSection(".text", 0x100, file.Sections[1].Data.Length, file.EntryPoint)], true)));
         }
         byte[] TwoFunctions() => Convert.FromHexString("B801000000C3B802000000C3");
+
+        test("Patching an unopened function in JIT mode preserves the lazy cache", () =>
+        {
+            using var fixture = new Fixture(code: TwoFunctions());
+            var (decompiler, session) = WorkingCopy(fixture, DecompilationMode.OnDemand);
+            assert(decompiler.Ast.RootNodes.Count == 0, "The fixture was eagerly decompiled.");
+            session.Apply(fixture.File.EntryPoint, [0xB8, 3, 0, 0, 0]);
+            var patched = decompiler.DecompileFunction("first");
+            assert(patched is not null && decompiler.Ast.RootNodes.Count == 1, "Patching rebuilt an unrelated function.");
+            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(patched!);
+            assert(source.Contains("0x3"), "On-demand lookup returned the original unpatched body.");
+            decompiler.DecompileAll();
+            assert(ReferenceEquals(patched, decompiler.DecompileFunction("first")), "Completing analysis discarded the patched AST.");
+        });
 
         test("Working patch updates only the affected function and preserves names, aliases and source ELF", () =>
         {

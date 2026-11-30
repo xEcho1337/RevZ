@@ -156,20 +156,37 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         return tab;
     }
 
-    public void ShowFunction(string name)
+    public async void ShowFunction(string name)
     {
-        if (_decompiler is null)
+        if (_decompiler is not { } decompiler)
             return;
 
-        _decompiler.CurrentFunctionName = name;
+        decompiler.CurrentFunctionName = name;
 
-        if (!_sources.TryGetValue(name, out var source))
+        if (_sources.TryGetValue(name, out var source))
         {
-            source = BuildFunctionSource(name);
-            _sources[name] = source;
+            OpenTab(name, source);
+            return;
         }
 
-        OpenTab(name, source);
+        var tab = OpenTab(name, "// Decompiling…");
+
+        try
+        {
+            await decompiler.DecompileFunctionAsync(name);
+
+            if (!ReferenceEquals(_decompiler, decompiler) || !Tabs.Contains(tab))
+                return;
+
+            source = BuildFunctionSource(tab.Name);
+            _sources[tab.Name] = source;
+            tab.Document.Text = source;
+        }
+        catch (Exception error)
+        {
+            if (ReferenceEquals(_decompiler, decompiler) && Tabs.Contains(tab))
+                tab.Document.Text = $"/* Failed to decompile {tab.Name}: {error.Message} */";
+        }
     }
 
     public void RefreshFunction(string name)
@@ -513,7 +530,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         ShowSuggestions(suggestions);
     }
 
-    private bool IsDecompiledFunction(string name) => _decompiler?.Ast.GetFunctionNode(name) is not null;
+    private bool IsDecompiledFunction(string name) => _decompiler?.GetFunctionNames().Contains(name) == true;
 
     private bool CanRename(RenameTarget target)
     {

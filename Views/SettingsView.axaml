@@ -148,6 +148,20 @@
                                                       VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Spacing="3">
+                                <TextBlock Text="Decompile on demand (JIT)"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13"/>
+                                <TextBlock Text="Decompile functions when you open them. When disabled, decompile all functions immediately. Applies to the next file you open."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"/>
+                                <ToggleButton Classes="settings-switch"
+                                              AutomationProperties.Name="Decompile on demand"
+                                              Content="Enabled"
+                                              IsChecked="{Binding DecompileOnDemand, Mode=TwoWay}"
+                                              HorizontalAlignment="Left"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
                                 <TextBlock Text="Wrap decompiled text"
                                            Foreground="{DynamicResource TextPrimary}"
                                            FontSize="13"/>

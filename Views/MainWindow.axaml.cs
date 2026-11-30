@@ -821,8 +821,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         try
         {
-            var source = string.Join(Environment.NewLine,
-                decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.FunctionNode>().Select(function =>
+            var source = await Task.Run(() => string.Join(Environment.NewLine,
+                decompiler.DecompileAll().Select(function =>
                     new SourceCodeBuilder
                     {
                         CIntTypes = decompiler.File.Architecture == ElfArch.x64 ? CTypes.IntTypesX64 : CTypes.IntTypesX86,
@@ -831,13 +831,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                             InvertConditionals = InvertConditionals,
                             StackRenames = decompiler.StackRenames.GetValueOrDefault(function.Symbol.Name)
                         }
-                    }.Build(function)));
+                    }.Build(function))));
             await using var stream = await file.OpenWriteAsync();
             stream.SetLength(0);
             await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(source);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
             await new ErrorDialogWindow("Export failed", exception.Message).ShowDialog(this);
         }
@@ -1086,9 +1086,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task LoadWorkspaceAsync(RecentFile file)
     {
+        if (IsWorkspaceLoading || IsModalOpen)
+            return;
+
         if (!await TryLeaveWorkspaceAsync())
             return;
 
+        var mode = ConfigManager.CurrentConfig.DecompileOnDemand
+            ? DecompilationMode.OnDemand : DecompilationMode.All;
         file = AddOrPromoteRecentFile(file.Path, file.HasParser ? file.Parser : null);
         IsWorkspaceLoading = true;
         TitleBarText = $"RevZ — {file.Path}";
@@ -1103,7 +1108,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 parser.TraversePipeline();
 
                 var result = parser.CreateDecompiler();
-                result.Run();
+                result.Run(mode);
 
                 return result;
             });
