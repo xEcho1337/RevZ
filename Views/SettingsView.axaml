@@ -76,6 +76,23 @@
                                                         UploadRequested="UploadSyntaxTheme_OnUploadRequested"/>
                             </StackPanel>
                             <StackPanel Spacing="3">
+                                <TextBlock Text="Mascotte"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           FontSize="13"/>
+                                <TextBlock Text="Choose one animated mascot and drag it anywhere inside the window."
+                                           Foreground="{DynamicResource TextMuted}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"/>
+                                <ToggleButton Classes="settings-switch"
+                                              AutomationProperties.Name="Show mascot"
+                                              Content="Enabled"
+                                              IsChecked="{Binding PetEnabled, Mode=TwoWay}"
+                                              HorizontalAlignment="Left"/>
+                                <panels:PetCardSelector Margin="0,8,0,0"
+                                                        ItemsSource="{Binding AvailablePets}"
+                                                        SelectedItem="{Binding SelectedPet, Mode=TwoWay}"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
                                 <TextBlock Text="Assembly text size"
                                            Foreground="{DynamicResource TextPrimary}"
                                            FontSize="13"/>
@@ -222,23 +239,6 @@
                                    Foreground="{DynamicResource TextSecondary}"
                                    FontSize="12"
                                    TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <StackPanel Spacing="3">
-                        <TextBlock Text="Mascotte"
-                                   Foreground="{DynamicResource TextPrimary}"
-                                   FontSize="13"/>
-                        <TextBlock Text="Choose one animated mascot and drag it anywhere inside the window."
-                                   Foreground="{DynamicResource TextMuted}"
-                                   FontSize="11"
-                                   TextWrapping="Wrap"/>
-                        <ToggleButton Classes="settings-switch"
-                                      AutomationProperties.Name="Show mascot"
-                                      Content="Enabled"
-                                      IsChecked="{Binding PetEnabled, Mode=TwoWay}"
-                                      HorizontalAlignment="Left"/>
-                        <panels:PetCardSelector Margin="0,8,0,0"
-                                                ItemsSource="{Binding AvailablePets}"
-                                                SelectedItem="{Binding SelectedPet, Mode=TwoWay}"/>
                     </StackPanel>
                     <StackPanel Spacing="10">
                         <ItemsControl ItemsSource="{Binding Providers}">
