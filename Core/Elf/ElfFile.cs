@@ -226,7 +226,12 @@ public class ElfFile
         // .plt.sec has no resolver slot, so its first entry is index zero.
         var pltIndex = GetSectionIndex(".plt.sec") ?? GetSectionIndex(".plt");
         var relaPlt = GetSection(".rela.plt.sec") ?? GetSection(".rela.plt");
-        if (pltIndex is int pltSectionIndex && relaPlt is ElfSection pltRelocations)
+        // A static ELF can have .rela.plt entries for IFUNC resolvers without
+        // a linked symbol table (sh_link == SHN_UNDEF).
+        if (pltIndex is int pltSectionIndex && relaPlt is ElfSection pltRelocations
+            && pltRelocations.Header.Link > 0 && pltRelocations.Header.Link < SectionHeaders.Count
+            && SectionHeaders[(int)pltRelocations.Header.Link].Link > 0
+            && SectionHeaders[(int)pltRelocations.Header.Link].Link < SectionHeaders.Count)
         {
             var plt = Sections[pltSectionIndex];
 
@@ -278,6 +283,9 @@ public class ElfFile
                 var symbolIndex = Is64Bit
                     ? (uint)(info >> 32)
                     : (uint)(info >> 8);
+
+                if (symbolIndex == 0 || symbolIndex >= dynsyms.Length)
+                    continue;
 
                 var sym = dynsyms[(int)symbolIndex];
                 if (!string.IsNullOrWhiteSpace(sym.Name))

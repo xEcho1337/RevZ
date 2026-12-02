@@ -1355,7 +1355,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             else
             {
-                if (section.Header.Address == 0 || section.Data.Length == 0)
+                const uint noBits = 8;
+                const ulong allocated = 0x2;
+                var zeroInitialized = section.Header.Type == noBits && (section.Header.Flags & allocated) != 0;
+
+                if (!zeroInitialized && (section.Header.Address == 0 || section.Data.Length == 0))
                     continue;
 
                 var commentAddress = section.Header.Address > 0
@@ -1368,7 +1372,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     Value = $"{section.Name} (data)"
                 });
 
-                displayList.AddRange(BuildDataEntries(section));
+                displayList.AddRange(BuildDataEntries(section, zeroInitialized));
             }
         }
 
@@ -1389,30 +1393,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         return sortedList;
     }
 
-    private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section)
+    private static IEnumerable<DataEntry> BuildDataEntries(ElfSection section, bool zeroInitialized)
     {
         var data = section.Data;
         var baseAddress = section.Header.Address;
-        var offset = 0;
+        var length = zeroInitialized ? section.Header.Size : (ulong)data.Length;
+        var offset = 0UL;
 
-        while (offset < data.Length)
+        while (offset < length)
         {
-            if (BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
+            if (!zeroInitialized && BinaryUtils.TryReadString(data, (uint)offset, out var text) && text.Length > 0)
             {
                 var consumed = text.Length + 1;
                 var escaped = TextEscaper.StringLiteral(text);
 
                 yield return new DataEntry
                 {
-                    Address = baseAddress + (ulong)offset,
+                    Address = baseAddress + offset,
                     Text = $".string \"{escaped}\""
                 };
 
-                offset += consumed;
+                offset += (ulong)consumed;
                 continue;
             }
 
-            var count = Math.Min(16, data.Length - offset);
+            var count = (int)Math.Min(16UL, length - offset);
             var bytes = new StringBuilder();
 
             for (var i = 0; i < count; i++)
@@ -1420,16 +1425,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 if (i > 0)
                     bytes.Append(", ");
 
-                bytes.Append($"0x{data[offset + i]:X2}");
+                var value = zeroInitialized ? (byte)0 : data[(int)offset + i];
+                bytes.Append($"0x{value:X2}");
             }
 
             yield return new DataEntry
             {
-                Address = baseAddress + (ulong)offset,
+                Address = baseAddress + offset,
                 Text = $".byte {bytes}"
             };
 
-            offset += count;
+            offset += (ulong)count;
         }
     }
 }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
 using RevZ.Config;
+using RevZ.Core.Analysis;
 using RevZ.Core.AST;
 using RevZ.Core.AST.ASTBuilder;
 using RevZ.Core.Decompilation.x86;
@@ -199,8 +200,6 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
         ResolveDataReferences();
         Console.WriteLine($"[Decompiler] Data references completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
-        Console.WriteLine("[Decompiler] IR Result:");
-        mod.Print();
         phaseTimer.Restart();
         Console.WriteLine("[Decompiler] Finishing IR...");
         _module = mode == DecompilationMode.OnDemand ? mod : null;
@@ -214,12 +213,45 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
         Console.WriteLine($"[Decompiler] IR completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
+        var selectedFunctions = mode == DecompilationMode.All
+            ? mod.Functions.Where(function => !function.IsExternal).ToArray()
+            : [];
+
         phaseTimer.Restart();
         Console.WriteLine("[Decompiler] Building AST...");
-        _ast = new AstBuilder(mod, addr => BinaryUtils.ResolveString(file, addr))
-            .Build(mode == DecompilationMode.OnDemand ? Array.Empty<IR.Function>() : null);
+        _ast = BuildAnnotatedAst(mod, selectedFunctions);
         Console.WriteLine($"[Decompiler] AST completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[Decompiler] Completed in {total.Elapsed.TotalSeconds:F3}s");
+    }
+
+    private Ast BuildAnnotatedAst(Module module, IReadOnlyList<IR.Function> functions, SymbolTable? symbols = null)
+    {
+        var comments = new Dictionary<Call, List<string>>(ReferenceEqualityComparer.Instance);
+        var analyzer = new StackAnalyzer(address => BinaryUtils.ResolveString(File, address));
+
+        foreach (var function in functions)
+        {
+            var findings = AnalysisRunner.Run(new AnalysisContext(module, function), [analyzer]);
+
+            foreach (var finding in findings.OrderBy(finding => finding.InstructionAddress))
+            {
+                var address = finding.InstructionAddress ?? finding.FunctionAddress;
+                Console.WriteLine($"[Stack analysis] {finding.Severity} {finding.RuleId} {function.Name} @ 0x{address:X}: {finding.Message}");
+
+                if (finding.Severity == AnalysisSeverity.Info || finding.Call is not { } call)
+                    continue;
+
+                if (!comments.TryGetValue(call, out var callComments))
+                    comments.Add(call, callComments = []);
+
+                callComments.Add($"{finding.RuleId}: {finding.Message}");
+            }
+        }
+
+        return new AstBuilder(module, address => BinaryUtils.ResolveString(File, address), symbols)
+        {
+            GetCallComments = call => comments.TryGetValue(call, out var lines) ? [.. lines] : []
+        }.Build(functions);
     }
 
     public FunctionNode? DecompileFunction(string name)
@@ -235,8 +267,7 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
                 return null;
 
             _module!.FinishFunctions([function]);
-            var result = new AstBuilder(_module, address => BinaryUtils.ResolveString(File, address), Ast.RootSyms)
-                .Build([function]).GetFunctionNode(name);
+            var result = BuildAnnotatedAst(_module, [function], Ast.RootSyms).GetFunctionNode(name);
 
             if (result is not null)
                 Ast.RootNodes.Add(result);
@@ -258,8 +289,7 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
             var missing = _module.Functions.Where(function => !function.IsExternal
                 && Ast.GetFunctionNode(function.Name) is null).ToArray();
             _module.FinishFunctions(missing);
-            Ast.RootNodes.AddRange(new AstBuilder(_module, address => BinaryUtils.ResolveString(File, address), Ast.RootSyms)
-                .Build(missing).RootNodes);
+            Ast.RootNodes.AddRange(BuildAnnotatedAst(_module, missing, Ast.RootSyms).RootNodes);
 
             return _module.Functions.Where(function => !function.IsExternal)
                 .Select(function => Ast.GetFunctionNode(function.Name)!).ToArray();

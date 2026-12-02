@@ -25,7 +25,10 @@ public record BreakStmtNode : Node;
 public record ContinueStmtNode : Node;
 public record LogicalNotNode(Node Value) : Node;
 
-public record CallFunctionNode(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node;
+public record CallFunctionNode(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node
+{
+    public ImmutableArray<string> Comments { get; init; } = [];
+}
 
 public record ReturnNode(Node? Value) : Node;
 public record UnreachableNode : Node;

@@ -7,7 +7,8 @@ using IR = RevZ.Core.IR;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
-internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
+internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
+    Func<Call, ImmutableArray<string>>? getCallComments = null)
 {
     private readonly HashSet<BasicBlock> _inlinedLoopExits = [];
     private sealed record LoopLayout(int Start, int End, BasicBlock Header, bool NegateCondition, bool Infinite, 
@@ -43,9 +44,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                 var arguments = call.Arguments
                     .Select(argument => TranslateArgument(symbolTable, argument))
                     .ToImmutableArray();
-                return call.FunctionTarget != null
-                    ? new CallFunctionNode(symbolTable.Get(call.FunctionTarget.Name), null, arguments)
-                    : new CallFunctionNode(null, Translate(symbolTable, call.Target), arguments);
+                return TranslateCall(symbolTable, call, arguments);
 
             case StringLiteralValue v:
                 return new StringLiteral(v.Text);
@@ -92,6 +91,15 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             default:
                 throw new NotImplementedException($"{val.GetType().Name}: {val}");
         }
+    }
+
+    private CallFunctionNode TranslateCall(SymbolTable symbols, Call call, ImmutableArray<Node> arguments,
+        Symbol? result = null)
+    {
+        var node = call.FunctionTarget is { } target
+            ? new CallFunctionNode(symbols.Get(target.Name), null, arguments, result)
+            : new CallFunctionNode(null, Translate(symbols, call.Target), arguments, result);
+        return node with { Comments = getCallComments?.Invoke(call) ?? [] };
     }
 
     private Node TranslateArgument(SymbolTable syms, Value argument, List<Node>? declarations = null)
@@ -220,9 +228,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                             value.Type));
                     }
 
-                    Node call = v.FunctionTarget != null
-                        ? new CallFunctionNode(symbolTable.Get(v.FunctionTarget.Name), null, arguments, result)
-                        : new CallFunctionNode(null, Translate(symbolTable, v.Target), arguments, result);
+                    var call = TranslateCall(symbolTable, v, arguments, result);
 
                     if (declarations.Count == 0)
                         return call;

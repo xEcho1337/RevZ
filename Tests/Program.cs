@@ -33,6 +33,7 @@ InstructionPatching.Run(Test, Assert);
 IntelInstructionAssembly.Run(Test, Assert);
 OnDemandDecompilation.Run(Test, Assert);
 ComparisonSimplification.Run(Test, Assert);
+StackAnalysis.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {

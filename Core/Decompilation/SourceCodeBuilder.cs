@@ -287,10 +287,13 @@ public class SourceCodeBuilder
                     Print(v.Arguments[argIdx], i, true);
                 }
 
-                if (inline)
-                    Write(")", 0);
-                else
-                    WriteLine(");", 0);
+                Write(inline ? ")" : ");", 0);
+
+                if (!v.Comments.IsDefaultOrEmpty)
+                    InsertLineComments(v.Comments);
+
+                if (!inline)
+                    WriteLine("", 0);
                 break;
             case ReturnNode v:
                 if (v.Value != null)
@@ -565,6 +568,27 @@ public class SourceCodeBuilder
         }
 
         Print(node, indent + 1, false);
+    }
+
+    private void InsertLineComments(ImmutableArray<string> comments)
+    {
+        // A call can be part of an expression that has already started rendering.
+        var lineStart = _buf.Length;
+        while (lineStart > 0 && _buf[lineStart - 1] != '\n')
+            lineStart--;
+
+        var indentEnd = lineStart;
+        while (indentEnd < _buf.Length && _buf[indentEnd] == ' ')
+            indentEnd++;
+
+        var indent = _buf.ToString(lineStart, indentEnd - lineStart);
+        foreach (var comment in comments)
+        {
+            var text = comment.Replace('\r', ' ').Replace('\n', ' ');
+            var line = $"{indent}// {text}\n";
+            _buf.Insert(lineStart, line);
+            lineStart += line.Length;
+        }
     }
 
     public string Build(Ast ast)

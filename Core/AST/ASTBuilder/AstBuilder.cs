@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,6 +14,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, 
 {
     private readonly SymbolTable _rootSyms = rootSymbols ?? new(null);
     private readonly List<Node> _rootNodes = [];
+
+    internal Func<Call, ImmutableArray<string>>? GetCallComments { get; init; }
 
     private FunctionNode BuildFunc(Function func)
     {
@@ -27,7 +30,7 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, 
                 syms.AddAlias(callConv.Arguments[index].Name, symbol);
         }
 
-        var body = new AstFunctionEmitter(resolveString).Build(syms, func);
+        var body = new AstFunctionEmitter(resolveString, GetCallComments).Build(syms, func);
         var context = new AstFunctionContext(
             func,
             syms,
