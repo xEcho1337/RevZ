@@ -423,6 +423,23 @@ Test("Multiple-block loop preserves its accumulator and counter", () =>
             $"Wrong sum for {limit} iterations.");
 });
 
+Test("Loop with two latches and an interleaved return preserves both iteration paths", () =>
+{
+    // The return is before both loop arms in address order, as in Knife.
+    var function = FixtureFunction("two_latches", "31C04883FF007501C340F6C701740A4883C0014883EF01EBE94883C0024883EF01EBDF");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Console.WriteLine(source);
+    Assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
+        "A reducible loop with two back edges must not fall back to labels.");
+
+    foreach (var count in new[] { 0, 1, 2, 3, 7, 16 })
+    {
+        var expected = Enumerable.Range(1, count).Sum(value => value % 2 == 0 ? 2 : 1);
+        Assert(new AstExecution(function.Body, count).ReturnValue == expected,
+            $"The two-latch loop changed behavior for {count} iterations.");
+    }
+});
+
 foreach (var withPreheader in new[] { false, true })
 {
     Test($"Unconditional self loop keeps calls inside the loop (preheader={withPreheader})", () =>

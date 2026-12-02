@@ -9,6 +9,7 @@ namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 {
+    private readonly HashSet<BasicBlock> _inlinedLoopExits = [];
     private sealed record LoopLayout(int Start, int End, BasicBlock Header, bool NegateCondition, bool Infinite, 
         BasicBlock? ImplicitBackEdge, BasicBlock? ExitBlock);
 
@@ -555,6 +556,18 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
     {
         var header = loop.Header;
 
+        if (TryEmitNaturalLoop(syms, func, loop, out var naturalLoop))
+        {
+            nodes.Add(naturalLoop);
+            var body = func.Loops.First(candidate => ReferenceEquals(candidate.Header, header)).Body;
+
+            for (var index = loop.Start; index <= loop.End; index++)
+                if (!body.Contains(func.Blocks[index]))
+                    EmitBlock(syms, func, index, loop.End, loopsByStart, nodes, enclosingHeaders, null);
+
+            return;
+        }
+
         if (header.Terminator.Item1 is Branch)
         {
             nodes.Add(CreateLabel(syms, header));
@@ -642,6 +655,98 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             if (exitIndex > loop.Start && exitIndex <= loop.End)
                 EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
         }
+    }
+
+    private bool TryEmitNaturalLoop(SymbolTable syms, IR.Function func, LoopLayout layout, out WhileStmtNode statement)
+    {
+        statement = null!;
+        var loop = func.Loops.First(candidate => ReferenceEquals(candidate.Header, layout.Header));
+
+        if (layout.Infinite || layout.ExitBlock is null
+            || !ReferenceEquals(layout.Header, func.Blocks[layout.Start])
+            || func.Loops.Any(other => !ReferenceEquals(other, loop) && other.Body.Any(loop.Body.Contains)))
+            return false;
+
+        var body = loop.Body.ToHashSet();
+        var path = new HashSet<BasicBlock>();
+        var terminalExits = new HashSet<BasicBlock>();
+        var budget = 4096;
+        var loopSymbols = new SymbolTable(syms);
+
+        bool Emit(BasicBlock block, List<Node> output, bool entry = false)
+        {
+            if (!entry && ReferenceEquals(block, loop.Header))
+                return true;
+
+            if (ReferenceEquals(block, layout.ExitBlock))
+            {
+                output.Add(new BreakStmtNode());
+                return true;
+            }
+
+            if (--budget < 0 || !path.Add(block))
+                return false;
+
+            // Outside the natural body, only terminal error paths may be inlined.
+            if (!body.Contains(block) && block.Terminator.Item1 is not (Return or Unreachable))
+            {
+                path.Remove(block);
+                return false;
+            }
+
+            AddTranslatedInstructions(output, loopSymbols, block.Instructions);
+            var success = false;
+
+            switch (block.Terminator.Item1)
+            {
+                case Branch { BlockTarget: { } target }:
+                    success = Emit(target, output);
+                    break;
+                case CBranch { TrueTarget: { } trueTarget, FalseTarget: { } falseTarget } branch:
+                    var trueNodes = new List<Node>();
+                    var falseNodes = new List<Node>();
+                    success = Emit(trueTarget, trueNodes) && Emit(falseTarget, falseNodes);
+
+                    if (success)
+                    {
+                        Node condition = Translate(loopSymbols, branch.Cmp);
+
+                        if (trueNodes.Count == 0 && falseNodes.Count > 0)
+                        {
+                            condition = new LogicalNotNode(condition);
+                            (trueNodes, falseNodes) = (falseNodes, trueNodes);
+                        }
+
+                        output.Add(new IfStmtNode(condition,
+                            new BlockNode(loopSymbols, trueNodes.ToImmutableArray()),
+                            falseNodes.Count == 0 ? null : new BlockNode(loopSymbols, falseNodes.ToImmutableArray())));
+                    }
+
+                    break;
+                case Return or Unreachable:
+                    output.Add(Translate(loopSymbols, block.Terminator.Item1));
+                    if (!body.Contains(block))
+                        terminalExits.Add(block);
+                    success = true;
+                    break;
+            }
+
+            path.Remove(block);
+            return success;
+        }
+
+        var nodes = new List<Node>();
+
+        if (!Emit(loop.Header, nodes, entry: true))
+            return false;
+
+        foreach (var terminal in terminalExits)
+            if (func.Blocks.Where(block => GetSuccessors(block).Contains(terminal))
+                .All(block => body.Contains(block) || terminalExits.Contains(block)))
+                _inlinedLoopExits.Add(terminal);
+
+        statement = new WhileStmtNode(null, new BlockNode(loopSymbols, nodes.ToImmutableArray()));
+        return true;
     }
 
     private void EmitLoopRange(
@@ -1122,6 +1227,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         BasicBlock? implicitBackEdge)
     {
         var block = func.Blocks[blockIndex];
+        if (_inlinedLoopExits.Contains(block))
+            return;
+
         nodes.Add(CreateLabel(syms, block));
         AddTranslatedInstructions(nodes, syms, block.Instructions);
 
