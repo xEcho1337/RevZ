@@ -24,7 +24,8 @@ public abstract class ProviderHttpAdapter : IAiProviderAdapter
         Definition = definition;
         Http = new HttpClient
         {
-            BaseAddress = new Uri(definition.BaseUrl.TrimEnd('/') + "/")
+            BaseAddress = new Uri(definition.BaseUrl.TrimEnd('/') + "/"),
+            Timeout = TimeSpan.FromMinutes(5)
         };
 
         foreach (var header in definition.Headers)
