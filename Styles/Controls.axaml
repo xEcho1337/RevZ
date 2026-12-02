@@ -1202,4 +1202,11 @@
     <Style Selector="ListBox.pet-cards ListBoxItem:selected">
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
+    <Style Selector="Viewbox.activity-chevron">
+        <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
+    </Style>
+
+    <Style Selector="Viewbox.activity-chevron.expanded">
+        <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+    </Style>
 </Styles>

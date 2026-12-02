@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,11 +36,7 @@ public partial class ChatSessionViewModel : ObservableObject
     public bool HasMessages => Messages.Count > 0;
     public bool NoMessagesShown => !HasMessages;
 
-    private readonly ThinkChatMessage _thinkingMessage = new()
-    {
-        Text = "Working",
-        Timestamp = DateTime.Now
-    };
+    private ThinkChatMessage? _thinkingMessage;
 
     private CancellationTokenSource? _responseCancellation;
     private QuestionChatMessage? _pendingQuestion;
@@ -103,7 +100,9 @@ public partial class ChatSessionViewModel : ObservableObject
             TaskCreationOptions.RunContinuationsAsynchronously);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            Messages.Remove(_thinkingMessage);
+            if (_thinkingMessage is not null)
+                _thinkingMessage.IsWorking = false;
+
             var question = new QuestionChatMessage(request, completion, CancelResponse);
             _pendingQuestion = question;
             Messages.Add(question);
@@ -117,6 +116,12 @@ public partial class ChatSessionViewModel : ObservableObject
         {
             if (_pendingQuestion?.Completion == completion)
                 _pendingQuestion = null;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (_thinkingMessage is not null && IsProcessing)
+                    _thinkingMessage.IsWorking = true;
+            });
         }
     }
 
@@ -130,13 +135,13 @@ public partial class ChatSessionViewModel : ObservableObject
 
     private void OnAiActivity(AiActivity activity)
     {
+        var working = _thinkingMessage;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!IsProcessing)
+            if (working is null || !ReferenceEquals(working, _thinkingMessage))
                 return;
-            
-            var existing = Messages.LastOrDefault(message => message is ToolCallChatMessage tool
-                                                             && tool.ActivityId == activity.Id) as ToolCallChatMessage;
+
+            var existing = working.ToolCalls.FirstOrDefault(tool => tool.ActivityId == activity.Id);
             if (existing is not null)
             {
                 existing.ActivityDetails = activity.Details;
@@ -145,8 +150,7 @@ public partial class ChatSessionViewModel : ObservableObject
             }
             else
             {
-                Messages.Remove(_thinkingMessage);
-                Messages.Add(new ToolCallChatMessage
+                working.ToolCalls.Add(new ToolCallChatMessage
                 {
                     ToolName = activity.ToolName,
                     ActivityId = activity.Id,
@@ -154,7 +158,6 @@ public partial class ChatSessionViewModel : ObservableObject
                     ActivityOutput = activity.Output,
                     Timestamp = DateTime.Now
                 });
-                Messages.Add(_thinkingMessage);
             }
         });
     }
@@ -176,7 +179,13 @@ public partial class ChatSessionViewModel : ObservableObject
             return;
         }
 
-        // show placeholder
+        _thinkingMessage = new ThinkChatMessage { Text = "Working", Timestamp = DateTime.Now };
+        var workingMessage = _thinkingMessage;
+        var elapsed = Stopwatch.StartNew();
+        var workingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        workingTimer.Tick += (_, _) => workingMessage.UpdateElapsed(elapsed.Elapsed);
+        workingMessage.UpdateElapsed(elapsed.Elapsed);
+        workingTimer.Start();
         Messages.Add(_thinkingMessage);
         
         using var cancellation = new CancellationTokenSource();
@@ -195,26 +204,34 @@ public partial class ChatSessionViewModel : ObservableObject
 
             var response = await Client.Chat(convo, cancellation.Token);
 
-            // remove Thinking... placeholder
-            Messages.Remove(_thinkingMessage);
             Messages.Add(new AssistantChatMessage(this) { Text = response, Timestamp = DateTime.Now });
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            Messages.Remove(_thinkingMessage);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[LLM Error] {ex}");
-            Messages.Remove(_thinkingMessage);
             Messages.Add(new AssistantChatMessage(this) { Text = "[LLM Error] " + ex.Message, Timestamp = DateTime.Now });
         }
         finally
         {
+            workingTimer.Stop();
+            elapsed.Stop();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
             if (ReferenceEquals(_responseCancellation, cancellation))
                 _responseCancellation = null;
             
             IsProcessing = false;
+
+            if (_thinkingMessage is { } working)
+            {
+                working.Complete(elapsed.Elapsed);
+
+                if (working.ToolCalls.Count == 0)
+                    Messages.Remove(working);
+            }
         }
     }
 
@@ -278,7 +295,45 @@ public abstract class ChatMessage : ObservableObject
 
 public sealed class UserChatMessage : ChatMessage;
 
-public sealed class ThinkChatMessage : ChatMessage;
+public sealed class ThinkChatMessage : ChatMessage
+{
+    public ObservableCollection<ToolCallChatMessage> ToolCalls { get; } = [];
+
+    public bool IsExpanded
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    public bool IsWorking
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
+
+    public void Complete(TimeSpan duration)
+    {
+        Text = $"Worked for {FormatDuration(duration)}";
+        IsWorking = false;
+        OnTextUpdated();
+    }
+
+    public void UpdateElapsed(TimeSpan duration)
+    {
+        Text = $"Working for {FormatDuration(duration)}";
+        OnTextUpdated();
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        var hours = Math.Max(0, (int)duration.TotalHours);
+        var minutes = Math.Max(0, duration.Minutes);
+        var seconds = Math.Max(0, duration.Seconds);
+        return hours > 0 ? $"{hours}h {minutes}m {seconds}s"
+            : minutes > 0 ? $"{minutes}m {seconds}s"
+            : $"{seconds}s";
+    }
+}
 
 public sealed class AssistantChatMessage(ChatSessionViewModel viewModel) : ChatMessage
 {

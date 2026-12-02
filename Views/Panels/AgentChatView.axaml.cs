@@ -205,6 +205,12 @@ public partial class AgentChatView : UserControl
             activity.IsActivityExpanded = !activity.IsActivityExpanded;
     }
 
+    private void ToggleWorking(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ThinkChatMessage working })
+            working.IsExpanded = !working.IsExpanded;
+    }
+
     private void SendMessage()
     {
         var vm = InputBox.DataContext as ChatToolViewModel ?? DataContext as ChatToolViewModel;

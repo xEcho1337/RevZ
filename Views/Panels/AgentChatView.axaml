@@ -156,32 +156,20 @@
                                                          SelectionBrush="{DynamicResource SelectionAssistant}"
                                                          IsHitTestVisible="True"/>
                                 </Border>
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <Button Classes="copy-button"
-                                            Click="CopyMessage"
-                                            ToolTip.Tip="Copy"
-                                            HorizontalAlignment="Left"
-                                            Margin="5,0,0,0">
-                                        <Panel>
-                                            <Viewbox Classes="icon-copy" Width="14" Height="14" Stretch="Uniform">
-                                                <Svg Path="/Assets/Icons/new/copy.svg"/>
-                                            </Viewbox>
-                                            <Viewbox Classes="icon-check" Width="14" Height="14" Stretch="Uniform">
-                                                <Svg Path="/Assets/Icons/new/checkmark.svg"/>
-                                            </Viewbox>
-                                        </Panel>
-                                    </Button>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource TextMuted}"
-                                                   FontSize="12"
-                                                   Text="Worked for "/>
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource TextMuted}"
-                                                   FontSize="12"
-                                                   Text="{Binding WorkTime}"/>
-                                    </StackPanel>
-                                </StackPanel>
+                                <Button Classes="copy-button"
+                                        Click="CopyMessage"
+                                        ToolTip.Tip="Copy"
+                                        HorizontalAlignment="Left"
+                                        Margin="5,0,0,0">
+                                    <Panel>
+                                        <Viewbox Classes="icon-copy" Width="14" Height="14" Stretch="Uniform">
+                                            <Svg Path="/Assets/Icons/new/copy.svg"/>
+                                        </Viewbox>
+                                        <Viewbox Classes="icon-check" Width="14" Height="14" Stretch="Uniform">
+                                            <Svg Path="/Assets/Icons/new/checkmark.svg"/>
+                                        </Viewbox>
+                                    </Panel>
+                                </Button>
                             </StackPanel>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type chat:QuestionChatMessage}">
@@ -278,12 +266,19 @@
                             </StackPanel>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type chat:ThinkChatMessage}">
-                            <StackPanel Margin="6" Spacing="2" HorizontalAlignment="Left">
-                                <Border Padding="10" CornerRadius="8" Background="Transparent">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Viewbox Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center">
-                                            <Canvas Width="24" Height="24"
-                                                    Background="Transparent"
+                            <StackPanel Margin="12,2"
+                                        Spacing="4">
+                                <Button Classes="tool-card-header"
+                                        Click="ToggleWorking"
+                                        HorizontalAlignment="Left"
+                                        AutomationProperties.Name="Expand or collapse Working">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="6">
+                                        <Viewbox Width="14"
+                                                 Height="14"
+                                                 IsVisible="{Binding IsWorking}">
+                                            <Canvas Width="24"
+                                                    Height="24"
                                                     AttachedToVisualTree="LoadingSpinnerAttached"
                                                     DetachedFromVisualTree="LoadingSpinnerDetached">
                                                 <Path Data="M12 3C16.9706 3 21 7.02944 21 12"
@@ -291,46 +286,68 @@
                                                       Stroke="{DynamicResource TextPrimary}"
                                                       StrokeThickness="2"
                                                       StrokeLineCap="Round"
-                                                      StrokeDashArray="15"
-                                                      StrokeDashOffset="0"/>
+                                                      StrokeDashArray="15"/>
                                             </Canvas>
                                         </Viewbox>
                                         <TextBlock Text="{Binding Text}"
                                                    Foreground="{DynamicResource TextPrimary}"/>
+                                        <Viewbox Width="12"
+                                                 Height="12"
+                                                 Classes="activity-chevron"
+                                                 Classes.expanded="{Binding IsExpanded}"
+                                                 VerticalAlignment="Center">
+                                            <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
+                                        </Viewbox>
                                     </StackPanel>
+                                </Button>
+                                <Border IsVisible="{Binding IsExpanded}"
+                                        Margin="5,0,0,0"
+                                        Padding="5,0,0,0"
+                                        BorderThickness="1,0,0,0"
+                                        BorderBrush="{DynamicResource BorderSubtle}">
+                                    <ItemsControl ItemsSource="{Binding ToolCalls}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type chat:ToolCallChatMessage}">
+                                                <Grid Margin="3,2" HorizontalAlignment="Left">
+                                                    <Border Padding="0" Background="Transparent" MinWidth="150" MaxWidth="900">
+                                                        <StackPanel Spacing="6">
+                                                            <Button Classes="tool-card-header" Click="ToggleToolActivity" HorizontalContentAlignment="Stretch">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                                                    <TextBlock Text="{Binding FormattedMessage}"
+                                                                               Foreground="{DynamicResource TextMuted}"
+                                                                               FontWeight="Bold"/>
+                                                                    <Viewbox Grid.Column="1"
+                                                                             Classes="activity-chevron"
+                                                                             Classes.expanded="{Binding IsActivityExpanded}"
+                                                                             Width="12"
+                                                                             Height="12"
+                                                                             Stretch="Uniform"
+                                                                             VerticalAlignment="Center">
+                                                                        <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
+                                                                    </Viewbox>
+                                                                </Grid>
+                                                            </Button>
+                                                            <StackPanel IsVisible="{Binding IsActivityExpanded}" Spacing="5" Margin="14,0,0,0">
+                                                                <TextBlock Text="Tool Input" IsVisible="{Binding HasActivityDetails}"
+                                                                           Foreground="{DynamicResource TextSecondary}" FontSize="12"/>
+                                                                <SelectableTextBlock Text="{Binding ActivityDetails}" IsVisible="{Binding HasActivityDetails}"
+                                                                                     TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}"
+                                                                                     FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
+                                                                <TextBlock Text="Tool Output" IsVisible="{Binding HasActivityOutput}"
+                                                                           Foreground="{DynamicResource TextSecondary}" FontSize="12"
+                                                                           Margin="0,4,0,0"/>
+                                                                <SelectableTextBlock Text="{Binding ActivityOutput}" IsVisible="{Binding HasActivityOutput}"
+                                                                                     TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}"
+                                                                                     FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </Border>
                             </StackPanel>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type chat:ToolCallChatMessage}">
-                            <Grid Margin="12,2" HorizontalAlignment="Left">
-                                <Border Padding="0" Background="Transparent" MinWidth="150" MaxWidth="900">
-                                    <StackPanel Spacing="6">
-                                        <Button Classes="tool-card-header" Click="ToggleToolActivity" HorizontalContentAlignment="Stretch">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                                <TextBlock Text="{Binding FormattedMessage}"
-                                                           Foreground="{DynamicResource TextMuted}"
-                                                           FontWeight="Bold"/>
-                                                <Viewbox Grid.Column="1" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center">
-                                                    <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
-                                                </Viewbox>
-                                            </Grid>
-                                        </Button>
-                                        <StackPanel IsVisible="{Binding IsActivityExpanded}" Spacing="5" Margin="14,0,0,0">
-                                            <TextBlock Text="Tool Input" IsVisible="{Binding HasActivityDetails}"
-                                                       Foreground="{DynamicResource TextSecondary}" FontSize="12"/>
-                                            <SelectableTextBlock Text="{Binding ActivityDetails}" IsVisible="{Binding HasActivityDetails}"
-                                                                 TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}"
-                                                                 FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
-                                            <TextBlock Text="Tool Output" IsVisible="{Binding HasActivityOutput}"
-                                                       Foreground="{DynamicResource TextSecondary}" FontSize="12"
-                                                       Margin="0,4,0,0"/>
-                                            <SelectableTextBlock Text="{Binding ActivityOutput}" IsVisible="{Binding HasActivityOutput}"
-                                                                 TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}"
-                                                                 FontFamily="{DynamicResource CodeFont}" FontSize="12"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
                         </DataTemplate>
                     </ItemsControl.DataTemplates>
                     <ItemsControl.ItemsPanel>
