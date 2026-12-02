@@ -11,6 +11,7 @@ internal sealed class AstExecution
     private readonly Dictionary<string, long> _variables = [];
     private readonly Dictionary<long, long> _memory = [];
     private readonly Stack<string> _loopExits = [];
+    private readonly Stack<int> _loopStarts = [];
     private readonly long _validationResult;
     private readonly string? _noReturn;
     private readonly long _syscallResult;
@@ -74,12 +75,18 @@ internal sealed class AstExecution
                 var start = _code.Count;
                 var exit = $"test_loop_exit_{start}";
                 _loopExits.Push(exit);
+                _loopStarts.Push(start);
                 if (loop.Condition is not null)
                     _code.Add(() => { if (Evaluate(loop.Condition) == 0) _pc = _labels[exit]; });
                 Emit(loop.Body);
                 _code.Add(() => _pc = start);
                 _labels[exit] = _code.Count;
                 _loopExits.Pop();
+                _loopStarts.Pop();
+                break;
+            case ContinueStmtNode:
+                var loopStart = _loopStarts.Peek();
+                _code.Add(() => _pc = loopStart);
                 break;
             case BreakStmtNode:
                 Jump(_loopExits.Peek());

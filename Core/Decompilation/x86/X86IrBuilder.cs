@@ -486,33 +486,6 @@ public class X86IrBuilder(
         _lastOverflow = null;
     }
 
-    private void StoreConstantBytes(Value address, Const value, byte size, ulong instructionAddress)
-    {
-        var raw = unchecked((ulong)value.Immediate);
-
-        if (raw == 0)
-        {
-            Add(new Store(address, value), [address, value], instructionAddress);
-            return;
-        }
-
-        for (byte offset = 0; offset < size; offset++)
-        {
-            var byteAddress = address;
-            if (offset != 0)
-            {
-                var indexed = CreateNamedValue("arith", AddressType);
-                var displacement = CreateConstValue(false, PointerSize, offset);
-                Add(new BinaryOperation(BinaryOperation.Operator.Add, indexed, address, displacement),
-                    [address, displacement], instructionAddress);
-                byteAddress = indexed;
-            }
-
-            var data = CreateConstValue(false, TypeInfo.Bit8, (long)((raw >> (offset * 8)) & 0xFF));
-            Add(new Store(byteAddress, data), [byteAddress, data], instructionAddress);
-        }
-    }
-
     private void ParseImul(X86Instruction instr)
     {
         var operands = instr.Details.Operands;
@@ -1080,10 +1053,7 @@ public class X86IrBuilder(
                         {
                             case X86OperandType.Memory:
                                 var memAddr = ComputeMemAddr(dest.Memory, instr);
-                                if (srcValue is Const constant && dest.Size > 1)
-                                    StoreConstantBytes(memAddr, constant, dest.Size, addr);
-                                else
-                                    Add(new Store(memAddr, srcValue), [memAddr, srcValue], addr);
+                                Add(new Store(memAddr, srcValue), [memAddr, srcValue], addr);
                                 break;
 
                             case X86OperandType.Register:

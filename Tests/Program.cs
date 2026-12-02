@@ -346,6 +346,16 @@ FunctionNode FixtureFunction(string name, string hex)
     return decompiler.Ast.GetFunctionNode(name)!;
 }
 
+Test("LEA pointer stored on the stack keeps its full width", () =>
+{
+    // Save an absolute address, cross a syscall, then reload the saved pointer.
+    var function = FixtureFunction("saved_pointer", "554889E54883EC10488D042504204000488945F8B8270000000F05488B45F8C9C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Contains("stack_0x8 = 0x402004;"), "The pointer store was split into character stores.");
+    Assert(!source.Contains("stack_0x7"), "A pointer must remain one stack slot.");
+    Assert(new AstExecution(function.Body).ReturnValue == 0x402004, "The reloaded pointer changed value.");
+});
+
 Test("sw-04 loop exit checks the saved canary through its stack slot", () =>
 {
     // main from sw-04: a stack buffer loop followed by the stack-canary check.
@@ -438,6 +448,31 @@ Test("Loop with two latches and an interleaved return preserves both iteration p
         Assert(new AstExecution(function.Body, count).ReturnValue == expected,
             $"The two-latch loop changed behavior for {count} iterations.");
     }
+});
+
+Test("Loop exits reconverge through distinct blocks before a shared epilogue", () =>
+{
+    var function = FixtureFunction("shared_epilogue", "EB004883FF00750948C7060A000000EB154883FF0274064883EF01EBE548C70614000000EB00488B06C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
+        "Multiple exit paths should join after the loop without labels.");
+
+    foreach (var count in new[] { 0, 1, 2, 5, 16 })
+        Assert(new AstExecution(function.Body, count).ReturnValue == (count < 2 ? 10 : 20),
+            $"The wrong loop exit was taken for input {count}.");
+});
+
+Test("Nested loop break and continue target the correct enclosing loop", () =>
+{
+    var function = FixtureFunction("nested_counter", "48C706000000004883FF00741E48C74608030000004883060148836E080148837E080075F04883EF01EBDC488B06C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Split("while (").Length == 3 && !source.Contains("goto ") && !source.Contains("LABEL_"),
+        "Both loops should be structured without labels.");
+    Assert(source.Contains("continue;") && source.Contains("break;"), "Loop transfers were not recovered.");
+
+    foreach (var count in new[] { 0, 1, 2, 5, 16 })
+        Assert(new AstExecution(function.Body, count).ReturnValue == count * 3,
+            $"Nested loop control flow changed for {count} iterations.");
 });
 
 foreach (var withPreheader in new[] { false, true })

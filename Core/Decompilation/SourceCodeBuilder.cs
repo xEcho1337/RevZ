@@ -248,6 +248,10 @@ public class SourceCodeBuilder
                 WriteLine("break;", i);
                 break;
 
+            case ContinueStmtNode:
+                WriteLine("continue;", i);
+                break;
+
             case LogicalNotNode v:
                 Write("!", i);
                 if (v.Value is IdentifierNode)
@@ -525,7 +529,7 @@ public class SourceCodeBuilder
         => node switch
         {
             BlockNode block => block.Nodes.Length > 0 && EndsControlFlow(block.Nodes[^1]),
-            ReturnNode or UnreachableNode or GotoNode or BreakStmtNode => true,
+            ReturnNode or UnreachableNode or GotoNode or BreakStmtNode or ContinueStmtNode => true,
             IfStmtNode v => EndsControlFlow(v.True)
                 && v.False != null
                 && EndsControlFlow(v.False),

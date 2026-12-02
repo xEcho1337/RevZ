@@ -22,6 +22,7 @@ public record IfStmtNode(Node Condition, Node True, Node? False) : Node;
 // A null condition represents an infinite loop (`while (1)`).
 public record WhileStmtNode(Node? Condition, BlockNode Body) : Node;
 public record BreakStmtNode : Node;
+public record ContinueStmtNode : Node;
 public record LogicalNotNode(Node Value) : Node;
 
 public record CallFunctionNode(Symbol? Symbol, Node? Node, ImmutableArray<Node> Arguments, Symbol? Result = null) : Node;
@@ -311,6 +312,10 @@ public class Ast(SymbolTable syms)
 
             case BreakStmtNode:
                 PrintIndent("|> break", i);
+                break;
+
+            case ContinueStmtNode:
+                PrintIndent("|> continue", i);
                 break;
 
             case LogicalNotNode v:

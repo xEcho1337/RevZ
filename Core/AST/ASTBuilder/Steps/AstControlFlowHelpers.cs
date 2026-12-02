@@ -57,7 +57,7 @@ internal static class AstControlFlowHelpers
         {
             BlockNode block => EndsControlFlow(block.Nodes),
             IdentifierNode identifier => identifier.Symbol.Kind == SymbolKind.Label,
-            ReturnNode or UnreachableNode or GotoNode or BreakStmtNode => true,
+            ReturnNode or UnreachableNode or GotoNode or BreakStmtNode or ContinueStmtNode => true,
             CallFunctionNode call => IsNoReturnCall(call.Symbol?.Name),
             IfStmtNode statement => EndsControlFlow(statement.True)
                 && statement.False != null

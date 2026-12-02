@@ -556,7 +556,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
     {
         var header = loop.Header;
 
-        if (TryEmitNaturalLoop(syms, func, loop, out var naturalLoop))
+        if (TryEmitNaturalLoop(syms, func, loop, out var naturalLoop, out _))
         {
             nodes.Add(naturalLoop);
             var body = func.Loops.First(candidate => ReferenceEquals(candidate.Header, header)).Body;
@@ -657,28 +657,34 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
         }
     }
 
-    private bool TryEmitNaturalLoop(SymbolTable syms, IR.Function func, LoopLayout layout, out WhileStmtNode statement)
+    private bool TryEmitNaturalLoop(SymbolTable syms, IR.Function func, LoopLayout layout,
+        out WhileStmtNode statement, out BasicBlock? continuation)
     {
         statement = null!;
+        continuation = null;
         var loop = func.Loops.First(candidate => ReferenceEquals(candidate.Header, layout.Header));
 
-        if (layout.Infinite || layout.ExitBlock is null
-            || !ReferenceEquals(layout.Header, func.Blocks[layout.Start])
-            || func.Loops.Any(other => !ReferenceEquals(other, loop) && other.Body.Any(loop.Body.Contains)))
+        if (!ReferenceEquals(layout.Header, func.Blocks[layout.Start]))
             return false;
 
         var body = loop.Body.ToHashSet();
+        var exits = body.SelectMany(GetSuccessors).Where(block => !body.Contains(block)).Distinct().ToArray();
+        var follow = FindCommonPostDominator(func, exits);
         var path = new HashSet<BasicBlock>();
-        var terminalExits = new HashSet<BasicBlock>();
+        var inlinedExits = new HashSet<BasicBlock>();
+        var previousInlinedExits = _inlinedLoopExits.ToHashSet();
         var budget = 4096;
         var loopSymbols = new SymbolTable(syms);
 
         bool Emit(BasicBlock block, List<Node> output, bool entry = false)
         {
             if (!entry && ReferenceEquals(block, loop.Header))
+            {
+                output.Add(new ContinueStmtNode());
                 return true;
+            }
 
-            if (ReferenceEquals(block, layout.ExitBlock))
+            if (ReferenceEquals(block, follow))
             {
                 output.Add(new BreakStmtNode());
                 return true;
@@ -687,12 +693,21 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             if (--budget < 0 || !path.Add(block))
                 return false;
 
-            // Outside the natural body, only terminal error paths may be inlined.
-            if (!body.Contains(block) && block.Terminator.Item1 is not (Return or Unreachable))
+            var nested = func.Loops.FirstOrDefault(candidate => !ReferenceEquals(candidate, loop)
+                && ReferenceEquals(candidate.Header, block)
+                && candidate.Body.All(body.Contains));
+
+            if (nested is not null)
             {
+                var nestedSuccess = TryCreateLoopLayout(func, nested, out var nestedLayout)
+                    && TryEmitNaturalLoop(loopSymbols, func, nestedLayout, out var nestedStatement, out var nestedContinuation)
+                    && EmitNested(nestedStatement, nestedContinuation, output);
                 path.Remove(block);
-                return false;
+                return nestedSuccess;
             }
+
+            if (!body.Contains(block))
+                inlinedExits.Add(block);
 
             AddTranslatedInstructions(output, loopSymbols, block.Instructions);
             var success = false;
@@ -711,7 +726,8 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
                     {
                         Node condition = Translate(loopSymbols, branch.Cmp);
 
-                        if (trueNodes.Count == 0 && falseNodes.Count > 0)
+                        if (trueNodes.Count == 0 && falseNodes.Count > 0
+                            || IsDirectLoopTransfer(falseNodes) && (!IsDirectLoopTransfer(trueNodes) || falseNodes.Count < trueNodes.Count))
                         {
                             condition = new LogicalNotNode(condition);
                             (trueNodes, falseNodes) = (falseNodes, trueNodes);
@@ -719,14 +735,16 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
 
                         output.Add(new IfStmtNode(condition,
                             new BlockNode(loopSymbols, trueNodes.ToImmutableArray()),
-                            falseNodes.Count == 0 ? null : new BlockNode(loopSymbols, falseNodes.ToImmutableArray())));
+                            falseNodes.Count == 0 || IsDirectLoopTransfer(trueNodes)
+                                ? null : new BlockNode(loopSymbols, falseNodes.ToImmutableArray())));
+
+                        if (IsDirectLoopTransfer(trueNodes))
+                            output.AddRange(falseNodes);
                     }
 
                     break;
                 case Return or Unreachable:
                     output.Add(Translate(loopSymbols, block.Terminator.Item1));
-                    if (!body.Contains(block))
-                        terminalExits.Add(block);
                     success = true;
                     break;
             }
@@ -735,19 +753,88 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString)
             return success;
         }
 
+        bool EmitNested(WhileStmtNode nested, BasicBlock? continuation, List<Node> output)
+        {
+            output.Add(nested);
+            return continuation is null || Emit(continuation, output);
+        }
+
         var nodes = new List<Node>();
 
         if (!Emit(loop.Header, nodes, entry: true))
+        {
+            _inlinedLoopExits.IntersectWith(previousInlinedExits);
             return false;
+        }
 
-        foreach (var terminal in terminalExits)
+        foreach (var terminal in inlinedExits)
             if (func.Blocks.Where(block => GetSuccessors(block).Contains(terminal))
-                .All(block => body.Contains(block) || terminalExits.Contains(block)))
+                .All(block => body.Contains(block) || inlinedExits.Contains(block)))
                 _inlinedLoopExits.Add(terminal);
 
         statement = new WhileStmtNode(null, new BlockNode(loopSymbols, nodes.ToImmutableArray()));
+        continuation = follow;
         return true;
     }
+
+    private static BasicBlock? FindCommonPostDominator(IR.Function function, BasicBlock[] exits)
+    {
+        if (exits.Length == 0)
+            return null;
+
+        var terminating = function.Blocks.Where(block => !GetSuccessors(block).Any()).ToHashSet();
+        var changed = true;
+
+        while (changed)
+        {
+            changed = false;
+
+            foreach (var block in function.Blocks)
+                if (GetSuccessors(block).Any(terminating.Contains))
+                    changed |= terminating.Add(block);
+        }
+
+        var postDominators = function.Blocks.ToDictionary(block => block,
+            block => !terminating.Contains(block) ? new HashSet<BasicBlock>()
+                : GetSuccessors(block).Any() ? terminating.ToHashSet() : new HashSet<BasicBlock> { block });
+        changed = true;
+
+        while (changed)
+        {
+            changed = false;
+
+            foreach (var block in function.Blocks)
+            {
+                var successors = GetSuccessors(block).ToArray();
+
+                if (successors.Length == 0 || !terminating.Contains(block))
+                    continue;
+
+                var common = postDominators[successors[0]].ToHashSet();
+
+                foreach (var successor in successors.Skip(1))
+                    common.IntersectWith(postDominators[successor]);
+
+                common.Add(block);
+
+                if (common.SetEquals(postDominators[block]))
+                    continue;
+
+                postDominators[block] = common;
+                changed = true;
+            }
+        }
+
+        var candidates = postDominators[exits[0]].ToHashSet();
+
+        foreach (var exit in exits.Skip(1))
+            candidates.IntersectWith(postDominators[exit]);
+
+        return candidates.OrderByDescending(block => postDominators[block].Count).FirstOrDefault();
+    }
+
+    private static bool IsDirectLoopTransfer(List<Node> nodes)
+        => nodes.Count > 0 && nodes[^1] is BreakStmtNode or ContinueStmtNode or ReturnNode or UnreachableNode;
 
     private void EmitLoopRange(
         SymbolTable syms,
