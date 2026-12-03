@@ -23,6 +23,7 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
     private readonly X86CpuProfile _cpuProfile = x86CpuProfile;
     private readonly object _decompilationGate = new();
     private Module? _module;
+    private readonly Dictionary<string, IR.Function> _irFunctions = [];
     private IReadOnlyList<string> _functionNames = [];
     public DecompilationMode Mode { get; private set; }
     public ElfFile File { get; } = file;
@@ -71,6 +72,12 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
             CurrentFunctionName = newName;
 
         _functionNames = _functionNames.Select(name => name == oldName ? newName : name).ToArray();
+
+        if (_irFunctions.Remove(oldName, out var irFunction))
+        {
+            irFunction.Name = newName;
+            _irFunctions[newName] = irFunction;
+        }
 
         if (_module is not null)
         {
@@ -231,6 +238,7 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
         foreach (var function in functions)
         {
+            _irFunctions[function.Name] = function;
             var findings = AnalysisRunner.Run(new AnalysisContext(module, function), [analyzer]);
 
             foreach (var finding in findings.OrderBy(finding => finding.InstructionAddress))
@@ -252,6 +260,15 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
         {
             GetCallComments = call => comments.TryGetValue(call, out var lines) ? [.. lines] : []
         }.Build(functions);
+    }
+
+    public string? GetFunctionIr(string name)
+    {
+        lock (_decompilationGate)
+        {
+            DecompileFunction(name);
+            return _irFunctions.TryGetValue(name, out var function) ? Module.FormatFunction(function) : null;
+        }
     }
 
     public FunctionNode? DecompileFunction(string name)

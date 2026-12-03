@@ -677,6 +677,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
         var exits = body.SelectMany(GetSuccessors).Where(block => !body.Contains(block)).Distinct().ToArray();
         var follow = FindCommonPostDominator(func, exits);
         var path = new HashSet<BasicBlock>();
+        var emitted = new HashSet<BasicBlock>();
         var inlinedExits = new HashSet<BasicBlock>();
         var previousInlinedExits = _inlinedLoopExits.ToHashSet();
         var budget = 4096;
@@ -699,9 +700,16 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
                 return true;
             }
 
+            if (!emitted.Add(block))
+            {
+                output.Add(new GotoNode(new IdentifierNode(CreateLabel(loopSymbols, block).Symbol)));
+                return true;
+            }
+
             if (--budget < 0 || !path.Add(block))
                 return false;
 
+            output.Add(CreateLabel(loopSymbols, block));
             var nested = func.Loops.FirstOrDefault(candidate => !ReferenceEquals(candidate, loop)
                 && ReferenceEquals(candidate.Header, block)
                 && candidate.Body.All(body.Contains));
@@ -710,7 +718,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
             {
                 var nestedSuccess = TryCreateLoopLayout(func, nested, out var nestedLayout)
                     && TryEmitNaturalLoop(loopSymbols, func, nestedLayout, out var nestedStatement, out var nestedContinuation)
-                    && EmitNested(nestedStatement, nestedContinuation, output);
+                    && EmitNested(nestedStatement, nestedContinuation, output, stop);
                 path.Remove(block);
                 return nestedSuccess;
             }
@@ -729,9 +737,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
                 case CBranch { TrueTarget: { } trueTarget, FalseTarget: { } falseTarget } branch:
                     var trueNodes = new List<Node>();
                     var falseNodes = new List<Node>();
-                    var join = FindCommonPostDominator(func, [trueTarget, falseTarget]);
-                    if (join is null || !body.Contains(join) || path.Contains(join))
-                        join = stop;
+                    var join = FindJoin(trueTarget, falseTarget, stop) ?? stop;
 
                     success = Emit(trueTarget, trueNodes, stop: join) && Emit(falseTarget, falseNodes, stop: join);
 
@@ -769,10 +775,41 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
             return success;
         }
 
-        bool EmitNested(WhileStmtNode nested, BasicBlock? continuation, List<Node> output)
+        BasicBlock? FindJoin(BasicBlock left, BasicBlock right, BasicBlock? stop)
+        {
+            Dictionary<BasicBlock, int> Reachable(BasicBlock start)
+            {
+                var distances = new Dictionary<BasicBlock, int>();
+                var work = new Queue<(BasicBlock Block, int Distance)>();
+                work.Enqueue((start, 0));
+
+                while (work.TryDequeue(out var item))
+                {
+                    if (path.Contains(item.Block) || ReferenceEquals(item.Block, follow)
+                        || !distances.TryAdd(item.Block, item.Distance))
+                        continue;
+
+                    if (ReferenceEquals(item.Block, stop))
+                        continue;
+
+                    foreach (var successor in GetSuccessors(item.Block))
+                        work.Enqueue((successor, item.Distance + 1));
+                }
+
+                return distances;
+            }
+
+            var leftDistances = Reachable(left);
+            var rightDistances = Reachable(right);
+            return leftDistances.Keys.Where(rightDistances.ContainsKey)
+                .OrderBy(block => leftDistances[block] + rightDistances[block])
+                .FirstOrDefault();
+        }
+
+        bool EmitNested(WhileStmtNode nested, BasicBlock? continuation, List<Node> output, BasicBlock? stop)
         {
             output.Add(nested);
-            return continuation is null || Emit(continuation, output);
+            return continuation is null || Emit(continuation, output, stop: stop);
         }
 
         var nodes = new List<Node>();
@@ -850,7 +887,7 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
     }
 
     private static bool IsDirectLoopTransfer(List<Node> nodes)
-        => nodes.Count > 0 && nodes[^1] is BreakStmtNode or ContinueStmtNode or ReturnNode or UnreachableNode;
+        => nodes.Count > 0 && nodes[^1] is BreakStmtNode or ContinueStmtNode or ReturnNode or UnreachableNode or GotoNode;
 
     private void EmitLoopRange(
         SymbolTable syms,

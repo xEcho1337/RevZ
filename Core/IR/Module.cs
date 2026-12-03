@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using RevZ.Core.IR.IRBuilder;
 using RevZ.Core.IR.IRBuilder.Steps;
@@ -122,20 +123,29 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         StringSimplifier.Run(func, readOnlyStringTargets);
     }
 
+    public static string FormatFunction(Function function)
+    {
+        using var writer = new StringWriter();
+        writer.WriteLine($"--# FUNCTION: {function.Name} callconv({function.CallConv?.Name ?? "UNKNOWN"}) #--");
+
+        foreach (var block in function.Blocks)
+        {
+            writer.WriteLine($"{block.GetLabel()}: # pred: {string.Join(", ", block.Predecessors.Select(predecessor => predecessor.GetLabel()))}");
+
+            foreach (var (instruction, address) in block.Instructions)
+                writer.WriteLine($"    0x{address:X8}: {instruction}");
+
+            var terminator = block.Terminator.Item1 is Return { Value: { } value }
+                ? $"RET {value}" : block.Terminator.Item1.ToString();
+            writer.WriteLine($"    0x{block.Terminator.Item2:X8}: {terminator}");
+        }
+
+        return writer.ToString();
+    }
+
     public void Print()
     {
-        foreach (var func in Functions)
-        {
-            Console.WriteLine($"\n--# FUNCTION: {func.Name} callconv({(func.CallConv != null ? $"{func.CallConv.Name} with {func.Parameters.Length} args passed" : "UNKNOWN")})#--");
-            for (int i = 0; i < func.Blocks.Count; i++)
-            {
-                var block = func.Blocks[i];
-
-                Console.WriteLine($"  {block.GetLabel()}:\t\t# pred: {string.Join(", ", block.Predecessors.Select(p => p.GetLabel()))}");
-                foreach (var instr in block.Instructions)
-                    Console.WriteLine($"\t0x{instr.Item2:X8}: {instr.Item1}");
-                Console.WriteLine($"\t0x{block.Terminator.Item2:X8}: {block.Terminator.Item1}");
-            }
-        }
+        foreach (var function in Functions)
+            Console.WriteLine(FormatFunction(function));
     }
 }

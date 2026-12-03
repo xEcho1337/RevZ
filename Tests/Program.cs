@@ -467,6 +467,37 @@ Test("Loop branches emit their shared tail once and preserve both paths", () =>
     }
 });
 
+Test("Partially shared loop paths keep one copy of their common block", () =>
+{
+    // One arm can leave early, so the shared syscall does not postdominate both arms.
+    var function = FixtureFunction("partial_loop_join", "48C706000000004883FF00742240F6C70174084883FF037416EB0390EB00B8270000000F05488306014883EF01EBD8488B06C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Split("__syscall(").Length == 2, "A partially shared block was duplicated.");
+
+    foreach (var count in new[] { 0, 1, 2, 3, 4, 5, 16 })
+    {
+        var expected = count < 3 ? count : count - 3;
+        var execution = new AstExecution(function.Body, count);
+        Assert(execution.ReturnValue == expected && execution.Syscalls.Count == expected,
+            $"An early exit or shared block changed behavior for {count} iterations.");
+    }
+});
+
+Test("Loop branches share both a continuation and an external error block", () =>
+{
+    var function = FixtureFunction("shared_loop_error", "48C706000000004883FF00742940F6C70174084883FF037412EB064883FF04740A488306014883EF01EBDCB8270000000F05488B06C3488B06C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Split("__syscall(").Length == 2, "The shared external error block was duplicated.");
+
+    foreach (var count in new[] { 0, 1, 2, 3, 4, 5, 16 })
+    {
+        var expected = count < 3 ? count : Math.Max(0, count - 4);
+        var execution = new AstExecution(function.Body, count);
+        Assert(execution.ReturnValue == expected && execution.Syscalls.Count == (count >= 3 ? 1 : 0),
+            $"The continuation or shared error changed behavior for {count} iterations.");
+    }
+});
+
 Test("Loop exits reconverge through distinct blocks before a shared epilogue", () =>
 {
     var function = FixtureFunction("shared_epilogue", "EB004883FF00750948C7060A000000EB154883FF0274064883EF01EBE548C70614000000EB00488B06C3");

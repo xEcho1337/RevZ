@@ -93,6 +93,10 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
             field = value;
 
             field?.IsSelected = true;
+
+            if (_decompiler is not null)
+                _decompiler.CurrentFunctionName = field?.Name;
+
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
 
             if (_editor is not null && field is not null)
@@ -312,8 +316,9 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _editor?.Text = EmptyText;
     }
 
-    private void CloseTab(TabData tab)
+    public void CloseTab(TabData tab)
     {
+        CommitPendingRename();
         var index = Tabs.IndexOf(tab);
 
         if (index < 0)
@@ -353,33 +358,12 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         }
     }
 
-    private void Tab_Click(object? sender, RoutedEventArgs e)
+    public void SelectTab(TabData tab)
     {
         CommitPendingRename();
 
-        if (sender is not Border { DataContext: TabData tab })
-            return;
-
-        if (e is PointerPressedEventArgs pointer
-            && pointer.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.MiddleButtonPressed)
-        {
-            CloseTab(tab);
-            e.Handled = true;
-            return;
-        }
-
-        SelectedTab = tab;
-    }
-
-    private void CloseTab_Click(object? sender, RoutedEventArgs e)
-    {
-        CommitPendingRename();
-
-        if (sender is not Button { DataContext: TabData tab })
-            return;
-
-        CloseTab(tab);
-        e.Handled = true;
+        if (Tabs.Contains(tab))
+            SelectedTab = tab;
     }
 
     private void OnDecompilerEditorAttached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -402,8 +386,6 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         {
             control.Stroke = Brushes.Transparent;
         }
-
-        // DecompilerEditor.TextArea.LeftMargins.Remove(separator);
 
         editor.SetValue(DragDrop.AllowDropProperty, false);
         editor.TextArea.SetValue(DragDrop.AllowDropProperty, false);
@@ -1058,6 +1040,7 @@ public class TabData(string name, TextDocument document) : INotifyPropertyChange
 
     public string Name { get; set; } = name;
     public TextDocument Document { get; set; } = document;
+    public TextDocument IrDocument { get; } = new("// Loading IR…");
 
     public bool IsSelected
     {

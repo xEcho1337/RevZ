@@ -166,6 +166,7 @@ internal static class InstructionPatching
             assert(patched is not null && decompiler.Ast.RootNodes.Count == 1, "Patching rebuilt an unrelated function.");
             var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(patched!);
             assert(source.Contains("0x3"), "On-demand lookup returned the original unpatched body.");
+            assert(decompiler.GetFunctionIr("first")?.Contains("RET 3") == true, "Patched function IR is stale.");
             decompiler.DecompileAll();
             assert(ReferenceEquals(patched, decompiler.DecompileFunction("first")), "Completing analysis discarded the patched AST.");
         });
@@ -186,6 +187,7 @@ internal static class InstructionPatching
             var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
                 .Build(decompiler.Ast.GetFunctionNode("edited")!);
             assert(source.Contains("0x3"), "Patched function source is stale.");
+            assert(decompiler.GetFunctionIr("edited")?.Contains("RET 3") == true, "Patched function IR is stale.");
             assert(decompiler.StackRenames["edited"]["stack_0x8"] == "buffer", "Stack aliases were lost.");
             assert(new BinaryInspector(decompiler).GetBytes($"0x{fixture.File.EntryPoint:X}", 5).Hex == "B803000000",
                 "Analysis still reads original section bytes.");

@@ -10,6 +10,26 @@ internal static class OnDemandDecompilation
 {
     public static void Run(Action<string, Action> test, Action<bool, string> assert)
     {
+        test("IR source is available in eager and on-demand mode and follows function renames", () =>
+        {
+            foreach (var mode in new[] { DecompilationMode.All, DecompilationMode.OnDemand })
+            {
+                var decompiler = Create(mode);
+                var source = decompiler.GetFunctionIr("helper");
+                assert(source is not null && source.Contains("FUNCTION: helper") && source.Contains("LABEL_"),
+                    "The function IR is missing.");
+
+                if (mode == DecompilationMode.OnDemand)
+                    assert(decompiler.Ast.RootNodes.Count == 1, "Reading one IR body decompiled unrelated functions.");
+
+                assert(decompiler.RenameFunction("helper", "renamed_helper", out var error), error);
+                assert(decompiler.GetFunctionIr("renamed_helper")?.Contains("FUNCTION: renamed_helper") == true,
+                    "Renaming a function lost its IR.");
+                assert(decompiler.GetFunctionIr("helper") is null, "The old function name retained stale IR.");
+                assert(decompiler.GetFunctionIr("missing") is null, "Unknown functions must not return another function's IR.");
+            }
+        });
+
         test("On-demand analysis discovers functions without building their ASTs", () =>
         {
             var decompiler = Create(DecompilationMode.OnDemand);

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="using:RevZ.ViewModels"
+             xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              xmlns:panels="clr-namespace:RevZ.Views.Panels"
              x:Class="RevZ.Views.WorkspacePaneView"
              x:DataType="viewModels:WorkspacePaneViewModel"
@@ -30,14 +31,14 @@
                             BorderThickness="1"
                             CornerRadius="8">
                         <Grid x:Name="WorkspaceSwitcher"
-                              ColumnDefinitions="Auto,Auto,Auto,Auto,Auto"
+                              ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
                               ClipToBounds="True"
                               Focusable="True"
                               KeyDown="WorkspaceSwitcher_OnKeyDown"
                               SizeChanged="WorkspaceSwitcher_OnSizeChanged">
                             <Border x:Name="WorkspaceSelectionIndicator"
                                     Grid.Column="0"
-                                    Grid.ColumnSpan="5"
+                                    Grid.ColumnSpan="6"
                                     ZIndex="0"
                                     Width="0"
                                     HorizontalAlignment="Left"
@@ -89,6 +90,18 @@
                                            HorizontalAlignment="Center"/>
                             </ToggleButton>
                             <ToggleButton Grid.Column="2"
+                                          x:Name="IrSwitcherButton"
+                                          Classes="workspace-switcher"
+                                          ZIndex="1"
+                                          IsVisible="{Binding IsIrOpen}"
+                                          IsChecked="{Binding IsIrSelected, Mode=OneWay}"
+                                          Click="ShowIr">
+                                <TextBlock Text="IR"
+                                           Foreground="{StaticResource TextPrimary}"
+                                           FontSize="13"
+                                           HorizontalAlignment="Center"/>
+                            </ToggleButton>
+                            <ToggleButton Grid.Column="3"
                                           x:Name="GraphSwitcherButton"
                                           Classes="workspace-switcher"
                                           ZIndex="1"
@@ -100,7 +113,7 @@
                                            FontSize="13"
                                            HorizontalAlignment="Center"/>
                             </ToggleButton>
-                            <ToggleButton Grid.Column="3"
+                            <ToggleButton Grid.Column="4"
                                           x:Name="HexSwitcherButton"
                                           Classes="workspace-switcher"
                                           ZIndex="1"
@@ -112,7 +125,7 @@
                                            FontSize="13"
                                            HorizontalAlignment="Center"/>
                             </ToggleButton>
-                            <ToggleButton Grid.Column="4"
+                            <ToggleButton Grid.Column="5"
                                           x:Name="StackSwitcherButton"
                                           Classes="workspace-switcher"
                                           ZIndex="1"
@@ -152,25 +165,101 @@
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="1">
-                <Border IsVisible="{Binding IsDisassemblySelected}">
+            <Grid Grid.Row="1"
+                  RowDefinitions="Auto,*">
+                <Border Grid.Row="0"
+                        IsVisible="{Binding IsFunctionViewSelected}">
+                    <Border x:DataType="panels:DecompilerView"
+                            DataContext="{Binding #DecompilerView}"
+                            BorderBrush="{StaticResource TabBorder}"
+                            BorderThickness="0,0,0,1"
+                            Background="{StaticResource Third}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="TabsControl"
+                                          ItemsSource="{Binding Tabs}"
+                                          Background="Transparent">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="panels:TabData">
+                                        <Border Name="TabBorder"
+                                                Classes="tab-item"
+                                                Background="{Binding Background}"
+                                                Cursor="Hand"
+                                                PointerPressed="FunctionTab_Click">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Margin="12,0,8,0"
+                                                        Height="30"
+                                                        VerticalAlignment="Center">
+
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="{StaticResource TextPrimary}"
+                                                           FontSize="14"
+                                                           VerticalAlignment="Center"
+                                                           MaxWidth="160"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <Button Classes="small-button close-button"
+                                                        Margin="8,0,0,0"
+                                                        Tag="{Binding}"
+                                                        Click="CloseFunctionTab_Click">
+                                                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                                                        <Svg Path="/Assets/Icons/new/cancel.svg"/>
+                                                    </Viewbox>
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </Border>
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsDisassemblySelected}">
                     <panels:DisassemblyView x:Name="DisassemblyView"/>
                 </Border>
-                <Border IsVisible="{Binding IsDecompilerSelected}">
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsDecompilerSelected}">
                     <panels:DecompilerView x:Name="DecompilerView"/>
                 </Border>
-                <Border IsVisible="{Binding IsGraphSelected}"
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsIrSelected}"
+                        Background="{DynamicResource Third}">
+                    <ae:TextEditor x:Name="IrEditor"
+                                   KeyDown="OnIrEditorKeyDown"
+                                   AttachedToVisualTree="OnIrEditorAttached"
+                                   DetachedFromVisualTree="OnIrEditorDetached"
+                                   Background="Transparent"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   IsReadOnly="True"
+                                   LineNumbersMargin="20,0"
+                                   Padding="20,0,0,0"
+                                   Text="// Select a function"
+                                   FontFamily="{StaticResource CodeFont}"
+                                   FontSize="{DynamicResource DecompilerFontSize}"
+                                   HorizontalScrollBarVisibility="Auto"
+                                   VerticalScrollBarVisibility="Visible"/>
+                </Border>
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsGraphSelected}"
                         Background="{DynamicResource Third}">
                     <TextBlock Text="Graph view"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource TextMuted}"/>
                 </Border>
-                <Border IsVisible="{Binding IsHexSelected}"
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsHexSelected}"
                         Background="{DynamicResource Third}">
                     <panels:HexView x:Name="HexView"/>
                 </Border>
-                <Border IsVisible="{Binding IsStackSelected}"
+                <Border Grid.Row="1"
+                        IsVisible="{Binding IsStackSelected}"
                         Background="{DynamicResource Third}">
                     <TextBlock Text="Stack view"
                                HorizontalAlignment="Center"

@@ -13,7 +13,7 @@ using RevZ.Core.Utils;
 
 namespace RevZ.Core.Decompilation;
 
-internal sealed record RecompiledFunction(ElfFunction Function, AsmInstruction[] Instructions, FunctionNode? Node);
+internal sealed record RecompiledFunction(ElfFunction Function, AsmInstruction[] Instructions, FunctionNode? Node, IR.Function Ir);
 
 public partial class Decompiler
 {
@@ -100,7 +100,7 @@ public partial class Decompiler
             foreach (var node in Ast.RootNodes.OfType<FunctionNode>().Where(node => node.Symbol.Name != function.Name))
                 symbols.Add(node.Symbol);
             var rebuilt = new AstBuilder(module, address => BinaryUtils.ResolveString(File, address), symbols).Build();
-            result.Add(new RecompiledFunction(function, assembly, rebuilt.GetFunctionNode(function.Name)));
+            result.Add(new RecompiledFunction(function, assembly, rebuilt.GetFunctionNode(function.Name), ir));
         }
         return result;
     }
@@ -129,6 +129,7 @@ public partial class Decompiler
         foreach (var item in functions)
         {
             Asm[item.Function] = item.Instructions;
+            _irFunctions[item.Function.Name] = item.Ir;
 
             if (item.Node is null)
                 continue;

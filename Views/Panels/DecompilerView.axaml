@@ -6,59 +6,9 @@
              x:DataType="panels:DecompilerView"
              Background="{StaticResource Third}" Foreground="{StaticResource TextPrimary}">
 
-    <Grid RowDefinitions="Auto,*">
-        <!-- Tab Strip -->
-        <Border Grid.Row="0"
-                BorderBrush="{StaticResource TabBorder}"
-                BorderThickness="0,0,0,1"
-                Background="{StaticResource Third}">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="TabsControl"
-                              ItemsSource="{Binding Tabs}"
-                              Background="Transparent">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="panels:TabData">
-                            <Border Name="TabBorder"
-                                    Classes="tab-item"
-                                    Background="{Binding Background}"
-                                    Cursor="Hand"
-                                    PointerPressed="Tab_Click">
-                                <StackPanel Orientation="Horizontal"
-                                            Margin="12,0,8,0"
-                                            Height="30"
-                                            VerticalAlignment="Center">
-
-                                    <TextBlock Text="{Binding Name}"
-                                               Foreground="{StaticResource TextPrimary}"
-                                               FontSize="14"
-                                               VerticalAlignment="Center"
-                                               MaxWidth="160"
-                                               TextTrimming="CharacterEllipsis" />
-
-                                    <Button Classes="small-button close-button"
-                                            Margin="8,0,0,0"
-                                            Tag="{Binding}"
-                                            Click="CloseTab_Click">
-                                        <Viewbox Width="16" Height="16" Stretch="Uniform">
-                                            <Svg Path="/Assets/Icons/new/cancel.svg"/>
-                                        </Viewbox>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Border>
-
+    <Grid>
         <!-- Editor -->
-        <ae:TextEditor Grid.Row="1"
+        <ae:TextEditor Grid.Row="0"
                        Name="DecompilerEditor"
                        AttachedToVisualTree="OnDecompilerEditorAttached"
                        DetachedFromVisualTree="OnDecompilerEditorDetached"
@@ -81,7 +31,7 @@
                 </ContextMenu>
             </ae:TextEditor.ContextMenu>
         </ae:TextEditor>
-        <Popup Grid.Row="1"
+        <Popup Grid.Row="0"
                x:Name="RenamePopup"
                Placement="AnchorAndGravity"
                PlacementAnchor="BottomLeft"
@@ -125,7 +75,7 @@
                         </ListBox.Styles>
                     </ListBox>
 
-                    <TextBlock Grid.Row="1"
+                    <TextBlock Grid.Row="0"
                                Margin="12,6,12,4"
                                FontSize="11"
                                Foreground="{StaticResource TextMuted}"
