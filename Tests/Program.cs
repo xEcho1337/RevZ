@@ -451,6 +451,22 @@ Test("Loop with two latches and an interleaved return preserves both iteration p
     }
 });
 
+Test("Loop branches emit their shared tail once and preserve both paths", () =>
+{
+    var function = FixtureFunction("loop_diamond", "48C706000000004883FF00741D40F6C701740648830601EB0448830602B8270000000F054883EF01EBDD488B06C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Split("__syscall(").Length == 2, "The shared loop tail was duplicated.");
+    Assert(!source.Contains("goto ") && !source.Contains("LABEL_"), "The loop lost its structured form.");
+
+    foreach (var count in new[] { 0, 1, 2, 5, 16 })
+    {
+        var execution = new AstExecution(function.Body, count);
+        var expected = Enumerable.Range(1, count).Sum(value => value % 2 == 0 ? 2 : 1);
+        Assert(execution.ReturnValue == expected && execution.Syscalls.Count == count,
+            $"The shared tail changed behavior for {count} iterations.");
+    }
+});
+
 Test("Loop exits reconverge through distinct blocks before a shared epilogue", () =>
 {
     var function = FixtureFunction("shared_epilogue", "EB004883FF00750948C7060A000000EB154883FF0274064883EF01EBE548C70614000000EB00488B06C3");

@@ -682,8 +682,11 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
         var budget = 4096;
         var loopSymbols = new SymbolTable(syms);
 
-        bool Emit(BasicBlock block, List<Node> output, bool entry = false)
+        bool Emit(BasicBlock block, List<Node> output, bool entry = false, BasicBlock? stop = null)
         {
+            if (ReferenceEquals(block, stop))
+                return true;
+
             if (!entry && ReferenceEquals(block, loop.Header))
             {
                 output.Add(new ContinueStmtNode());
@@ -721,12 +724,16 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
             switch (block.Terminator.Item1)
             {
                 case Branch { BlockTarget: { } target }:
-                    success = Emit(target, output);
+                    success = Emit(target, output, stop: stop);
                     break;
                 case CBranch { TrueTarget: { } trueTarget, FalseTarget: { } falseTarget } branch:
                     var trueNodes = new List<Node>();
                     var falseNodes = new List<Node>();
-                    success = Emit(trueTarget, trueNodes) && Emit(falseTarget, falseNodes);
+                    var join = FindCommonPostDominator(func, [trueTarget, falseTarget]);
+                    if (join is null || !body.Contains(join) || path.Contains(join))
+                        join = stop;
+
+                    success = Emit(trueTarget, trueNodes, stop: join) && Emit(falseTarget, falseNodes, stop: join);
 
                     if (success)
                     {
@@ -746,6 +753,9 @@ internal sealed class AstFunctionEmitter(Func<ulong, string?>? resolveString,
 
                         if (IsDirectLoopTransfer(trueNodes))
                             output.AddRange(falseNodes);
+
+                        if (join is not null && !ReferenceEquals(join, stop))
+                            success = Emit(join, output, stop: stop);
                     }
 
                     break;
