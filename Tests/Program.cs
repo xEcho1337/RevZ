@@ -347,6 +347,46 @@ FunctionNode FixtureFunction(string name, string hex)
     return decompiler.Ast.GetFunctionNode(name)!;
 }
 
+foreach (var scenario in new[] { "padding", "other trailing data", "padding read" })
+{
+    Test($"Wide string store handles {scenario}", () =>
+    {
+        var pointerType = new PointerType(new IntType(false, 1), 8);
+        var buffer = new InitialRegisterValue(Registers.RSP, 1, pointerType);
+        var bytes = new byte[] { (byte)'h', (byte)'e', (byte)'l', (byte)'l', (byte)'o', 0, 0, 0 };
+
+        if (scenario == "other trailing data")
+            bytes[6] = 42;
+
+        var store = new Store(buffer, new Const(false, 8, BitConverter.ToInt64(bytes)));
+        var call = new Call(null, new TargetAbsolute(new Const(false, 8, 0)),
+            System.Collections.Frozen.FrozenDictionary<RevZ.Core.IR.IRBuilder.Register, Value>.Empty)
+        {
+            FunctionTarget = new Function("printf", 0) { IsExternal = true }
+        };
+        call.SetArguments([new StringLiteralValue("%s", 8), buffer]);
+        var block = new BasicBlock(0x401000, [], [(store, 0x401000), (call, 0x401010)], (new Return(null), 0x401020));
+        var function = new Function("stack_string", 0x401000) { Blocks = [block] };
+
+        if (scenario == "padding read")
+        {
+            var address = new NamedValue("padding", 1, pointerType);
+            var loaded = new NamedValue("byte", 1, new IntType(false, 1));
+            block.Instructions.Add((new RevZ.Core.IR.BinaryOperation(RevZ.Core.IR.BinaryOperation.Operator.Add,
+                address, buffer, new Const(false, 8, 6)), 0x401011));
+            block.Instructions.Add((new Load(loaded, address), 0x401012));
+            block.Terminator = (new Return(loaded), 0x401020);
+        }
+
+        RevZ.Core.IR.IRBuilder.Steps.StringSimplifier.Run(function);
+        var folded = scenario == "padding";
+        Assert((call.Arguments[1] is StringLiteralValue { Text: "hello" }) == folded,
+            "The padded string was lost or observable trailing bytes were removed.");
+        Assert(block.Instructions.Any(pair => ReferenceEquals(pair.Item1, store)) != folded,
+            "Store removal did not preserve the bytes used by the function.");
+    });
+}
+
 Test("LEA pointer stored on the stack keeps its full width", () =>
 {
     // Save an absolute address, cross a syscall, then reload the saved pointer.

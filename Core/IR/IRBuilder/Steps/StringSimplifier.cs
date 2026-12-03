@@ -344,9 +344,9 @@ public static class StringSimplifier
                 cursor++;
                 if (value == 0)
                 {
-                    // A store containing bytes after the terminator is not a
-                    // complete string store and must remain untouched.
-                    if (byteIndex != entry.Bytes.Length - 1)
+                    // Wide stores can pad the end of a string with zero bytes.
+                    // Preserve stores carrying other data after the terminator.
+                    if (entry.Bytes.Skip(byteIndex + 1).Any(trailing => trailing != 0))
                     {
                         text = string.Empty;
                         entries = [];
