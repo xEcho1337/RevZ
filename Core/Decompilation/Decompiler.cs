@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Gee.External.Capstone;
 using Gee.External.Capstone.X86;
@@ -20,6 +18,7 @@ namespace RevZ.Core.Decompilation;
 
 public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86CpuProfile.RyzenZen4)
 {
+    private readonly CallTargetResolver _callTargetResolver = new(file);
     private readonly X86CpuProfile _cpuProfile = x86CpuProfile;
     private readonly object _decompilationGate = new();
     private Module? _module;
@@ -162,10 +161,11 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
                     disassembler.EnableInstructionDetails = true;
                     disassembler.DisassembleSyntax = DisassembleSyntax.Intel;
 
-                    EnsureFunctionsForStrippedBinary();
+                    var naming = ConfigManager.CurrentConfig.FunctionNaming.ToLowerInvariant();
+                    FunctionDiscovery.EnsureFunctions(File, address => GetGeneratedFunctionName(address, naming));
                     var functions = File.Functions.OrderBy(f => f.Address).ToArray();
                     var noReturnTargets = functions
-                        .Where(function => IsNoReturnFunction(function.Name))
+                        .Where(function => CallTargetResolver.IsNoReturnFunction(function.Name))
                         .Select(function => function.Address)
                         .ToHashSet();
                     var disassemblyTimer = Stopwatch.StartNew();
@@ -199,7 +199,7 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
         var phaseTimer = Stopwatch.StartNew();
         Console.WriteLine("[Decompiler] Resolving call targets...");
-        ResolveCallTargets(mod);
+        _callTargetResolver.Resolve(mod, Asm.Values.SelectMany(instructions => instructions));
         Console.WriteLine($"[Decompiler] Call targets completed in {phaseTimer.Elapsed.TotalSeconds:F3}s");
 
         phaseTimer.Restart();
@@ -315,93 +315,6 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
 
     public IReadOnlyList<string> GetFunctionNames() => _functionNames;
 
-    private void EnsureFunctionsForStrippedBinary()
-    {
-        const ulong executable = 0x4;
-        var hasDefinedFunctions = File.Symbols.Any(symbol =>
-            !string.IsNullOrWhiteSpace(symbol.Name)
-            && symbol.CheckIsFunction()
-            && symbol.Entry.Section < File.SectionHeaders.Count
-            && (File.SectionHeaders[symbol.Entry.Section].Flags & executable) != 0);
-
-        if (hasDefinedFunctions || File.Architecture is not (ElfArch.x86 or ElfArch.x64))
-            return;
-
-        using var disassembler = CapstoneDisassembler.CreateX86Disassembler(
-            File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32);
-        disassembler.EnableInstructionDetails = true;
-        // Function discovery must continue past data or undecodable bytes in executable sections.
-        disassembler.EnableSkipDataMode = true;
-
-        var inferred = new List<(ulong Address, int SectionIndex)>();
-
-        if (File.EntryPoint != 0)
-        {
-            foreach (var (section, sectionIndex) in File.Sections.Select((section, index) => (section, index)))
-            {
-                if ((section.Header.Flags & executable) == 0
-                    || File.EntryPoint < section.Header.Address
-                    || File.EntryPoint >= section.Header.Address + (ulong)section.Data.Length)
-                    continue;
-
-                inferred.Add((File.EntryPoint, sectionIndex));
-                break;
-            }
-        }
-
-        foreach (var (section, sectionIndex) in File.Sections.Select((section, index) => (section, index)))
-        {
-            if ((section.Header.Flags & executable) == 0 || section.Data.Length == 0)
-                continue;
-
-            var instructions = disassembler.Disassemble(section.Data, (long)section.Header.Address);
-            foreach (var instruction in instructions)
-            {
-                if (string.Equals(instruction.Mnemonic, "endbr64", StringComparison.OrdinalIgnoreCase))
-                    inferred.Add(((ulong)instruction.Address, sectionIndex));
-
-                if (!string.Equals(instruction.Mnemonic, "call", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                foreach (var operand in instruction.Details.Operands)
-                {
-                    if (operand.Type != X86OperandType.Immediate)
-                        continue;
-
-                    var address = (ulong)operand.Immediate;
-
-                    if (address >= section.Header.Address
-                        && address < section.Header.Address + (ulong)section.Data.Length)
-                        inferred.Add((address, sectionIndex));
-                }
-            }
-        }
-
-        var functions = inferred
-            .Distinct()
-            .GroupBy(item => item.SectionIndex)
-            .SelectMany(group =>
-            {
-                var section = File.Sections[group.Key];
-                var addresses = group.Select(item => item.Address).OrderBy(address => address).ToArray();
-                return addresses.Select((address, index) =>
-                {
-                    var end = index + 1 < addresses.Length
-                        ? addresses[index + 1]
-                        : section.Header.Address + (ulong)section.Data.Length;
-
-                    var funcName = GetGeneratedFunctionName(
-                        address,
-                        ConfigManager.CurrentConfig.FunctionNaming.ToLowerInvariant());
-                    return new ElfFunction(funcName, address, group.Key, end - address);
-                });
-            })
-            .OrderBy(function => function.Address)
-            .ToArray();
-
-        File.SetFunctions(functions);
-    }
-
     private void ResolveDataReferences(IEnumerable<AsmInstruction>? instructions = null)
     {
         foreach (var instruction in instructions ?? Asm.Values.SelectMany(items => items))
@@ -430,217 +343,4 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
         }
     }
 
-    private void ResolveCallTargets(Module mod, IEnumerable<AsmInstruction>? instructions = null)
-    {
-        var names = new Dictionary<ulong, string>();
-        var externalSignatures = File.GotFunctions
-            .GroupBy(function => function.Name, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().Signature, StringComparer.Ordinal);
-        externalSignatures["memset"] = externalSignatures.GetValueOrDefault("memset")
-            ?? "void *memset(void *, int, size_t);";
-        externalSignatures["fgets"] = externalSignatures.GetValueOrDefault("fgets")
-            ?? "char *fgets(char *, int, FILE *);";
-        externalSignatures["__stack_chk_fail"] = externalSignatures.GetValueOrDefault("__stack_chk_fail")
-            ?? "void __stack_chk_fail(void);";
-        externalSignatures["strcmp"] = externalSignatures.GetValueOrDefault("strcmp")
-            ?? "int strcmp(const char *, const char *);";
-
-        foreach (var function in File.Functions)
-            names.TryAdd(function.Address, function.Name);
-
-        foreach (var (address, name) in File.Relocations)
-            names.TryAdd(address, name);
-
-        foreach (var function in File.GotFunctions)
-            names.TryAdd(function.Address, function.Name);
-
-        var externalFunctions = new Dictionary<ulong, IR.Function>();
-        foreach (var function in mod.Functions)
-        {
-            if (IsPltFunction(function.StartAddress))
-            {
-                function.IsExternal = true;
-
-                if (externalSignatures.TryGetValue(function.Name, out var signature))
-                    ConfigureExternalFunction(function, signature);
-            }
-
-            externalFunctions[function.StartAddress] = function;
-        }
-
-        foreach (var function in mod.Functions.ToArray())
-        {
-            foreach (var block in function.Blocks)
-            {
-                foreach (var (instruction, _) in block.Instructions)
-                {
-                    if (instruction is not Call call)
-                        continue;
-
-                    var address = call.Target switch
-                    {
-                        TargetAbsolute { Value: Const value } => (ulong?)value.Immediate,
-                        TargetMemAddress { Address: Const value } => (ulong?)value.Immediate,
-                        _ => null,
-                    };
-
-                    if (address is null || !names.TryGetValue(address.Value, out var name))
-                        continue;
-
-                    if (!externalFunctions.TryGetValue(address.Value, out var external))
-                    {
-                        external = new IR.Function(name, address.Value) { IsExternal = true };
-
-                        if (externalSignatures.TryGetValue(name, out var signature))
-                            ConfigureExternalFunction(external, signature);
-
-                        mod.Add(external);
-                        externalFunctions[address.Value] = external;
-                    }
-
-                    if (!external.IsExternal
-                        && externalSignatures.TryGetValue(name, out var internalSignature)
-                        && internalSignature is not null)
-                        ConfigureFunctionSignature(external, internalSignature, false);
-
-                    call.FunctionTarget = external;
-                }
-            }
-        }
-
-        foreach (var instruction in instructions ?? Asm.Values.SelectMany(i => i))
-        {
-            foreach (var operand in instruction.Operands)
-            {
-                switch (operand)
-                {
-                    case ImmediateOperand { ReferenceName: null } immediate:
-
-                        if (immediate.Value >= 0 && names.TryGetValue((ulong)immediate.Value, out var name))
-                            immediate.ReferenceName = name;
-
-                        break;
-                    case LabelOperand { IsMemory: true, ReferenceName: null } memory:
-
-                        if (names.TryGetValue(memory.Address, out var labelName))
-                            memory.ReferenceName = labelName;
-
-                        break;
-                }
-            }
-        }
-    }
-
-    private static bool IsNoReturnFunction(string name)
-        => name is "__stack_chk_fail" or "abort" or "exit" or "_exit" or "__assert_fail";
-
-    private bool IsPltFunction(ulong address)
-    {
-        var function = File.Functions.FirstOrDefault(candidate => candidate.Address == address);
-
-        if (function is null || function.SectionIndex >= File.Sections.Count)
-            return false;
-
-        var sectionName = File.Sections[function.SectionIndex].Name;
-        return sectionName is ".plt" or ".plt.sec";
-    }
-
-    private void ConfigureExternalFunction(IR.Function function, string? signature)
-    {
-        if (signature is null || !TryParseExternalSignature(signature, out var returnType, out var parameters, out var variadic))
-            return;
-
-        ConfigureFunctionSignature(function, returnType, parameters, variadic, true);
-    }
-
-    private void ConfigureFunctionSignature(IR.Function function, string signature, bool external)
-    {
-        if (!TryParseExternalSignature(signature, out var returnType, out var parameters, out var variadic))
-            return;
-
-        ConfigureFunctionSignature(function, returnType, parameters, variadic, external);
-    }
-
-    private static void ConfigureFunctionSignature(
-        IR.Function function,
-        TypeInfo returnType,
-        ImmutableArray<(TypeInfo, string)> parameters,
-        bool variadic,
-        bool external)
-    {
-        function.IsExternal |= external;
-        function.ReturnType = returnType;
-        function.Parameters = parameters;
-        function.IsVariadic = variadic;
-        function.HasSignature = true;
-    }
-
-    private bool TryParseExternalSignature(
-        string signature,
-        out TypeInfo returnType,
-        out ImmutableArray<(TypeInfo, string)> parameters,
-        out bool variadic)
-    {
-        returnType = new UnknownType((byte)(File.Architecture == ElfArch.x64 ? 8 : 4));
-        parameters = [];
-        variadic = false;
-
-        var match = Regex.Match(signature, @"^(?<return>.*?)\b[A-Za-z_]\w*\s*\((?<parameters>.*)\)\s*;?$");
-
-        if (!match.Success)
-            return false;
-
-        returnType = ParseCType(match.Groups["return"].Value);
-        var parameterText = match.Groups["parameters"].Value.Trim();
-
-        if (parameterText.Length == 0 || parameterText == "void")
-            return true;
-
-        var parsed = new List<(TypeInfo, string)>();
-        foreach (var rawParameter in parameterText.Split(','))
-        {
-            var parameter = rawParameter.Trim();
-
-            if (parameter == "...")
-            {
-                variadic = true;
-                continue;
-            }
-
-            parsed.Add((ParseCType(parameter), $"param{parsed.Count}"));
-        }
-
-        parameters = parsed.ToImmutableArray();
-        return true;
-    }
-
-    private TypeInfo ParseCType(string text)
-    {
-        var normalized = Regex.Replace(text, @"\b(const|volatile|restrict|__restrict)\b", "")
-            .Replace(" ", string.Empty)
-            .Trim();
-        var pointer = normalized.Contains('*');
-        var baseName = normalized.Replace("*", string.Empty, StringComparison.Ordinal);
-        var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
-
-        TypeInfo type = baseName switch
-        {
-            "void" => new VoidType(),
-            "char" or "signedchar" => new IntType(true, TypeInfo.Bit8),
-            "unsignedchar" => new IntType(false, TypeInfo.Bit8),
-            "short" or "signedshort" => new IntType(true, TypeInfo.Bit16),
-            "unsignedshort" => new IntType(false, TypeInfo.Bit16),
-            "int" or "signed" or "signedint" => new IntType(true, TypeInfo.Bit32),
-            "unsigned" or "unsignedint" => new IntType(false, TypeInfo.Bit32),
-            "long" or "signedlong" or "longlong" or "signedlonglong"
-                => new IntType(true, pointerSize),
-            "unsignedlong" or "unsignedlonglong" or "size_t" or "ssize_t" or "ptrdiff_t"
-                => new IntType(false, pointerSize),
-            _ => new UnknownType(pointerSize),
-        };
-
-        return pointer
-            ? new PointerType(type is VoidType ? new UnknownType(1) : type, pointerSize)
-            : type;
-    }
 }

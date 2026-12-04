@@ -54,7 +54,7 @@ public partial class Decompiler
             decoder.DisassembleSyntax = DisassembleSyntax.Intel;
             var native = decoder.Disassemble(bytes, unchecked((long)function.Address));
             var assembly = native.Select(x86.AsmInstruction.Translate).ToArray();
-            var noReturnTargets = File.Functions.Where(item => IsNoReturnFunction(item.Name))
+            var noReturnTargets = File.Functions.Where(item => CallTargetResolver.IsNoReturnFunction(item.Name))
                 .Select(item => item.Address).ToHashSet();
             var ir = new X86IrBuilder((byte)(File.Is64Bit ? 8 : 4), cpuProfile: _cpuProfile, noReturnTargets: noReturnTargets)
                 .Build(function.Name, native);
@@ -87,7 +87,7 @@ public partial class Decompiler
                 });
             }
 
-            ResolveCallTargets(module, assembly);
+            _callTargetResolver.Resolve(module, assembly);
             ResolveDataReferences(assembly);
             module.FinishIr();
 
