@@ -11,7 +11,7 @@ using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
 namespace RevZ.Core.Decompilation.x86;
 
-sealed class InvalidEncodingException : Exception
+internal sealed class InvalidEncodingException : Exception
 {
     public InvalidEncodingException(X86Instruction instr)
         : base($"Invalid encoding for instruction {instr.Id}")
@@ -510,7 +510,7 @@ public class X86IrBuilder(
             return;
         }
 
-        ParseBinaryOperator(instr, BinaryOperation.Operator.Mul, false);
+        ParseComplexBinaryOperation(instr, BinaryOperation.Operator.Mul, false);
     }
 
     private void ParseMul(X86Instruction instr, bool signed)
@@ -603,7 +603,7 @@ public class X86IrBuilder(
         _lastOverflow = null;
     }
 
-    private Value LoadOperand(X86Operand operand, X86Instruction instr)
+    private NamedValue LoadOperand(X86Operand operand, X86Instruction instr)
     {
         var address = ComputeMemAddr(operand.Memory, instr);
         var value = CreateNamedValue("load", new UnknownType(operand.Size));
@@ -767,7 +767,7 @@ public class X86IrBuilder(
         foreach (var register in CallConvs.SelectMany(callConv => callConv.Arguments).Distinct())
         {
             var hasValue = Regs.ContainsKey(register)
-                || Predecessors.Any(pred => pred.Item2.ContainsKey(register));
+                || Predecessors.Any(pred => pred.Registers.ContainsKey(register));
 
             if (!hasValue)
                 continue;
@@ -1098,6 +1098,15 @@ public class X86IrBuilder(
                     AddBlock(new Return(returnValue), null, (ulong)instr.Address);
                     break;
 
+                case X86InstructionId.X86_INS_INC:
+                    {
+                        var destination = details.Operands[0];
+                        var one = CreateConstValue(false, destination.Size, 1);
+                        // Keep the addition wide until the result is explicitly truncated.
+                        ParseBinaryOperation(instr, one, BinaryOperation.Operator.Add,
+                            new IntType(false, TypeInfo.Bit64), false);
+                        break;
+                    }
                 case X86InstructionId.X86_INS_INT:
                     {
                         var op = details.Operands[0];
@@ -1110,25 +1119,35 @@ public class X86IrBuilder(
                 case X86InstructionId.X86_INS_SYSENTER:
                 case X86InstructionId.X86_INS_SYSCALL:
                     {
-                        var is64Bit = PointerSize == 8 && instr.Id == X86InstructionId.X86_INS_SYSCALL;
+                        var is64Bit = PointerSize == 8;
                         var number = GetRegister(Registers.RAX, addr);
+
+                        // TODO: use CallingConventions
+                        // Linux x64 syscalls pass argument 4 in R10 instead of RCX.
                         Register[] arguments = is64Bit
                             ? [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R10, Registers.R8, Registers.R9]
                             : [Registers.RBX, Registers.RCX, Registers.RDX, Registers.RSI, Registers.RDI, Registers.RBP];
+
                         var count = is64Bit && number is Const { Immediate: >= 0 } syscallNumber
-                            && syscallNumber.Immediate < RevZ.Data.SyscallTable.syscalls.Length
-                            && RevZ.Data.SyscallTable.syscalls[syscallNumber.Immediate] is { } info
+                            && syscallNumber.Immediate < Data.SyscallTable.syscalls.Length
+                            && Data.SyscallTable.syscalls[syscallNumber.Immediate] is { } info
                             ? info.NumberOfParams : arguments.Length;
+
                         var operands = new[] { number }.Concat(arguments.Take(count)
                             .Select(register => GetRegister(register with { Size = PointerSize }, addr))).ToArray();
+
+                        // Linux syscall errors are returned as negative errno values.
                         var result = CreateNamedValue("syscall", new IntType(true, PointerSize));
                         Add(new Syscall(result, operands), operands, addr);
                         WriteRegister(Registers.RAX with { Size = PointerSize }, result, addr);
+
+                        // x64 SYSCALL overwrites RCX with the return RIP and R11 with RFLAGS.
                         if (is64Bit)
                         {
                             WriteRegister(Registers.RCX, UnknownRegister(Registers.RCX), addr);
                             WriteRegister(Registers.R11, UnknownRegister(Registers.R11), addr);
                         }
+
                         _lastComparison = null;
                         _lastOverflow = null;
                         _lastCarry = null;
@@ -1230,7 +1249,7 @@ public class X86IrBuilder(
                 default:
                     {
                         if (BinaryOperators.TryGetValue(instr.Id, out var op))
-                            ParseBinaryOperator(instr, op);
+                            ParseComplexBinaryOperation(instr, op);
                         else if (JccInfo.TryGetValue(instr.Id, out var jcc))
                             ParseJcc(instr, jcc);
                         else
@@ -1465,92 +1484,34 @@ public class X86IrBuilder(
         _lastOverflow = null;
     }
 
-    public void ParseBinaryOperator(X86Instruction instr, BinaryOperation.Operator op, bool createFlags = true)
+    public void ParseBinaryOperation(X86Instruction instr, Value srcValue, BinaryOperation.Operator op, TypeInfo type,
+        bool zerosItself, bool createFlags = true)
     {
         var addr = (ulong)instr.Address;
-        var details = instr.Details;
-
-        var src = instr.Details.Operands[1]; // source operand
         var dest = instr.Details.Operands[0]; // destination operand
-        var selfOperation = dest.Type == X86OperandType.Register
-                            && src.Type == X86OperandType.Register
-                            && dest.Register.Id == src.Register.Id
-                            && op is BinaryOperation.Operator.Xor or BinaryOperation.Operator.Sub;
-
-        Value srcValue;
-        switch (src.Type)
-        {
-            case X86OperandType.Register:
-                srcValue = selfOperation ? CreateConstValue(false, dest.Size, 0) : GetRegister(src.Register, instr);
-                break;
-            case X86OperandType.Immediate:
-                bool signExtend = instr.Id switch
-                {
-                    X86InstructionId.X86_INS_ADD =>
-                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 0)) // REX.W + 81 /0 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 0)), // REX.W + 83 /0 ib, 83 /0 ib
-                    X86InstructionId.X86_INS_OR =>
-                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x0D })) // REX.W + 0D id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 1)) // REX.W + 81 /1 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 1)), // REX.W + 83 /1 ib, 83 /1 ib
-                    X86InstructionId.X86_INS_AND =>
-                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x25 })) // REX.W + 25 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 4)) // REX.W + 81 /4 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 4)), // REX.W + 83 /4 ib, 83 /4 ib
-                    X86InstructionId.X86_INS_SUB =>
-                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x2D })) // REX.W + 2D id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 5)) // REX.W + 81 /5 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 5)), // REX.W + 83 /5 ib, 83 /5 ib
-                    X86InstructionId.X86_INS_XOR =>
-                        (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x35 })) // REX.W + 35 id
-                        || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && (ModRm.GetReg(details.ModRm) == 6)) // REX.W + 81 /6 id
-                        || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && (ModRm.GetReg(details.ModRm) == 6)), // REX.W + 83 /6 ib, 83 /6 ib
-
-                    X86InstructionId.X86_INS_SAL => false,
-                    X86InstructionId.X86_INS_SHL => false,
-                    X86InstructionId.X86_INS_SHR => false,
-                    X86InstructionId.X86_INS_SAR => false,
-                    X86InstructionId.X86_INS_IMUL => false,
-
-                    _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
-                };
-
-                srcValue = CreateConstValue(signExtend, src.Size, src.Immediate);
-                break;
-            case X86OperandType.Memory:
-                var mem = ComputeMemAddr(src.Memory, instr);
-                srcValue = CreateNamedValue(null, new IntType(false, PointerSize));
-
-                Add(new Load((NamedValue)srcValue, mem), mem, addr);
-                break;
-
-            default:
-                throw new InvalidEncodingException(instr);
-        }
 
         Value destValue;
         NamedValue resultValue;
         Value? flagResult = null;
-        TypeInfo type = new IntType(src.Type == X86OperandType.Immediate, dest.Size);
         switch (dest.Type)
         {
             case X86OperandType.Register:
                 {
-                    destValue = selfOperation ? srcValue : GetRegister(dest.Register, instr);
+                    destValue = zerosItself ? srcValue : GetRegister(dest.Register, instr);
                     // Stack-pointer updates are address arithmetic. Preserve the
                     // pointer type so later stores and AST emission keep the
                     // distinction between an address and an integer value.
                     var isPointerArithmetic = op is BinaryOperation.Operator.Add or BinaryOperation.Operator.Sub
                                               && (destValue.Type is PointerType || IsStackPointer(dest.Register));
-                    type = isPointerArithmetic
-                        ? AddressType
-                        : new IntType(src.Type == X86OperandType.Immediate, dest.Size);
+
+                    if (isPointerArithmetic)
+                        type = AddressType;
+
                     resultValue = CreateNamedValue("arith", type);
 
                     Value produced = resultValue;
 
-                    if (selfOperation)
+                    if (zerosItself)
                         produced = CreateConstValue(false, dest.Size, 0);
                     else if (TryFoldBinary(op, destValue, srcValue, dest.Size, out var folded))
                         produced = CreateConstValue(false, dest.Size, folded);
@@ -1567,6 +1528,9 @@ public class X86IrBuilder(
                             or BinaryOperation.Operator.Xor
                             ? CreateConstValue(false, TypeInfo.Bit8, 0)
                             : null;
+                    if (instr.Id == X86InstructionId.X86_INS_INC)
+                        produced = TruncateIncrement(produced, dest.Size, addr);
+
                     WriteRegister(Registers.GetRegister(dest.Register), produced, addr);
 
                     flagResult = produced;
@@ -1583,10 +1547,14 @@ public class X86IrBuilder(
                         [
                             (new Load((NamedValue)destValue, mem), [mem]),
                             (new BinaryOperation(op, resultValue, destValue, srcValue), [destValue, srcValue]),
-                            (new Store(mem, resultValue), [mem, resultValue]),
                         ],
                         addr
                     );
+
+                    var stored = instr.Id == X86InstructionId.X86_INS_INC
+                        ? TruncateIncrement(resultValue, dest.Size, addr) : resultValue;
+                    Add(new Store(mem, stored), [mem, stored], addr);
+                    flagResult = stored;
                     break;
                 }
 
@@ -1601,8 +1569,21 @@ public class X86IrBuilder(
             return;
         }
 
+        if (instr.Id == X86InstructionId.X86_INS_INC)
+        {
+            // INC sets OF when the largest signed value wraps to the smallest.
+            var maximum = long.MaxValue >> (64 - dest.Size * 8);
+            var limit = CreateConstValue(true, dest.Size, maximum);
+            var overflow = CreateNamedValue("overflow", new BooleanType());
+            Add(new Comparison(overflow, destValue, limit, Comparison.Operand.Equal, false),
+                [destValue, limit], addr);
+            _lastOverflow = overflow;
+            // INC preserves CF; leave _lastCarry unchanged.
+        }
+
         switch (instr.Id)
         {
+            case X86InstructionId.X86_INS_INC:
             case X86InstructionId.X86_INS_ADD:
             case X86InstructionId.X86_INS_SUB:
             case X86InstructionId.X86_INS_SAL:
@@ -1625,6 +1606,92 @@ public class X86IrBuilder(
             default:
                 throw new NotSupportedException($"Comparison flags for {instr.Id} are not implemented.");
         }
+    }
+
+    private Value TruncateIncrement(Value value, byte size, ulong address)
+    {
+        if (size == 8 || value is Const)
+            return value;
+
+        var mask = CreateConstValue(false, TypeInfo.Bit64, (1L << (size * 8)) - 1);
+        var result = CreateNamedValue("inc", new IntType(false, size));
+        Add(new BinaryOperation(BinaryOperation.Operator.And, result, value, mask), [value, mask], address);
+        return result;
+    }
+
+    public void ParseComplexBinaryOperation(X86Instruction instr, BinaryOperation.Operator op, bool createFlags = true)
+    {
+        var addr = (ulong)instr.Address;
+        var details = instr.Details;
+
+        var src = instr.Details.Operands[1]; // source operand
+        var dest = instr.Details.Operands[0]; // dest operand
+
+        var zerosItself = dest.Type == X86OperandType.Register
+                          && src.Type == X86OperandType.Register
+                          && dest.Register.Id == src.Register.Id
+                          && op is BinaryOperation.Operator.Xor or BinaryOperation.Operator.Sub;
+
+        var type = new IntType(src.Type == X86OperandType.Immediate, dest.Size);
+        var srcValue = src.Type switch
+        {
+            // Xor and Sub may reset the register to zero if the register is the same
+            X86OperandType.Register => ReadRegisterOperand(src, dest, instr, zerosItself),
+            X86OperandType.Immediate => ReadImmediateOperand(src, instr, details),
+            X86OperandType.Memory => ReadMemoryOperand(src, instr, addr),
+            _ => throw new InvalidEncodingException(instr)
+        };
+        ParseBinaryOperation(instr, srcValue, op, type, zerosItself, createFlags);
+    }
+
+    private Value ReadRegisterOperand(X86Operand src, X86Operand dest, X86Instruction instr, bool zerosItself)
+    {
+        return zerosItself ? CreateConstValue(false, dest.Size, 0) : GetRegister(src.Register, instr);
+    }
+
+    private NamedValue ReadMemoryOperand(X86Operand src, X86Instruction instr, ulong addr)
+    {
+        var mem = ComputeMemAddr(src.Memory, instr);
+        var srcValue = CreateNamedValue(null, new IntType(false, PointerSize));
+        Add(new Load(srcValue, mem), mem, addr);
+        return srcValue;
+    }
+
+    private Const ReadImmediateOperand(X86Operand src, X86Instruction instr, X86InstructionDetail details)
+    {
+        var signExtend = instr.Id switch
+        {
+            X86InstructionId.X86_INS_ADD =>
+                (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x05 })) // REX.W + 05 id
+                || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && ModRm.GetReg(details.ModRm) == 0) // REX.W + 81 /0 id
+                || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && ModRm.GetReg(details.ModRm) == 0), // REX.W + 83 /0 ib, 83 /0 ib
+            X86InstructionId.X86_INS_OR =>
+                (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x0D })) // REX.W + 0D id
+                || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && ModRm.GetReg(details.ModRm) == 1) // REX.W + 81 /1 id
+                || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && ModRm.GetReg(details.ModRm) == 1), // REX.W + 83 /1 ib, 83 /1 ib
+            X86InstructionId.X86_INS_AND =>
+                (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x25 })) // REX.W + 25 id
+                || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && ModRm.GetReg(details.ModRm) == 4) // REX.W + 81 /4 id
+                || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && ModRm.GetReg(details.ModRm) == 4), // REX.W + 83 /4 ib, 83 /4 ib
+            X86InstructionId.X86_INS_SUB =>
+                (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x2D })) // REX.W + 2D id
+                || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && ModRm.GetReg(details.ModRm) == 5) // REX.W + 81 /5 id
+                || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && ModRm.GetReg(details.ModRm) == 5), // REX.W + 83 /5 ib, 83 /5 ib
+            X86InstructionId.X86_INS_XOR =>
+                (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x35 })) // REX.W + 35 id
+                || (Rex.W(details.Rex) && details.Opcode.SequenceEqual(new byte[] { 0x81 }) && ModRm.GetReg(details.ModRm) == 6) // REX.W + 81 /6 id
+                || (details.Opcode.SequenceEqual(new byte[] { 0x83 }) && ModRm.GetReg(details.ModRm) == 6), // REX.W + 83 /6 ib, 83 /6 ib
+
+            X86InstructionId.X86_INS_SAL => false,
+            X86InstructionId.X86_INS_SHL => false,
+            X86InstructionId.X86_INS_SHR => false,
+            X86InstructionId.X86_INS_SAR => false,
+            X86InstructionId.X86_INS_IMUL => false,
+
+            _ => throw new NotImplementedException("sign-extend check for " + instr.Id),
+        };
+
+        return CreateConstValue(signExtend, src.Size, src.Immediate);
     }
 
     public void ParseJcc(X86Instruction instr, (Comparison.Operand, bool) info)

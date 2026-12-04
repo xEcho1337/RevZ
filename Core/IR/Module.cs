@@ -130,7 +130,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
         foreach (var block in function.Blocks)
         {
-            writer.WriteLine($"{block.GetLabel()}: # pred: {string.Join(", ", block.Predecessors.Select(predecessor => predecessor.GetLabel()))}");
+            writer.WriteLine($"{block.GetLabel()}: # predecessors: {string.Join(", ", block.Predecessors.Select(predecessor => predecessor.GetLabel()))}");
 
             foreach (var (instruction, address) in block.Instructions)
                 writer.WriteLine($"    0x{address:X8}: {instruction}");

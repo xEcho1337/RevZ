@@ -4,10 +4,12 @@ using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder;
 
+public record PredecessorEntry(BasicBlock Block, FrozenDictionary<Register, Value> Registers);
+
 public abstract partial class IrBuilder
 {
     protected readonly List<BasicBlock> Blocks = [];
-    protected readonly List<(BasicBlock, FrozenDictionary<Register, Value>)> Predecessors = [];
+    protected readonly List<PredecessorEntry> Predecessors = [];
     protected readonly List<Value> Values = [];
     protected Dictionary<Register, Value> Regs = [];
 
@@ -325,7 +327,7 @@ public abstract partial class IrBuilder
         BasicBlock b = new(
             _blockEntryAddress ?? address,
             Predecessors
-                .Select(p => p.Item1)
+                .Select(p => p.Block)
                 .ToList(),
             _block,
             (terminator, address)
@@ -338,7 +340,7 @@ public abstract partial class IrBuilder
             _currentRegisterBlock.Output = new Dictionary<Register, Value>(Regs);
             _currentRegisterBlock = null;
         }
-        Predecessors.Add((b, Regs.ToFrozenDictionary()));
+        Predecessors.Add(new PredecessorEntry(b, Regs.ToFrozenDictionary()));
 
         _block = [];
         Regs = [];

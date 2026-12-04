@@ -387,6 +387,72 @@ foreach (var scenario in new[] { "padding", "other trailing data", "padding read
     });
 }
 
+foreach (var (size, encoding) in new[] { (1, "FEC0"), (2, "66FFC0"), (4, "FFC0"), (8, "48FFC0") })
+{
+    Test($"INC register preserves width and flags ({size} bytes)", () =>
+    {
+        var increment = FixtureFunction("inc_register", "4889F8" + encoding + "C3");
+        var zero = FixtureFunction("inc_zero", "4889F8" + encoding + "7406B800000000C3B801000000C3");
+        var overflow = FixtureFunction("inc_overflow", "4889F8" + encoding + "0F90C10FB6C1C3");
+        var mask = size == 8 ? -1L : (1L << (size * 8)) - 1;
+        var maximum = long.MaxValue >> (64 - size * 8);
+
+        foreach (var input in new[] { 0L, 41L, mask, maximum, -1L })
+        {
+            var low = unchecked(input + 1) & mask;
+            var expected = size >= 4 ? low : (input & ~mask) | low;
+            Assert(new AstExecution(increment.Body, input).ReturnValue == expected, $"INC result for {input}: expected {expected}, got {new AstExecution(increment.Body, input).ReturnValue}.");
+            Assert(new AstExecution(zero.Body, input).ReturnValue == (low == 0 ? 1 : 0), "INC did not update ZF.");
+            Assert(new AstExecution(overflow.Body, input).ReturnValue == ((input & mask) == maximum ? 1 : 0), "INC did not update OF.");
+        }
+    });
+}
+
+foreach (var (size, increment, load) in new[]
+{
+    (1, "FE07", "0FB607"), (2, "66FF07", "0FB707"), (4, "FF07", "8B07"), (8, "48FF07", "488B07")
+})
+{
+    Test($"INC memory reads, increments and writes ({size} bytes)", () =>
+    {
+        var function = FixtureFunction("inc_memory", increment + load + "C3");
+        var zero = FixtureFunction("inc_memory_zero", increment + "7406B800000000C3B801000000C3");
+        var overflow = FixtureFunction("inc_memory_overflow", increment + "0F90C00FB6C0C3");
+        var mask = size == 8 ? -1L : (1L << (size * 8)) - 1;
+
+        var maximum = long.MaxValue >> (64 - size * 8);
+
+        foreach (var input in new[] { 0L, 41L, mask, maximum })
+        {
+            var memory = new Dictionary<long, long> { [0x9000] = input };
+            var expected = unchecked(input + 1) & mask;
+            Assert(new AstExecution(function.Body, 0x9000, memory: memory).ReturnValue == expected, "INC memory width or write is incorrect.");
+            Assert(new AstExecution(zero.Body, 0x9000, memory: memory).ReturnValue == (expected == 0 ? 1 : 0), "Memory INC did not update ZF.");
+            Assert(new AstExecution(overflow.Body, 0x9000, memory: memory).ReturnValue == (input == maximum ? 1 : 0), "Memory INC did not update OF.");
+        }
+    });
+}
+
+Test("INC AH preserves the other bytes in RAX", () =>
+{
+    var function = FixtureFunction("inc_high_byte", "4889F8FEC4C3");
+
+    foreach (var input in new[] { 0L, 0x12FF34L, -1L })
+    {
+        var expected = (input & ~0xFF00L) | (((input >> 8) + 1) & 0xFF) << 8;
+        Assert(new AstExecution(function.Body, input).ReturnValue == expected, "INC AH overwrote neighboring bytes.");
+    }
+});
+
+Test("INC preserves carry for the following SBB", () =>
+{
+    foreach (var (prefix, expected) in new[] { ("31C0F9", -1L), ("B80100000083F800", 0L) })
+    {
+        var function = FixtureFunction("inc_carry", prefix + "48FFC04819C0C3");
+        Assert(new AstExecution(function.Body).ReturnValue == expected, "INC overwrote CF.");
+    }
+});
+
 Test("LEA pointer stored on the stack keeps its full width", () =>
 {
     // Save an absolute address, cross a syscall, then reload the saved pointer.
