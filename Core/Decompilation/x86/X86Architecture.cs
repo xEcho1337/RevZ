@@ -1,9 +1,140 @@
+using System.Collections.Immutable;
+using System.Linq;
 using System;
 using Gee.External.Capstone.X86;
 using RevZ.Core.IR.IRBuilder;
 using CapstoneX86Register = Gee.External.Capstone.X86.X86Register;
 
 namespace RevZ.Core.Decompilation.x86;
+
+public static class AsmInstruction
+{
+    private static IAsmOperand Translate(X86Instruction instr, X86Operand op)
+    {
+        switch (op.Type)
+        {
+            case X86OperandType.Register:
+                {
+                    var (reg, size) = Registers.GetRegisterInfo(op.Register);
+                    return new RegisterOperand(reg, size);
+                }
+            case X86OperandType.Immediate:
+                return new ImmediateOperand(op.Immediate, op.Size);
+            case X86OperandType.Memory:
+                var mem = op.Memory;
+
+                if (mem.Base is { Id: X86RegisterId.Invalid }
+                    || mem.Index is { Id: X86RegisterId.Invalid }
+                    || mem.Segment is { Id: X86RegisterId.Invalid }) 
+                {
+                    throw new Exception("invalid encoding of memory address");
+                }
+
+                if (mem.Base is { Id: X86RegisterId.X86_REG_RIP })
+                {
+                    var target = instr.Address + instr.Bytes.Length + mem.Displacement;
+                    return new LabelOperand((ulong)target, true, Size: op.Size);
+                }
+
+                RegisterOperand? baseReg = null;
+                RegisterOperand? indexReg = null;
+                RegisterOperand? segmentReg = null;
+
+                if (mem.Base != null)
+                {
+                    var (reg, size) = Registers.GetRegisterInfo(mem.Base);
+                    baseReg = new RegisterOperand(reg, size);
+                }
+
+                if (mem.Index != null)
+                {
+                    var (reg, size) = Registers.GetRegisterInfo(mem.Index);
+                    indexReg = new RegisterOperand(reg, size);
+                }
+
+                if (mem.Segment != null)
+                {
+                    var (reg, size) = Registers.GetRegisterInfo(mem.Segment);
+                    segmentReg = new RegisterOperand(reg, size);
+                }
+
+                return new MemoryOperand(
+                    baseReg,
+                    indexReg,
+                    segmentReg,
+                    (byte)mem.Scale,
+                    mem.Displacement,
+                    op.Size
+                );
+
+            default:
+                throw new Exception("Found Invalid operand");
+        }
+    }
+
+    public static Core.AsmInstruction Translate(X86Instruction instr)
+    {
+        return new Core.AsmInstruction(
+            (ulong)instr.Address,
+            instr.Mnemonic,
+            instr.Details.Operands
+                .Select(op => Translate(instr, op))
+                .ToArray()
+        )
+        {
+            Bytes = instr.Bytes.ToArray()
+        };
+    }
+}
+
+public static class CallingConventions
+{
+    // TODO: finish implementing (check https://refspecs.linuxbase.org/elf/x86_64-abi-0.99.pdf )
+    private static readonly CallingConvention SysV = new(
+        "sysv", true,
+        [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R8, Registers.R9],
+        Registers.RAX
+    )
+    {
+        CallerSaved =
+        [
+            Registers.RAX, Registers.RCX, Registers.RDX,
+            Registers.RSI, Registers.RDI,
+            Registers.R8, Registers.R9, Registers.R10, Registers.R11,
+        ]
+    };
+
+    public static readonly ImmutableArray<CallingConvention> Conventions = [
+        SysV,
+    ];
+}
+
+public static class CTypes
+{
+    public static readonly ImmutableArray<string?> IntTypesX64 = [
+        null,
+        "char",
+        "short",
+        null,
+        "int",
+        null,
+        null,
+        null,
+        "long",
+    ];
+
+    public static readonly ImmutableArray<string?> IntTypesX86 = [
+        null,
+        "char",
+        "short",
+        null,
+        "int",
+        null,
+        null,
+        null,
+        "long long",
+    ];
+}
 
 internal static class Rex
 {
@@ -261,4 +392,10 @@ public static class Registers
         register = default;
         return false;
     }
+}
+
+public enum X86CpuProfile
+{
+    RyzenZen4,
+    Architectural
 }
