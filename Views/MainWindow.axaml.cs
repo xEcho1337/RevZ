@@ -327,6 +327,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitialWorkspacePane.SetCanClosePane(false);
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
+        RevZTools.InstructionsPatched += OnRevbroInstructionsPatched;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
         LoadThemes();
         TextSizeManager.SetScale(ConfigManager.CurrentConfig.TextScale);
@@ -638,6 +639,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         SaveConfiguration();
         ThemeManager.ThemeChanged -= SaveConfiguration;
         RevZTools.FunctionChanged -= OnRevbroFunctionChanged;
+        RevZTools.InstructionsPatched -= OnRevbroInstructionsPatched;
         RevZTools.FunctionRenamed -= OnRevbroFunctionRenamed;
         base.OnClosing(e);
     }
@@ -1154,7 +1156,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _hexDocument = hexDocument;
         _patchSession = new BinaryPatchSession(decompiler, hexDocument);
         NotifyPatchState();
-        RevZTools.SetDecompiler(decompiler);
+        RevZTools.SetDecompiler(decompiler, _patchSession);
         foreach (var pane in _workspacePanes)
             pane.SetDecompilerOptions(InvertConditionals, TextWrapping);
 

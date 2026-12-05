@@ -24,6 +24,7 @@ The MCP server exposes the same tools to compatible external AI clients:
 - `list_functions`, `get_functions_count`
 - `get_current_function`, `get_current_file`
 - `rename_function`, `rename_variable`
+- `patch_instruction`
 - `get_bytes`, `read_memory`, `get_section_bytes`
 - `list_sections`, `get_global`, `get_string_at`
 - `get_xrefs_to`, `get_xrefs_from`, `search_bytes`, `search_immediate`

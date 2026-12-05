@@ -31,6 +31,7 @@ public sealed class PreparedBinaryPatch
 public sealed class BinaryPatchSession(Decompiler decompiler, HexDocument document)
 {
     private readonly List<InstructionPatchChange> _history = [];
+    private readonly object _gate = new();
     private ReadOnlyMemory<byte> _exportedImage = document.Data;
     private int _version;
 
@@ -40,6 +41,12 @@ public sealed class BinaryPatchSession(Decompiler decompiler, HexDocument docume
     public bool HasUnexportedChanges => PendingPatchCount != 0;
 
     public PreparedBinaryPatch Prepare(ulong address, byte[] replacement)
+    {
+        lock (_gate)
+            return PrepareCore(address, replacement);
+    }
+
+    private PreparedBinaryPatch PrepareCore(ulong address, byte[] replacement)
     {
         var original = decompiler.Asm.Values.SelectMany(items => items).FirstOrDefault(item => item.Address == address)
             ?? throw new InvalidOperationException("The selected instruction is no longer loaded.");
@@ -52,6 +59,12 @@ public sealed class BinaryPatchSession(Decompiler decompiler, HexDocument docume
 
     public IReadOnlyList<string> Commit(PreparedBinaryPatch patch)
     {
+        lock (_gate)
+            return CommitCore(patch);
+    }
+
+    private IReadOnlyList<string> CommitCore(PreparedBinaryPatch patch)
+    {
         if (!ReferenceEquals(patch.Owner, this) || patch.Version != _version)
             throw new InvalidOperationException("The binary changed while the patch was being prepared. Try again.");
 
@@ -63,9 +76,19 @@ public sealed class BinaryPatchSession(Decompiler decompiler, HexDocument docume
         return patch.Functions.Select(item => item.Function.Name).ToArray();
     }
 
-    public IReadOnlyList<string> Apply(ulong address, byte[] replacement) => Commit(Prepare(address, replacement));
+    public IReadOnlyList<string> Apply(ulong address, byte[] replacement)
+    {
+        lock (_gate)
+            return CommitCore(PrepareCore(address, replacement));
+    }
 
     public void MarkExported(ReadOnlyMemory<byte> snapshot)
+    {
+        lock (_gate)
+            MarkExportedCore(snapshot);
+    }
+
+    private void MarkExportedCore(ReadOnlyMemory<byte> snapshot)
     {
         if (snapshot.Length != Document.Length)
             throw new ArgumentException("The exported snapshot has the wrong size.");

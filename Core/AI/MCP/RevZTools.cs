@@ -8,6 +8,7 @@ using RevZ.Core.AST;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Elf;
+using RevZ.Core.Patching;
 using RevZ.Core.Utils;
 
 namespace RevZ.Core.AI.MCP;
@@ -23,7 +24,14 @@ public partial class RevZTools
     public static void NotifyFunctionRenamed(string oldName, string newName)
         => FunctionRenamed?.Invoke(oldName, newName);
 
-    public static void SetDecompiler(Decompiler decompiler) => _decompiler = decompiler;
+    public static void SetDecompiler(Decompiler decompiler, BinaryPatchSession? patchSession = null)
+    {
+        lock (MutationGate)
+        {
+            _decompiler = decompiler;
+            _patchSession = patchSession;
+        }
+    }
 
     [McpServerTool(Name = "get_decompiled_function")]
     [Description("Get the decompiled C source of a function.")]

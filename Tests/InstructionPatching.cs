@@ -9,6 +9,8 @@ using RevZ.Core.Hex;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Decompilation.x86;
 using RevZ.Core.Analysis;
+using RevZ.Core.AI.MCP;
+using System.Text.Json;
 
 namespace RevZ.RegressionTests;
 
@@ -155,6 +157,56 @@ internal static class InstructionPatching
                 [new HexSection(".text", 0x100, file.Sections[1].Data.Length, file.EntryPoint)], true)));
         }
         byte[] TwoFunctions() => Convert.FromHexString("B801000000C3B802000000C3");
+
+        test("MCP patch tool shares the working session and refreshes binary inspection, IR and source", () =>
+        {
+            using var fixture = new Fixture(code: TwoFunctions());
+            var (decompiler, session) = WorkingCopy(fixture);
+            RevZTools.SetDecompiler(decompiler, session);
+            var tools = new RevZTools();
+            var registry = new RevZToolRegistry();
+            var arguments = JsonSerializer.SerializeToElement(new
+            {
+                address = $"0x{fixture.File.EntryPoint:X}",
+                assembly = "mov eax, 3"
+            });
+            var response = registry.ExecuteAsync(new AiToolCall("patch-test", "patch_instruction", arguments))
+                .GetAwaiter().GetResult();
+            assert(response.Contains("B803000000"), response);
+            assert(session.PendingPatchCount == 1 && session.Document.Data.Span[0x101] == 3,
+                "MCP patch did not update the shared working session.");
+            assert(tools.GetBytes($"0x{fixture.File.EntryPoint:X}", 5).Hex == "B803000000",
+                "MCP inspection reads stale bytes.");
+            assert(tools.GetDecompiledFunction("first").Contains("0x3")
+                && decompiler.GetFunctionIr("first")!.Contains("RET 3"), "Patched source or IR is stale.");
+
+            var second = tools.PatchInstruction(fixture.File.EntryPoint.ToString(), bytes: "B8 04 00 00 00");
+            assert(second.Before == "B803000000" && second.After == "B804000000",
+                "A second patch lost the previous working bytes.");
+            var snapshot = session.Document.Data.ToArray();
+            Reject(() => tools.PatchInstruction($"0x{fixture.File.EntryPoint:X}", assembly: "nop"));
+            Reject(() => tools.PatchInstruction("bad", assembly: "nop"));
+            Reject(() => tools.PatchInstruction($"0x{fixture.File.EntryPoint:X}", assembly: "nop", bytes: "90"));
+            assert(session.Document.Data.Span.SequenceEqual(snapshot) && session.History.Count == 2,
+                "A rejected patch changed the working binary.");
+            assert(File.ReadAllBytes(fixture.Path).SequenceEqual(fixture.Image), "MCP patch wrote to the source file.");
+        });
+
+        test("MCP patch tool creates a working session for standalone clients in eager and JIT modes", () =>
+        {
+            foreach (var mode in new[] { DecompilationMode.All, DecompilationMode.OnDemand })
+            {
+                using var fixture = new Fixture(code: TwoFunctions());
+                var (decompiler, _) = WorkingCopy(fixture, mode);
+                RevZTools.SetDecompiler(decompiler);
+                var tools = new RevZTools();
+                var result = tools.PatchInstruction($"0x{fixture.File.EntryPoint:X}", assembly: "mov eax, 5");
+                assert(result.Functions.SequenceEqual(new[] { "first" }) && result.PendingPatchCount == 1,
+                    "Standalone patch did not report the updated function.");
+                assert(tools.GetDecompiledFunction("first").Contains("0x5"), "Standalone source was not rebuilt.");
+                assert(File.ReadAllBytes(fixture.Path).SequenceEqual(fixture.Image), "Standalone patch overwrote the source file.");
+            }
+        });
 
         test("Patching an unopened function in JIT mode preserves the lazy cache", () =>
         {

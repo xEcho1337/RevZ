@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using RevZ.Core.Decompilation;
 using System.Linq;
 using System.ComponentModel;
 using System.Threading.Tasks;
@@ -109,6 +111,38 @@ public partial class MainWindow
         }
     }
 
+    private void OnRevbroInstructionsPatched(Decompiler decompiler, BinaryPatchSession session, IReadOnlyList<string> names)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(_decompiler, decompiler) || !ReferenceEquals(_patchSession, session))
+                return;
+
+            RefreshPatchedWorkspace(decompiler, session, names);
+            NotifyPatchState();
+        });
+    }
+
+    private void RefreshPatchedWorkspace(Decompiler decompiler, BinaryPatchSession session, IReadOnlyList<string> names)
+    {
+        _hexDocument = session.Document;
+        var instructions = decompiler.Asm.Where(pair => names.Contains(pair.Key.Name))
+            .SelectMany(pair => pair.Value).ToArray();
+        var replacements = instructions.GroupBy(instruction => instruction.Address)
+            .ToDictionary(group => group.Key, group => group.First());
+        _disassemblyItems = _disassemblyItems?.Select(entry =>
+            entry is InstructionEntry old && replacements.TryGetValue(old.Address, out var instruction)
+                ? new InstructionEntry
+                {
+                    Address = old.Address,
+                    Instruction = instruction,
+                    Comment = instruction.Comment ?? string.Empty
+                }
+                : entry).ToArray();
+        foreach (var pane in _workspacePanes)
+            pane.RefreshPatchedFunctions(names, instructions, session.Document);
+    }
+
     private async void WorkspacePane_InstructionPatchRequested(object? sender, InstructionPatchRequestedEventArgs args)
     {
         if (_isPatchingInstruction || IsWorkspaceLoading || IsModalOpen
@@ -133,22 +167,7 @@ public partial class MainWindow
                 return;
 
             var names = session.Commit(prepared);
-            _hexDocument = session.Document;
-            var instructions = decompiler.Asm.Where(pair => names.Contains(pair.Key.Name))
-                .SelectMany(pair => pair.Value).ToArray();
-            var replacements = instructions.GroupBy(instruction => instruction.Address)
-                .ToDictionary(group => group.Key, group => group.First());
-            _disassemblyItems = _disassemblyItems?.Select(entry =>
-                entry is InstructionEntry old && replacements.TryGetValue(old.Address, out var instruction)
-                    ? new InstructionEntry
-                    {
-                        Address = old.Address,
-                        Instruction = instruction,
-                        Comment = instruction.Comment ?? string.Empty
-                    }
-                    : entry).ToArray();
-            foreach (var pane in _workspacePanes)
-                pane.RefreshPatchedFunctions(names, instructions, session.Document);
+            RefreshPatchedWorkspace(decompiler, session, names);
         }
         catch (Exception exception)
         {
