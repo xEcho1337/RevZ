@@ -30,7 +30,8 @@ public class AstBuilder(Module mod, Func<ulong, string?>? resolveString = null, 
                 syms.AddAlias(callConv.Arguments[index].Name, symbol);
         }
 
-        var body = new AstFunctionEmitter(resolveString, GetCallComments).Build(syms, func);
+        var controlFlow = new AstControlFlowAnalysis(func);
+        var body = new AstFunctionEmitter(controlFlow, resolveString, GetCallComments).Build(syms, func);
         var context = new AstFunctionContext(
             func,
             syms,
