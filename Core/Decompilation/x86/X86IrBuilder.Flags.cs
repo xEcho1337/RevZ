@@ -27,6 +27,10 @@ public partial class X86IrBuilder
         {
             result = overflow;
         }
+        else if (CreateFlagCondition(id, (ulong)instr.Address) is { } conditionValue)
+        {
+            result = conditionValue;
+        }
         else if (_lastComparison is { } comparison
                  && TryGetConst(comparison.Lhs, out var lhs)
                  && TryGetConst(comparison.Rhs, out var rhs))
@@ -69,9 +73,45 @@ public partial class X86IrBuilder
             default:
                 throw new InvalidEncodingException(instr);
         }
-        _lastComparison = null;
-        _lastOverflow = null;
-        _lastCarry = null;
+    }
+
+    private Value? CreateFlagCondition(X86InstructionId id, ulong address)
+    {
+        (Comparison.Operand Op, bool Signed)? info = id switch
+        {
+            X86InstructionId.X86_INS_SETE or X86InstructionId.X86_INS_CMOVE => (Comparison.Operand.Equal, false),
+            X86InstructionId.X86_INS_SETNE or X86InstructionId.X86_INS_CMOVNE => (Comparison.Operand.NotEqual, false),
+            X86InstructionId.X86_INS_SETL or X86InstructionId.X86_INS_CMOVL => (Comparison.Operand.Less, true),
+            X86InstructionId.X86_INS_SETLE or X86InstructionId.X86_INS_CMOVLE => (Comparison.Operand.LessEqual, true),
+            X86InstructionId.X86_INS_SETG or X86InstructionId.X86_INS_CMOVG => (Comparison.Operand.Greater, true),
+            X86InstructionId.X86_INS_SETGE or X86InstructionId.X86_INS_CMOVGE => (Comparison.Operand.GreaterEqual, true),
+            X86InstructionId.X86_INS_SETB or X86InstructionId.X86_INS_CMOVB => (Comparison.Operand.Less, false),
+            X86InstructionId.X86_INS_SETBE or X86InstructionId.X86_INS_CMOVBE => (Comparison.Operand.LessEqual, false),
+            X86InstructionId.X86_INS_SETA or X86InstructionId.X86_INS_CMOVA => (Comparison.Operand.Greater, false),
+            X86InstructionId.X86_INS_SETAE or X86InstructionId.X86_INS_CMOVAE => (Comparison.Operand.GreaterEqual, false),
+            X86InstructionId.X86_INS_SETS or X86InstructionId.X86_INS_CMOVS => (Comparison.Operand.Less, true),
+            X86InstructionId.X86_INS_SETNS or X86InstructionId.X86_INS_CMOVNS => (Comparison.Operand.GreaterEqual, true),
+            _ => null,
+        };
+
+        if (info == null || _lastComparison is not { } comparison)
+            return null;
+
+        var result = CreateNamedValue("condition", new BooleanType());
+        var lhs = comparison.Lhs;
+        var rhs = comparison.Rhs;
+
+        if (id is X86InstructionId.X86_INS_SETS or X86InstructionId.X86_INS_SETNS
+            or X86InstructionId.X86_INS_CMOVS or X86InstructionId.X86_INS_CMOVNS)
+        {
+            var difference = CreateNamedValue("sign_input", new IntType(false, lhs.Type.Size));
+            Add(new BinaryOperation(BinaryOperation.Operator.Sub, difference, lhs, rhs), [lhs, rhs], address);
+            lhs = difference;
+            rhs = CreateConstValue(false, lhs.Type.Size, 0);
+        }
+
+        Add(new Comparison(result, lhs, rhs, info.Value.Op, info.Value.Signed), [lhs, rhs], address);
+        return result;
     }
 
     private static bool UnsignedLess(long lhs, long rhs, byte size)
@@ -121,26 +161,20 @@ public partial class X86IrBuilder
             _ => throw new InvalidEncodingException(instr)
         };
 
-        Value selected = UnknownRegister(destinationRegister);
-        bool? takeCondition = null;
-        if (_lastComparison is { } comparison
-            && TryGetConst(comparison.Lhs, out var lhs)
-            && TryGetConst(comparison.Rhs, out var rhs))
-        {
-            takeCondition = instr.Id == X86InstructionId.X86_INS_CMOVE ? lhs == rhs : lhs != rhs;
-            selected = takeCondition.Value ? sourceValue : oldValue;
-        }
+        var address = (ulong)instr.Address;
+        Value selected;
 
-        if (takeCondition == false)
+        if (CreateFlagCondition(instr.Id, address) is { } condition)
         {
-            // In 64-bit mode a not-taken CMOV with a 32-bit destination still
-            // clears the upper half of the canonical register.
-            if (PointerSize == 8 && destinationRegister.Size == TypeInfo.Bit32)
-                WriteRegister(destinationRegister, oldValue, (ulong)instr.Address);
+            var result = CreateNamedValue("select", new IntType(false, destinationRegister.Size));
+            Add(new Select(result, condition, sourceValue, oldValue), [condition, sourceValue, oldValue], address);
+            selected = result;
         }
         else
-            WriteRegister(destinationRegister, selected, (ulong)instr.Address);
-        _lastComparison = null;
-        _lastOverflow = null;
+        {
+            selected = UnknownRegister(destinationRegister);
+        }
+
+        WriteRegister(destinationRegister, selected, address);
     }
 }

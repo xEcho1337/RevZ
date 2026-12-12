@@ -43,7 +43,11 @@ public class FunctionResolver(List<Function> functions, ImmutableArray<CallingCo
         }
 
         var winner = match.MaxBy(kvp => kvp.Value);
-        return (winner.Key, winner.Value);
+        var parameterCount = winner.Key.Arguments
+            .Select((register, index) => initialRegisters.Contains(register) ? index + 1 : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        return (winner.Key, (byte)parameterCount);
     }
 
     public void Run()

@@ -35,26 +35,27 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
                 if (target == null)
                     continue;
 
-                var labelIndex = nodes.FindIndex(gotoIndex + 1, node =>
+                var labelIndex = nodes.FindIndex(node =>
                     node is LabelNode { Symbol: var label } && Equals(label, target));
                 // A unique explicit reference does not exclude an incoming fallthrough edge.
-                if (labelIndex <= gotoIndex || !AstControlFlowHelpers.EndsControlFlow(nodes[labelIndex - 1]))
+                if (labelIndex <= 0 || !AstControlFlowHelpers.EndsControlFlow(nodes[labelIndex - 1]))
                     continue;
 
                 var end = AstControlFlowHelpers.NextLabelIndex(nodes, labelIndex);
                 var targetNodes = nodes.GetRange(labelIndex + 1, end - labelIndex - 1);
-                if (targetNodes.Count == 0
+                if (gotoIndex >= labelIndex && gotoIndex < end
+                    || targetNodes.Count == 0
                     || AstControlFlowHelpers.ContainsLabel(targetNodes)
                     || targetNodes.Any(AstControlFlowHelpers.ContainsLoop)
                         && !(targetNodes.Count == 1 && targetNodes[0] is WhileStmtNode)
+                    || AstControlFlowHelpers.ContainsLoop(nodes[gotoIndex])
+                        && targetNodes.Any(ContainsEscapingLoopTransfer)
                     || !AstControlFlowHelpers.EndsControlFlow(targetNodes))
                     continue;
 
                 var replacement = new BlockNode(blockNode.SymbolTable, targetNodes.ToImmutableArray());
                 nodes = nodes
-                    .Select((node, index) => index == gotoIndex
-                        ? node is GotoNode ? replacement : ReplaceControlTarget(node, target, replacement)
-                        : ReplaceControlTarget(node, target, replacement))
+                    .Select(node => ReplaceControlTarget(node, target, replacement))
                     .ToList();
                 nodes.RemoveRange(labelIndex, end - labelIndex);
                 changed = true;
@@ -97,6 +98,10 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
                 block.SymbolTable,
                 block.Nodes.Select(child => ReplaceControlTarget(child, target, replacement))
                     .ToImmutableArray()),
+            WhileStmtNode loop => loop with
+            {
+                Body = (BlockNode)ReplaceControlTarget(loop.Body, target, replacement),
+            },
             _ => node,
         };
 
@@ -136,7 +141,18 @@ public sealed class InlineUniqueGotoTargetsStep : IAstStep
             BlockNode block => block.Nodes
                 .Select(child => FindControlTarget(child, references))
                 .FirstOrDefault(symbol => symbol != null),
+            WhileStmtNode loop => FindControlTarget(loop.Body, references),
             _ => null,
+        };
+
+    private static bool ContainsEscapingLoopTransfer(Node node)
+        => node switch
+        {
+            BreakStmtNode or ContinueStmtNode => true,
+            BlockNode block => block.Nodes.Any(ContainsEscapingLoopTransfer),
+            IfStmtNode statement => ContainsEscapingLoopTransfer(statement.True)
+                || statement.False != null && ContainsEscapingLoopTransfer(statement.False),
+            _ => false,
         };
 
     private static bool IsTarget(Node node, Symbol target)

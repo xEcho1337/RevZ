@@ -6,6 +6,35 @@ namespace RevZ.Core.Decompilation.x86;
 
 public partial class X86IrBuilder
 {
+    private void ParseBitTest(X86Instruction instr)
+    {
+        var operand = instr.Details.Operands[0];
+        var index = instr.Details.Operands[1];
+
+        if (operand.Type != X86OperandType.Register)
+        {
+            InvalidateUnsupportedInstruction(instr);
+            return;
+        }
+
+        var address = (ulong)instr.Address;
+        var value = GetRegister(operand.Register, instr);
+        var bit = index.Type == X86OperandType.Register
+            ? GetRegister(index.Register, instr)
+            : CreateConstValue(false, index.Size, index.Immediate);
+        var mask = CreateConstValue(false, operand.Size, operand.Size * 8 - 1);
+        var maskedIndex = CreateNamedValue("bit_index", new IntType(false, operand.Size));
+        Add(new BinaryOperation(BinaryOperation.Operator.And, maskedIndex, bit, mask), [bit, mask], address);
+        var shifted = CreateNamedValue("bit_shift", new IntType(false, operand.Size));
+        Add(new BinaryOperation(BinaryOperation.Operator.RShiftLogical, shifted, value, maskedIndex), [value, maskedIndex], address);
+        var carry = CreateNamedValue("carry", new IntType(false, 1));
+        var one = CreateConstValue(false, operand.Size, 1);
+        Add(new BinaryOperation(BinaryOperation.Operator.And, carry, shifted, one), [shifted, one], address);
+        _lastCarry = carry;
+        _lastComparison = null;
+        _lastOverflow = null;
+    }
+
     private void ParseRotate(X86Instruction instr)
     {
         var destination = instr.Details.Operands[0];

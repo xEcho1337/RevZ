@@ -16,22 +16,31 @@ internal sealed class AstExecution
     private readonly string? _noReturn;
     private readonly long _syscallResult;
     private readonly int? _callLimit;
+    private readonly IReadOnlyDictionary<string, long>? _callResults;
     private int _pc;
     public List<string> Calls { get; } = [];
     public List<long> ValidationArguments { get; } = [];
     public List<long[]> Syscalls { get; } = [];
     public long? ReturnValue { get; private set; }
+    public IReadOnlyDictionary<long, long> Memory => _memory;
 
     public AstExecution(BlockNode body, long argc = 2, long validationResult = 0, string? noReturn = null,
-        IReadOnlyDictionary<long, long>? memory = null, long syscallResult = 0, int? callLimit = null)
+        IReadOnlyDictionary<long, long>? memory = null, long syscallResult = 0, int? callLimit = null,
+        IReadOnlyDictionary<string, long>? parameters = null, IReadOnlyDictionary<string, long>? callResults = null)
     {
         _validationResult = validationResult;
         _noReturn = noReturn;
         _syscallResult = syscallResult;
         _callLimit = callLimit;
+        _callResults = callResults;
         _variables["param0"] = argc;
         _variables["param1"] = 0x8000;
         _variables["condition"] = argc;
+
+        if (parameters != null)
+            foreach (var (name, value) in parameters)
+                _variables[name] = value;
+
         _memory[0x8008] = 0x9000;
         if (memory != null)
             foreach (var (address, value) in memory)
@@ -60,6 +69,9 @@ internal sealed class AstExecution
                 break;
             case GotoNode { Node: IdentifierNode label }:
                 Jump(label.Symbol.Name);
+                break;
+            case GotoNode:
+                _code.Add(() => throw new NotSupportedException("Test execution reached an indirect jump."));
                 break;
             case IfStmtNode branch:
                 var falseIndex = 0;
@@ -131,6 +143,16 @@ internal sealed class AstExecution
             case NumberLiteral number: return number.Number;
             case CharLiteral character: return character.Char;
             case BooleanLiteral boolean: return boolean.Boolean ? 1 : 0;
+            case ConditionalExpressionNode conditional:
+                return Evaluate(Evaluate(conditional.Condition) != 0 ? conditional.True : conditional.False);
+            case CastNode cast:
+                var raw = unchecked((ulong)Evaluate(cast.Value));
+                var bits = cast.Type.Size * 8;
+                var mask = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+                raw &= mask;
+                return cast.Type is IntType { Signed: true } && bits < 64
+                    ? unchecked((long)((raw ^ (1UL << (bits - 1))) - (1UL << (bits - 1))))
+                    : unchecked((long)raw);
             case IdentifierNode identifier:
                 if (_variables.TryGetValue(identifier.Symbol.Name, out var value)) return value;
                 if (StackSlotNode.IsAddress(identifier)) return 0x100000;
@@ -178,8 +200,9 @@ internal sealed class AstExecution
                 }
                 if (name == "__syscall")
                     Syscalls.Add(call.Arguments.Select(Evaluate).ToArray());
-                var returnValue = name == "__syscall" ? _syscallResult
-                    : name == "func0x1BE7" ? _validationResult : 0;
+                var returnValue = _callResults?.GetValueOrDefault(name)
+                    ?? (name == "__syscall" ? _syscallResult
+                        : name == "func0x1BE7" ? _validationResult : 0);
                 if (call.Result is not null) _variables[call.Result.Name] = returnValue;
                 if (_noReturn == name) _pc = _code.Count;
                 if (_callLimit is { } limit && Calls.Count >= limit) _pc = _code.Count;

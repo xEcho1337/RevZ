@@ -92,7 +92,7 @@ public static class CallingConventions
     // TODO: finish implementing (check https://refspecs.linuxbase.org/elf/x86_64-abi-0.99.pdf )
     private static readonly CallingConvention SysV = new(
         "sysv", true,
-        [Registers.RDI, Registers.RSI, Registers.RDX, Registers.R8, Registers.R9],
+        [Registers.RDI, Registers.RSI, Registers.RDX, Registers.RCX, Registers.R8, Registers.R9],
         Registers.RAX
     )
     {

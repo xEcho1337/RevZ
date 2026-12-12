@@ -184,6 +184,19 @@ public partial class X86IrBuilder
 
         if (_lastComparison == null)
         {
+            if (_lastCarry is { } carry
+                && instr.Id is X86InstructionId.X86_INS_JB or X86InstructionId.X86_INS_JAE)
+            {
+                var zero = CreateConstValue(false, carry.Type.Size, 0);
+                var carryCondition = CreateNamedValue("carry_condition", new BooleanType());
+                var predicate = instr.Id == X86InstructionId.X86_INS_JB
+                    ? Comparison.Operand.NotEqual : Comparison.Operand.Equal;
+                Add(new Comparison(carryCondition, carry, zero, predicate, false), [carry, zero], addr);
+                var carryJump = CreateConstValue(true, dest.Size, dest.Immediate);
+                AddBlock(new CBranch(carryCondition, new TargetAbsolute(carryJump), null, null), [carryCondition, carryJump], addr);
+                return;
+            }
+
             // Unmodeled flag producers still leave a conditional edge. Preserve both
             // paths instead of inventing an unconditional branch.
             var fallbackJump = CreateConstValue(true, dest.Size, dest.Immediate);

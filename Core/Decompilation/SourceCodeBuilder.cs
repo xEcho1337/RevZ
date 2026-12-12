@@ -118,10 +118,27 @@ public class SourceCodeBuilder
                 PrintFunctionBody(v.Body, i);
                 break;
 
+            case IdentifierNode { Symbol.Kind: SymbolKind.Label } v when !inline:
+                WriteLine($"goto {v.Symbol.Name};", i);
+                break;
             case IdentifierNode v:
                 Write(v.Symbol.Name, i);
                 break;
 
+            case ConditionalExpressionNode v:
+                Write("(", i);
+                Print(v.Condition, 0, true);
+                Write(" ? ", 0);
+                Print(v.True, 0, true);
+                Write(" : ", 0);
+                Print(v.False, 0, true);
+                Write(")", 0);
+                break;
+            case CastNode v:
+                Write($"({Stringify(v.Type)})(", i);
+                Print(v.Value, 0, true);
+                Write(")", 0);
+                break;
             case ConditionNode v:
                 PrintConditionOperand(v.Lhs, i);
                 Write($" {Comparison.GetOpChars(v.Op)} ", 0);
@@ -308,7 +325,7 @@ public class SourceCodeBuilder
                 }
                 break;
             case UnreachableNode:
-                WriteLine("__unreachable();", i);
+                WriteLine("// Unreachable", i);
                 break;
 
             case LabelNode v:
@@ -533,6 +550,7 @@ public class SourceCodeBuilder
         {
             BlockNode block => block.Nodes.Length > 0 && EndsControlFlow(block.Nodes[^1]),
             ReturnNode or UnreachableNode or GotoNode or BreakStmtNode or ContinueStmtNode => true,
+            IdentifierNode { Symbol.Kind: SymbolKind.Label } => true,
             IfStmtNode v => EndsControlFlow(v.True)
                 && v.False != null
                 && EndsControlFlow(v.False),

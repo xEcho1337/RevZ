@@ -16,6 +16,8 @@ public record FunctionNode(Symbol Symbol, ImmutableArray<(TypeInfo, string)> Par
 public record IdentifierNode(Symbol Symbol) : Node;
 public record ConditionNode(IR.Comparison.Operand Op, Node Lhs, Node Rhs) : Node;
 public record BinaryOperationNode(IR.BinaryOperation.Operator Op, Node Lhs, Node Rhs) : Node;
+public record ConditionalExpressionNode(Node Condition, Node True, Node False) : Node;
+public record CastNode(TypeInfo Type, Node Value) : Node;
 public record VarDeclNode(Symbol Symbol, bool Constant, Node Value) : Node;
 public record AssignNode(Node Lhs, Node Rhs) : Node;
 public record IfStmtNode(Node Condition, Node True, Node? False) : Node;
@@ -258,6 +260,14 @@ public class Ast(SymbolTable syms)
                 PrintIndent($"|  type: {v.Symbol.Type}", i);
                 break;
 
+            case ConditionalExpressionNode v:
+                PrintNode(v.Condition, i);
+                PrintNode(v.True, i);
+                PrintNode(v.False, i);
+                break;
+            case CastNode v:
+                PrintNode(v.Value, i);
+                break;
             case ConditionNode v:
                 PrintIndent($"|> operator: {v.Op}", i);
                 PrintIndent("|  LHS:", i);

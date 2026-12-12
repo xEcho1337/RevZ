@@ -33,7 +33,10 @@ InstructionPatching.Run(Test, Assert);
 IntelInstructionAssembly.Run(Test, Assert);
 OnDemandDecompilation.Run(Test, Assert);
 ComparisonSimplification.Run(Test, Assert);
+SelectSimplification.Run(Test, Assert);
 StackAnalysis.Run(Test, Assert);
+WorldgenControlFlow.Run(Test, Assert);
+WorldgenTraceControlFlow.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
@@ -117,6 +120,16 @@ Test("Terminal labels preserve return values", () =>
     Equivalent(body, Apply(body, new InlineTerminalLabelsStep()));
 });
 
+Test("Alias inlining preserves a snapshot of a subsequently changed parameter", () =>
+{
+    var parameter = new Symbol(SymbolKind.FunctionParam, "param0", new IntType(false, 8));
+    var snapshot = new Symbol(SymbolKind.Variable, "snapshot", new IntType(false, 8));
+    var body = Block(new VarDeclNode(snapshot, false, new BinaryOperationNode(BinaryOperation.Operator.And,
+            new IdentifierNode(parameter), new NumberLiteral(0xFFFFFFFF))),
+        new AssignNode(new IdentifierNode(parameter), new NumberLiteral(0)), new ReturnNode(new IdentifierNode(snapshot)));
+    Equivalent(body, Apply(body, new InlineAddressAliasesStep()));
+});
+
 Test("Terminal labels preserve fallthrough returns", () =>
 {
     var other = Label("OTHER");
@@ -133,6 +146,99 @@ Test("Terminal labels rewrite jumps from loops", () =>
     var body = Block(new WhileStmtNode(null, Block(Go(target))), Go(target),
         new LabelNode(target), new ReturnNode(new NumberLiteral(42)));
     Equivalent(body, Apply(body, new InlineTerminalLabelsStep()));
+});
+
+Test("Terminal labels inside loop branches rewrite references from sibling branches", () =>
+{
+    var target = Label("NESTED_RETURN");
+    var body = Block(new WhileStmtNode(null, Block(new IfStmtNode(condition,
+        Block(Go(target)), Block(new LabelNode(target), new ReturnNode(new NumberLiteral(42)))))));
+    var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
+    Equivalent(body, after);
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    Assert(!source.Contains("goto ") && !source.Contains("NESTED_RETURN"), "A nested return needs no goto or label.");
+});
+
+Test("Terminal labels resolve backward return chains inside loops", () =>
+{
+    var first = Label("FIRST_RETURN");
+    var second = Label("SECOND_RETURN");
+    var body = Block(new WhileStmtNode(null, Block(Go(second),
+        new LabelNode(first), new ReturnNode(new NumberLiteral(42)),
+        new LabelNode(second), Go(first))));
+    var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
+    Equivalent(body, after);
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    Assert(!source.Contains("goto ") && !source.Contains("RETURN"), "Return chains must be resolved to completion.");
+});
+
+Test("Terminal labels recognize a return wrapped in a block", () =>
+{
+    var target = Label("WRAPPED_RETURN");
+    var body = Block(Go(target), new LabelNode(target), Block(new ReturnNode(new NumberLiteral(42))));
+    var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
+    Equivalent(body, after);
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    Assert(!source.Contains("goto ") && !source.Contains("WRAPPED_RETURN"), "A block wrapper must not prevent return inlining.");
+});
+
+foreach (var backward in new[] { false, true })
+{
+    Test($"Unique returning targets are inlined into loops (backward={backward})", () =>
+    {
+        var target = Label("RETURN_TARGET");
+        var start = Label("LOOP_START");
+        var loop = new WhileStmtNode(null, Block(Go(target)));
+        var body = backward
+            ? Block(Go(start), new LabelNode(target), Call("finish"), new ReturnNode(new NumberLiteral(42)),
+                new LabelNode(start), loop, new ReturnNode(new NumberLiteral(9)))
+            : Block(loop, new ReturnNode(new NumberLiteral(9)),
+                new LabelNode(target), Call("finish"), new ReturnNode(new NumberLiteral(42)));
+        var after = Apply(body, new InlineUniqueGotoTargetsStep(), new RemoveUnreferencedLabelsStep());
+        Equivalent(body, after);
+        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+        Assert(!source.Contains("RETURN_TARGET"), "The loop jump and its unique terminal label must disappear.");
+        Assert(source.Split("finish();").Length == 2, "The terminal block must be moved exactly once.");
+    });
+}
+
+Test("Standalone label references print complete goto statements", () =>
+{
+    var target = Label("LABEL_1234");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
+        .Build(Block(new IdentifierNode(target)));
+    Assert(source.Contains("    goto LABEL_1234;\n}"), "A label reference must not run into the closing brace.");
+});
+
+Test("Flattened conditional label references print complete goto statements", () =>
+{
+    var target = Label("LABEL_1234");
+    var body = Block(new IfStmtNode(condition, new ReturnNode(null),
+        Block(new IfStmtNode(condition, new ReturnNode(null), null), new IdentifierNode(target))));
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(body);
+    Assert(source.Contains("goto LABEL_1234;\n"), "Conditional branches must preserve their jump syntax.");
+});
+
+Test("Inlining across nested loops preserves the enclosing break target", () =>
+{
+    var target = Label("OUTER_BREAK");
+    var body = Block(new WhileStmtNode(null, Block(
+        new WhileStmtNode(null, Block(Go(target))), new ReturnNode(new NumberLiteral(9)),
+        new LabelNode(target), Call("finish"), new BreakStmtNode())),
+        new ReturnNode(new NumberLiteral(42)));
+    var after = Apply(body, new InlineUniqueGotoTargetsStep());
+    Equivalent(body, after);
+});
+
+Test("Nested terminal labels preserve fallthrough side effects", () =>
+{
+    var target = Label("NESTED_RETURN");
+    var body = Block(new WhileStmtNode(null, Block(new IfStmtNode(condition, Go(target), null),
+        Call("fallthrough"), new LabelNode(target), new ReturnNode(new NumberLiteral(42)))));
+    var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
+    Equivalent(body, after);
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    Assert(!source.Contains("NESTED_RETURN"), "Inlining must remove the label while keeping its fallthrough return.");
 });
 
 foreach (var firstIsTrue in new[] { false, true })
@@ -346,6 +452,28 @@ FunctionNode FixtureFunction(string name, string hex)
     decompiler.Run();
     return decompiler.Ast.GetFunctionNode(name)!;
 }
+
+foreach (var (hex, slot) in new[] { ("4889C8C3", 3), ("4C89C8C3", 5) })
+{
+    Test($"SysV parameter recovery preserves sparse argument positions (slot={slot})", () =>
+    {
+        var function = FixtureFunction("sparse_sysv", hex);
+        Assert(function.Parameters.Length == slot + 1, "Unused earlier argument slots shifted the signature.");
+        var execution = new AstExecution(function.Body,
+            parameters: new Dictionary<string, long> { [$"param{slot}"] = 123 });
+        Assert(execution.ReturnValue == 123, "The register input was lost or assigned to the wrong parameter.");
+    });
+}
+
+Test("Sentient-style constant CMOV removes the opaque branch after zero extension", () =>
+{
+    var function = FixtureFunction("constant_cmov",
+        "B8FFFFFFFFBA0000000039D20F45C248C1F82085C07506B807000000C3B809000000C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(!source.Contains("if (") && !source.Contains(" ? ") && source.Contains("return 0x7;"),
+        "The constant CMOV kept the opaque predicate and its unreachable branch alive.");
+    Assert(new AstExecution(function.Body).ReturnValue == 7, "The selected 32-bit value lost its zero extension.");
+});
 
 foreach (var scenario in new[] { "padding", "other trailing data", "padding read" })
 {
@@ -570,6 +698,25 @@ Test("Loop branches emit their shared tail once and preserve both paths", () =>
         var expected = Enumerable.Range(1, count).Sum(value => value % 2 == 0 ? 2 : 1);
         Assert(execution.ReturnValue == expected && execution.Syscalls.Count == count,
             $"The shared tail changed behavior for {count} iterations.");
+    }
+});
+
+Test("Labeled fallback keeps externally shared loop exits and their side effects once", () =>
+{
+    // An indirect jump forces the fallback; entry and loop both reach the error epilogue.
+    var function = FixtureFunction("shared_exit_fallback",
+        "4883FFFF742E4885FF740F4883FF0274164883EF014885FF75F1" +
+        "B8270000000F05B802000000C3B8270000000F05B801000000C3FFE0");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var labels = source.Split('\n').Where(line => line.StartsWith("LABEL_") && line.EndsWith(':')).ToArray();
+    Assert(labels.Length == labels.Distinct().Count(), "A shared exit label was emitted more than once.");
+    Assert(source.Split("__syscall(").Length == 3, "The two returning epilogues must each be emitted once.");
+
+    foreach (var input in new[] { 0, 1, 2, 3, 8 })
+    {
+        var execution = new AstExecution(function.Body, input);
+        Assert(execution.ReturnValue == (input < 2 ? 2 : 1) && execution.Syscalls.Count == 1,
+            $"The shared exit changed behavior for input {input}.");
     }
 });
 

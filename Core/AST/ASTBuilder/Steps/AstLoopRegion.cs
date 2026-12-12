@@ -15,4 +15,5 @@ internal sealed record AstLoopRegion(
     public required Loop Loop { get; init; }
     public required IReadOnlySet<BasicBlock> Body { get; init; }
     public BasicBlock? Continuation { get; init; }
+    public bool CanEmitInAddressOrder { get; init; } = true;
 }

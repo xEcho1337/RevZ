@@ -41,6 +41,7 @@ public abstract record Instruction(Value[] Operands, bool HasSideEffects = false
             ZeroExtend v => $"{v.Result.Type} {v.Result} = ZEXTEND({v.Int} TO u{v.ToSize * 8})",
             SignExtend v => $"{v.Result.Type} {v.Result} = SEXTEND({v.Int} TO i{v.ToSize * 8})",
             Comparison v => $"{v.Result.Type} {v.Result} = CMP({v.Lhs} {Comparison.GetOpChars(v.Op)}{(v.Signed ? " (signed)" : "")} {v.Rhs})",
+            Select v => $"{v.Result.Type} {v.Result} = SELECT({v.Condition}, {v.TrueValue}, {v.FalseValue})",
             Call v => $"{(v.Result != null ? $"{v.Result.Type} {v.Result} = " : "")}CALL {(v.FunctionTarget != null ? v.FunctionTarget.Name : v.Target)}{(v.Arguments.Length > 0 ? $"({string.Join(", ", v.Arguments)})" : "")}",
             Syscall v => $"{v.Result.Type} {v.Result} = SYSCALL {v.Operands[0]}({string.Join(", ", v.Operands.Skip(1).Select(a => a))})",
 
@@ -81,6 +82,14 @@ public record Phi : InstructionValue
 public record Copy(NamedValue Result, Value Src) : InstructionValue(Result, [Src])
 {
     public Value Src => Operands[0];
+}
+
+public record Select(NamedValue Result, Value Condition, Value TrueValue, Value FalseValue)
+    : InstructionValue(Result, [Condition, TrueValue, FalseValue])
+{
+    public Value Condition => Operands[0];
+    public Value TrueValue => Operands[1];
+    public Value FalseValue => Operands[2];
 }
 
 public record Load(NamedValue Result, Value Address) : InstructionValue(Result, [Address])

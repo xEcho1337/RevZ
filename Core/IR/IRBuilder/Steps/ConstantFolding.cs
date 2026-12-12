@@ -136,15 +136,24 @@ public static class ConstantFolding
         long value)
     {
         var folded = new Const(false, instruction.Result.Type.Size, value);
+        function.Values.Add(folded);
+        ReplaceWithValue(function, block, instructionIndex, instruction, folded);
+    }
 
+    private static void ReplaceWithValue(
+        Function function,
+        BasicBlock block,
+        int instructionIndex,
+        InstructionValue instruction,
+        Value replacement)
+    {
         foreach (var used in instruction.Result.UsedBy.ToArray())
-            used.UpdateOperand(instruction.Result, folded);
+            used.UpdateOperand(instruction.Result, replacement);
 
         foreach (var operand in instruction.Operands)
             operand.UsedBy.Remove(instruction);
 
         function.Values.Remove(instruction.Result);
-        function.Values.Add(folded);
         block.Instructions.RemoveAt(instructionIndex);
     }
 
@@ -169,6 +178,25 @@ public static class ConstantFolding
                 if (IsLoopBlock(function, block)
                     && instruction.Result.UsedBy.Any(user => user is CBranch))
                     continue;
+
+                if (instruction is Select { Condition: Const condition } select)
+                {
+                    var selected = condition.Immediate != 0 ? select.TrueValue : select.FalseValue;
+
+                    if (selected is Const constant)
+                    {
+                        var bits = select.Result.Type.Size * 8;
+                        var mask = bits >= 64 ? ulong.MaxValue : (1UL << bits) - 1;
+                        var selectedValue = unchecked((long)(unchecked((ulong)constant.Immediate) & mask));
+                        ReplaceWithConstant(function, block, i, select, selectedValue);
+                    }
+                    else if (selected.Type.Size == select.Result.Type.Size)
+                    {
+                        ReplaceWithValue(function, block, i, select, selected);
+                    }
+
+                    continue;
+                }
 
                 long value = 0;
                 var canFold = instruction switch

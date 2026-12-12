@@ -9,6 +9,13 @@ internal static class AstNodeRewriter
         => node switch
         {
             IdentifierNode identifier when ReferenceEquals(identifier.Symbol, symbol) => replacement,
+            ConditionalExpressionNode conditional => conditional with
+            {
+                Condition = ReplaceSymbol(conditional.Condition, symbol, replacement),
+                True = ReplaceSymbol(conditional.True, symbol, replacement),
+                False = ReplaceSymbol(conditional.False, symbol, replacement),
+            },
+            CastNode cast => cast with { Value = ReplaceSymbol(cast.Value, symbol, replacement) },
             ConditionNode condition => condition with
             {
                 Lhs = ReplaceSymbol(condition.Lhs, symbol, replacement),

@@ -1,69 +1,109 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Collections.Immutable;
+using System.Linq;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public sealed class InlineTerminalLabelsStep : IAstStep
 {
     public void Run(AstFunctionContext context)
-        => context.Body = InlineTerminalLabels(context.Body);
-
-    private static BlockNode InlineTerminalLabels(BlockNode blockNode)
     {
-        var nodes = blockNode.Nodes.ToList();
-        var labels = nodes
-            .Select((node, index) => (node, index))
-            .Where(pair => pair.node is LabelNode)
-            .ToArray();
-
-        foreach (var (node, labelIndex) in labels.Reverse())
+        while (true)
         {
-            if (node is not LabelNode { Symbol: var label })
-                continue;
+            var terminals = new Dictionary<Symbol, ReturnNode>();
+            CollectTerminalLabels(context.Body, terminals);
+            var references = AstLabelReferences.Collect(context.Body);
 
-            var end = NextLabelIndex(nodes, labelIndex);
-            if (end - labelIndex - 1 != 1 || nodes[labelIndex + 1] is not ReturnNode terminal)
-                continue;
+            if (!terminals.Keys.Any(references.ContainsKey))
+                return;
 
-            nodes = nodes.Select(child => ReplaceGotoWithReturn(child, label, terminal)).ToList();
-            // Keep the original return if execution can reach it without a goto.
-            if (labelIndex > 0 && AstControlFlowHelpers.EndsControlFlow(nodes[labelIndex - 1]))
-                nodes.RemoveRange(labelIndex, end - labelIndex);
+            // Recollect after rewriting so backward chains of return labels also collapse.
+            context.Body = (BlockNode)ReplaceGotoWithReturn(context.Body, terminals);
         }
-
-        return new BlockNode(blockNode.SymbolTable, nodes.ToImmutableArray());
     }
 
-    private static Node ReplaceGotoWithReturn(Node node, Symbol label, ReturnNode terminal)
+    private static void CollectTerminalLabels(Node node, Dictionary<Symbol, ReturnNode> terminals)
+    {
+        switch (node)
+        {
+            case BlockNode block:
+                ReturnNode? terminal = null;
+
+                for (var index = block.Nodes.Length - 1; index >= 0; index--)
+                {
+                    var child = block.Nodes[index];
+
+                    if (child is LabelNode label)
+                    {
+                        if (terminal != null)
+                            terminals[label.Symbol] = terminal;
+                    }
+                    else
+                    {
+                        terminal = GetReturn(child);
+                        CollectTerminalLabels(child, terminals);
+                    }
+                }
+
+                break;
+            case IfStmtNode statement:
+                CollectTerminalLabels(statement.True, terminals);
+
+                if (statement.False != null)
+                    CollectTerminalLabels(statement.False, terminals);
+
+                break;
+            case WhileStmtNode loop:
+                CollectTerminalLabels(loop.Body, terminals);
+                break;
+        }
+    }
+
+    private static ReturnNode? GetReturn(Node node)
         => node switch
         {
-            IdentifierNode { Symbol: var target } when Equals(target, label)
-                => terminal,
-            GotoNode { Node: IdentifierNode { Symbol: var target } } when Equals(target, label)
-                => terminal,
-            IfStmtNode v => v with
+            ReturnNode terminal => terminal,
+            BlockNode { Nodes.Length: 1 } block => GetReturn(block.Nodes[0]),
+            _ => null,
+        };
+
+    private static Node ReplaceGotoWithReturn(Node node, Dictionary<Symbol, ReturnNode> terminals)
+        => node switch
+        {
+            IdentifierNode { Symbol.Kind: SymbolKind.Label } identifier
+                when terminals.TryGetValue(identifier.Symbol, out var terminal) => terminal,
+            GotoNode { Node: IdentifierNode { Symbol.Kind: SymbolKind.Label } identifier }
+                when terminals.TryGetValue(identifier.Symbol, out var terminal) => terminal,
+            IfStmtNode statement => statement with
             {
-                True = ReplaceGotoWithReturn(v.True, label, terminal),
-                False = v.False == null ? null : ReplaceGotoWithReturn(v.False, label, terminal),
+                True = ReplaceGotoWithReturn(statement.True, terminals),
+                False = statement.False == null ? null : ReplaceGotoWithReturn(statement.False, terminals),
             },
-            BlockNode block => new BlockNode(block.SymbolTable,
-                block.Nodes.Select(child => ReplaceGotoWithReturn(child, label, terminal)).ToImmutableArray()),
+            BlockNode block => RewriteBlock(block, terminals),
             WhileStmtNode loop => loop with
             {
-                Body = (BlockNode)ReplaceGotoWithReturn(loop.Body, label, terminal),
+                Body = (BlockNode)ReplaceGotoWithReturn(loop.Body, terminals),
             },
             _ => node,
         };
 
-    private static int NextLabelIndex(List<Node> nodes, int labelIndex)
+    private static BlockNode RewriteBlock(BlockNode block, Dictionary<Symbol, ReturnNode> terminals)
     {
-        for (var index = labelIndex + 1; index < nodes.Count; index++)
+        var nodes = block.Nodes.Select(child => ReplaceGotoWithReturn(child, terminals)).ToList();
+
+        for (var index = nodes.Count - 1; index > 0; index--)
         {
-            if (nodes[index] is LabelNode)
-                return index;
+            if (nodes[index] is not LabelNode label || !terminals.ContainsKey(label.Symbol)
+                || !AstControlFlowHelpers.EndsControlFlow(nodes[index - 1]))
+                continue;
+
+            var end = AstControlFlowHelpers.NextLabelIndex(nodes, index);
+
+            // Keep the original return if execution can reach it without a goto.
+            if (end == index + 1 || end == index + 2 && GetReturn(nodes[index + 1]) != null)
+                nodes.RemoveRange(index, end - index);
         }
 
-        return nodes.Count;
+        return block with { Nodes = nodes.ToImmutableArray() };
     }
 }

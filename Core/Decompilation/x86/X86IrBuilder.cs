@@ -67,6 +67,10 @@ public partial class X86IrBuilder(
                 case X86InstructionId.X86_INS_NOP:
                     continue;
 
+                case X86InstructionId.X86_INS_PUSH:
+                    // A register save does not clobber its source or arithmetic flags.
+                    break;
+
                 case X86InstructionId.X86_INS_JMP:
                     {
                         var (jmpTarget, valueUsed) = GetOperatorTarget(instr, details.Operands[0]);
@@ -404,12 +408,36 @@ public partial class X86IrBuilder(
                 case X86InstructionId.X86_INS_SETE:
                 case X86InstructionId.X86_INS_SETNE:
                 case X86InstructionId.X86_INS_SETNP:
+                case X86InstructionId.X86_INS_SETL:
+                case X86InstructionId.X86_INS_SETLE:
+                case X86InstructionId.X86_INS_SETG:
+                case X86InstructionId.X86_INS_SETGE:
+                case X86InstructionId.X86_INS_SETA:
+                case X86InstructionId.X86_INS_SETAE:
+                case X86InstructionId.X86_INS_SETB:
+                case X86InstructionId.X86_INS_SETBE:
+                case X86InstructionId.X86_INS_SETS:
+                case X86InstructionId.X86_INS_SETNS:
                     SetConditionCode(instr, instr.Id, details.Operands[0]);
                     break;
 
                 case X86InstructionId.X86_INS_CMOVE:
                 case X86InstructionId.X86_INS_CMOVNE:
+                case X86InstructionId.X86_INS_CMOVL:
+                case X86InstructionId.X86_INS_CMOVLE:
+                case X86InstructionId.X86_INS_CMOVG:
+                case X86InstructionId.X86_INS_CMOVGE:
+                case X86InstructionId.X86_INS_CMOVA:
+                case X86InstructionId.X86_INS_CMOVAE:
+                case X86InstructionId.X86_INS_CMOVB:
+                case X86InstructionId.X86_INS_CMOVBE:
+                case X86InstructionId.X86_INS_CMOVS:
+                case X86InstructionId.X86_INS_CMOVNS:
                     ParseConditionalMove(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_BT:
+                    ParseBitTest(instr);
                     break;
 
                 case X86InstructionId.X86_INS_SHLD:

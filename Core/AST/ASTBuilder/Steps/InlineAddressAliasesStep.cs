@@ -67,6 +67,7 @@ public sealed class InlineAddressAliasesStep : IAstStep
                 && references > 0
                 && symbol != null
                 && !source.Skip(i + 1).Any(node => AssignsSymbol(node, symbol))
+                && !source.Skip(i + 1).Any(node => ChangesDependencies(node, value))
                 && (symbol is { Type: PointerType } || isStaticAddressAlias || references == 1))
             {
                 for (var j = i + 1; j < source.Length; j++)
@@ -88,6 +89,17 @@ public sealed class InlineAddressAliasesStep : IAstStep
             IfStmtNode statement => AssignsSymbol(statement.True, symbol)
                 || statement.False != null && AssignsSymbol(statement.False, symbol),
             WhileStmtNode loop => AssignsSymbol(loop.Body, symbol),
+            _ => false,
+        };
+
+    private static bool ChangesDependencies(Node node, Node value)
+        => node switch
+        {
+            AssignNode { Lhs: IdentifierNode identifier } => AstNodeAnalysis.CountReferences(value, identifier.Symbol) > 0,
+            BlockNode block => block.Nodes.Any(child => ChangesDependencies(child, value)),
+            IfStmtNode statement => ChangesDependencies(statement.True, value)
+                || statement.False != null && ChangesDependencies(statement.False, value),
+            WhileStmtNode loop => ChangesDependencies(loop.Body, value),
             _ => false,
         };
 
@@ -144,6 +156,9 @@ public sealed class InlineAddressAliasesStep : IAstStep
         {
             null => false,
             IdentifierNode or StringLiteral or CharLiteral or NumberLiteral or BooleanLiteral => true,
+            CastNode cast => IsInlineSafe(cast.Value),
+            ConditionalExpressionNode conditional => IsInlineSafe(conditional.Condition)
+                && IsInlineSafe(conditional.True) && IsInlineSafe(conditional.False),
             BinaryOperationNode operation => IsInlineSafe(operation.Lhs) && IsInlineSafe(operation.Rhs),
             ConditionNode condition => IsInlineSafe(condition.Lhs) && IsInlineSafe(condition.Rhs),
             LogicalNotNode logicalNot => IsInlineSafe(logicalNot.Value),

@@ -104,6 +104,14 @@ public static class SymbolRenamer
             case WhileStmtNode loop:
                 if (loop.Condition != null) Collect(loop.Condition, symbols);
                 Collect(loop.Body, symbols); break;
+            case ConditionalExpressionNode conditional:
+                Collect(conditional.Condition, symbols);
+                Collect(conditional.True, symbols);
+                Collect(conditional.False, symbols);
+                break;
+            case CastNode cast:
+                Collect(cast.Value, symbols);
+                break;
             case ConditionNode condition:
                 Collect(condition.Lhs, symbols); Collect(condition.Rhs, symbols); break;
             case BinaryOperationNode binary:
@@ -145,6 +153,13 @@ public static class SymbolRenamer
                 Lhs = Replace(assign.Lhs, oldSymbol, replacement),
                 Rhs = Replace(assign.Rhs, oldSymbol, replacement)
             },
+            ConditionalExpressionNode conditional => conditional with
+            {
+                Condition = Replace(conditional.Condition, oldSymbol, replacement),
+                True = Replace(conditional.True, oldSymbol, replacement),
+                False = Replace(conditional.False, oldSymbol, replacement),
+            },
+            CastNode cast => cast with { Value = Replace(cast.Value, oldSymbol, replacement) },
             ConditionNode condition => condition with
             {
                 Lhs = Replace(condition.Lhs, oldSymbol, replacement),

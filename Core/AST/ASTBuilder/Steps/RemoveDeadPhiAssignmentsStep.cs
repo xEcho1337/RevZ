@@ -41,6 +41,14 @@ public sealed class RemoveDeadPhiAssignmentsStep : IAstStep
                 if (v.Condition != null) CollectPhiReads(v.Condition, reads, null);
                 CollectPhiReads(v.Body, reads, null);
                 break;
+            case ConditionalExpressionNode v:
+                CollectPhiReads(v.Condition, reads, null);
+                CollectPhiReads(v.True, reads, null);
+                CollectPhiReads(v.False, reads, null);
+                break;
+            case CastNode v:
+                CollectPhiReads(v.Value, reads, null);
+                break;
             case ConditionNode v:
                 CollectPhiReads(v.Lhs, reads, null);
                 CollectPhiReads(v.Rhs, reads, null);

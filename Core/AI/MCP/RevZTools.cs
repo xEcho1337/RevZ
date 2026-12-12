@@ -172,6 +172,9 @@ public partial class RevZTools
             VarDeclNode declaration => ContainsStackName(declaration.Value, name),
             AssignNode assign => ContainsStackName(assign.Lhs, name) || ContainsStackName(assign.Rhs, name),
             ConditionNode condition => ContainsStackName(condition.Lhs, name) || ContainsStackName(condition.Rhs, name),
+            ConditionalExpressionNode conditional => ContainsStackName(conditional.Condition, name)
+                || ContainsStackName(conditional.True, name) || ContainsStackName(conditional.False, name),
+            CastNode cast => ContainsStackName(cast.Value, name),
             BinaryOperationNode binaryNode => ContainsStackName(binaryNode.Lhs, name) || ContainsStackName(binaryNode.Rhs, name),
             IfStmtNode statement => ContainsStackName(statement.Condition, name)
                                 || ContainsStackName(statement.True, name)

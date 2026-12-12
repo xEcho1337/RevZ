@@ -118,7 +118,20 @@ public partial class X86IrBuilder
 
         if (!TryGetConst(value, out var raw))
         {
-            InvalidateUnsupportedInstruction(instr);
+            var address = (ulong)instr.Address;
+            var resultValue = CreateNamedValue("unary", new IntType(false, destination.Size));
+            var op = instr.Id == X86InstructionId.X86_INS_NEG ? BinaryOperation.Operator.Sub : BinaryOperation.Operator.Xor;
+            var constant = CreateConstValue(false, destination.Size, op == BinaryOperation.Operator.Sub ? 0 : -1);
+            Add(new BinaryOperation(op, resultValue, constant, value), [constant, value], address);
+            WriteRegister(register, resultValue, address);
+
+            if (instr.Id == X86InstructionId.X86_INS_NEG)
+            {
+                CreateComparison(resultValue, CreateConstValue(false, destination.Size, 0), address);
+                _lastOverflow = null;
+                _lastCarry = null;
+            }
+
             return;
         }
 
@@ -127,8 +140,14 @@ public partial class X86IrBuilder
 
         var result = operation(raw) & (long)mask;
         WriteRegister(register, CreateConstValue(false, destination.Size, result), (ulong)instr.Address);
-        _lastComparison = null;
-        _lastOverflow = null;
+
+        if (instr.Id == X86InstructionId.X86_INS_NEG)
+        {
+            CreateComparison(CreateConstValue(false, destination.Size, result),
+                CreateConstValue(false, destination.Size, 0), (ulong)instr.Address);
+            _lastOverflow = CreateConstValue(false, 1, (unchecked((ulong)raw) & mask) == (1UL << (bits - 1)) ? 1 : 0);
+            _lastCarry = CreateConstValue(false, 1, (unchecked((ulong)raw) & mask) != 0 ? 1 : 0);
+        }
     }
 
     private void ParseImul(X86Instruction instr)

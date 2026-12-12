@@ -11,6 +11,9 @@ internal static class AstNodeAnalysis
             null => 0,
             IdentifierNode identifier when ReferenceEquals(identifier.Symbol, symbol) => 1,
             IdentifierNode => 0,
+            ConditionalExpressionNode conditional => CountReferences(conditional.Condition, symbol)
+                + CountReferences(conditional.True, symbol) + CountReferences(conditional.False, symbol),
+            CastNode cast => CountReferences(cast.Value, symbol),
             BlockNode block => block.Nodes.Sum(child => CountReferences(child, symbol)),
             ConditionNode condition => CountReferences(condition.Lhs, symbol)
                 + CountReferences(condition.Rhs, symbol),

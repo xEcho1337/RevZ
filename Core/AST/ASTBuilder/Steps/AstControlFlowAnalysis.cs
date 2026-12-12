@@ -12,12 +12,19 @@ internal sealed class AstControlFlowAnalysis
     private readonly IR.Function _function;
     private readonly Dictionary<BasicBlock, AstLoopRegion> _loops = [];
     private readonly Dictionary<BasicBlock, HashSet<BasicBlock>> _postDominators;
+    private readonly Dictionary<BasicBlock, HashSet<BasicBlock>> _predecessors;
 
     public IReadOnlyDictionary<int, AstLoopRegion> LoopsByStart { get; }
 
     public AstControlFlowAnalysis(Function function)
     {
         _function = function;
+        _predecessors = function.Blocks.ToDictionary(block => block, _ => new HashSet<BasicBlock>());
+
+        foreach (var block in function.Blocks)
+            foreach (var successor in GetSuccessors(block))
+                if (_predecessors.TryGetValue(successor, out var predecessors))
+                    predecessors.Add(block);
 
         foreach (var loop in function.Loops)
             if (TryCreateAstLoopRegion(function, loop, out var region))
@@ -32,11 +39,32 @@ internal sealed class AstControlFlowAnalysis
             _loops[header] = region with { Continuation = FindCommonPostDominator(exits) };
         }
 
-        LoopsByStart = SelectLoops(_loops.Values).ToDictionary(region => region.Start);
+        LoopsByStart = SelectLoops(_loops.Values.Where(region => region.CanEmitInAddressOrder))
+            .ToDictionary(region => region.Start);
     }
 
     public bool TryGetLoop(BasicBlock header, out AstLoopRegion region)
         => _loops.TryGetValue(header, out region!);
+
+    public BasicBlock? FindLoopContinuation(AstLoopRegion region)
+    {
+        if (region.Continuation != null)
+            return region.Continuation;
+
+        // Other exits may return directly. Keep an externally shared exit after
+        // the loop when structuring the entire function by control flow.
+        return region.Body.SelectMany(GetSuccessors)
+            .Where(block => !region.Body.Contains(block))
+            .Distinct()
+            .OrderByDescending(exit => _predecessors[exit].Count(block => !region.Body.Contains(block)))
+            .ThenBy(exit => exit.EntryAddress)
+            .FirstOrDefault();
+    }
+
+    public bool CanInlineLoopExit(BasicBlock block, AstLoopRegion region, IReadOnlySet<BasicBlock> inlinedExits)
+        => _predecessors.TryGetValue(block, out var predecessors)
+            && predecessors.Count > 0
+            && predecessors.All(predecessor => region.Body.Contains(predecessor) || inlinedExits.Contains(predecessor));
 
     public Loop? FindNestedLoop(BasicBlock header, AstLoopRegion enclosing)
         => _function.Loops.FirstOrDefault(candidate => !ReferenceEquals(candidate, enclosing.Loop)
@@ -113,14 +141,8 @@ internal sealed class AstControlFlowAnalysis
                 exitRegion.Add(blocks[i]);
         }
 
-        foreach (var block in exitRegion)
-        {
-            if (!IsExitRegionBlock(func, block, body, exitRegion))
-                return false;
-        }
-
-        if (headerIndex != start && headerIndex != end)
-            return false;
+        var canEmitInAddressOrder = (headerIndex == start || headerIndex == end)
+            && exitRegion.All(block => IsExitRegionBlock(func, block, body, exitRegion));
 
         if (headerIndex == start && exitRegion.Count == 0
             && Enumerable.Range(start, end - start + 1).All(index =>
@@ -135,9 +157,21 @@ internal sealed class AstControlFlowAnalysis
             return true;
         }
 
-        if (loop.Header.Terminator.Item1 is not CBranch branch
-            || branch.TrueTarget == null
-            || branch.FalseTarget == null)
+        if (loop.Header.Terminator.Item1 is not CBranch branch)
+        {
+            if (loop.Header.Terminator.Item1 is not Branch { BlockTarget: not null })
+                return false;
+
+            layout = new AstLoopRegion(start, end, loop.Header, false, true, null, null)
+            {
+                Loop = loop,
+                Body = body,
+                CanEmitInAddressOrder = false,
+            };
+            return true;
+        }
+
+        if (branch.TrueTarget == null || branch.FalseTarget == null)
             return false;
 
         var trueInside = body.Contains(branch.TrueTarget);
@@ -187,7 +221,8 @@ internal sealed class AstControlFlowAnalysis
         )
         {
             Loop = loop,
-            Body = body
+            Body = body,
+            CanEmitInAddressOrder = canEmitInAddressOrder,
         };
         return true;
     }
@@ -339,7 +374,32 @@ internal sealed class AstControlFlowAnalysis
         var leftDistances = Reachable(left);
         var rightDistances = Reachable(right);
         return leftDistances.Keys.Where(rightDistances.ContainsKey)
+            .Where(candidate => stop == null
+                || stop.Instructions.Count == 0 && stop.Terminator.Item1 is Return or Unreachable
+                || !BypassesJoin(left, candidate) && !BypassesJoin(right, candidate))
             .OrderBy(block => leftDistances[block] + rightDistances[block])
             .FirstOrDefault();
+
+        bool BypassesJoin(BasicBlock start, BasicBlock join)
+        {
+            var pending = new Stack<BasicBlock>();
+            var visited = new HashSet<BasicBlock>();
+            pending.Push(start);
+
+            while (pending.TryPop(out var block))
+            {
+                if (ReferenceEquals(block, join) || path.Contains(block) || ReferenceEquals(block, follow)
+                    || !visited.Add(block))
+                    continue;
+
+                if (ReferenceEquals(block, stop))
+                    return true;
+
+                foreach (var successor in GetSuccessors(block))
+                    pending.Push(successor);
+            }
+
+            return false;
+        }
     }
 }

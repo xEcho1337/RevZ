@@ -7,7 +7,7 @@ using static RevZ.Core.AST.ASTBuilder.Steps.AstControlFlowAnalysis;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
-internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Func<ulong, string?>? resolveString,
+internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Func<ulong, string?>? resolveString,
     Func<Call, ImmutableArray<string>>? getCallComments = null)
 {
     private readonly HashSet<BasicBlock> _inlinedLoopExits = [];
@@ -185,10 +185,18 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
                 }
             case Comparison v:
                 {
+                    Node Operand(Value value)
+                    {
+                        var translated = Translate(symbolTable, value);
+                        return v.Signed && v.Op is not (Comparison.Operand.Equal or Comparison.Operand.NotEqual)
+                            ? new CastNode(new IntType(true, value.Type.Size), translated)
+                            : translated;
+                    }
+
                     var condition = new ConditionNode(
                         v.Op,
-                        Translate(symbolTable, v.Lhs),
-                        Translate(symbolTable, v.Rhs)
+                        Operand(v.Lhs),
+                        Operand(v.Rhs)
                     );
 
                     var sym = symbolTable.Get(v.Result.ToString());
@@ -257,7 +265,11 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
             case ZeroExtend v:
                 return TranslateValueAssignment(symbolTable, v.Result, v.Int);
             case SignExtend v:
-                return TranslateValueAssignment(symbolTable, v.Result, v.Int);
+                return TranslateNodeAssignment(symbolTable, v.Result,
+                    new CastNode(new IntType(true, v.Int.Type.Size), Translate(symbolTable, v.Int)));
+            case Select v:
+                return TranslateNodeAssignment(symbolTable, v.Result, new ConditionalExpressionNode(
+                    Translate(symbolTable, v.Condition), Translate(symbolTable, v.TrueValue), Translate(symbolTable, v.FalseValue)));
             case Branch v:
                 {
                     Node node;
@@ -301,8 +313,10 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
     }
 
     private Node TranslateValueAssignment(SymbolTable syms, NamedValue result, Value source)
+        => TranslateNodeAssignment(syms, result, Translate(syms, source));
+
+    private static Node TranslateNodeAssignment(SymbolTable syms, NamedValue result, Node value)
     {
-        var value = Translate(syms, source);
         var symbol = syms.Get(result.ToString());
         if (symbol is not null)
             return new AssignNode(new IdentifierNode(symbol), value);
@@ -459,19 +473,21 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
     }
 
     private bool TryEmitNaturalLoop(SymbolTable syms, IR.Function func, AstLoopRegion layout,
-        out WhileStmtNode statement, out BasicBlock? continuation)
+        out WhileStmtNode statement, out BasicBlock? continuation, ISet<BasicBlock>? emittedBlocks = null,
+        bool structureFunction = false)
     {
         statement = null!;
         continuation = null;
         var loop = layout.Loop;
 
-        if (!ReferenceEquals(layout.Header, func.Blocks[layout.Start]))
+        if (!structureFunction && !ReferenceEquals(layout.Header, func.Blocks[layout.Start]))
             return false;
 
         var body = layout.Body;
-        var follow = layout.Continuation;
+        var follow = structureFunction ? controlFlow.FindLoopContinuation(layout) : layout.Continuation;
         var path = new HashSet<BasicBlock>();
         var emitted = new HashSet<BasicBlock>();
+        var repeatablePrefixes = new Dictionary<BasicBlock, ImmutableArray<Node>>();
         var inlinedExits = new HashSet<BasicBlock>();
         var previousInlinedExits = _inlinedLoopExits.ToHashSet();
         var budget = 4096;
@@ -494,8 +510,32 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
                 return true;
             }
 
+            if (!body.Contains(block) && !controlFlow.CanInlineLoopExit(block, layout, inlinedExits))
+            {
+                if (block.Instructions.Count == 0 && block.Terminator.Item1 is Return or Unreachable)
+                {
+                    output.Add(Translate(loopSymbols, block.Terminator.Item1));
+                    return true;
+                }
+
+                // A shared exit must keep one definition in the containing function.
+                if (structureFunction)
+                    return false;
+
+                output.Add(new GotoNode(new IdentifierNode(CreateLabel(syms, block).Symbol)));
+                return true;
+            }
+
             if (!emitted.Add(block))
             {
+                if (structureFunction && block.Terminator.Item1 is Branch { BlockTarget: { } target }
+                    && (ReferenceEquals(target, stop) || ReferenceEquals(target, loop.Header) || ReferenceEquals(target, follow))
+                    && repeatablePrefixes.TryGetValue(block, out var prefix))
+                {
+                    output.AddRange(prefix);
+                    return Emit(target, output, stop: stop);
+                }
+
                 output.Add(new GotoNode(new IdentifierNode(CreateLabel(loopSymbols, block).Symbol)));
                 return true;
             }
@@ -509,7 +549,8 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
             if (nested is not null)
             {
                 var nestedSuccess = controlFlow.TryGetLoop(nested.Header, out var nestedLayout)
-                    && TryEmitNaturalLoop(loopSymbols, func, nestedLayout, out var nestedStatement, out var nestedContinuation)
+                    && TryEmitNaturalLoop(loopSymbols, func, nestedLayout, out var nestedStatement, out var nestedContinuation,
+                        emitted, structureFunction)
                     && EmitNested(nestedStatement, nestedContinuation, output, stop);
                 path.Remove(block);
                 return nestedSuccess;
@@ -518,7 +559,14 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
             if (!body.Contains(block))
                 inlinedExits.Add(block);
 
+            var prefixStart = output.Count;
             AddTranslatedInstructions(output, loopSymbols, block.Instructions);
+
+            if (block.Instructions.All(pair => pair.Item1 is not (Call or Syscall)
+                    && (pair.Item1 is not InstructionValue value || value.Result.UsedBy.All(user =>
+                        ReferenceEquals(user, block.Terminator.Item1) || block.Instructions.Any(candidate => ReferenceEquals(candidate.Item1, user))))))
+                repeatablePrefixes[block] = output.Skip(prefixStart).ToImmutableArray();
+
             var success = false;
 
             switch (block.Terminator.Item1)
@@ -588,6 +636,7 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
 
         statement = new WhileStmtNode(null, new BlockNode(loopSymbols, nodes.ToImmutableArray()));
         continuation = follow;
+        emittedBlocks?.UnionWith(emitted);
         return true;
     }
 
@@ -1160,6 +1209,13 @@ internal sealed class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Fun
 
     public BlockNode Build(SymbolTable symbols, IR.Function function)
     {
+        var structuredSymbols = new SymbolTable(symbols);
+        var structuredNodes = new List<Node>();
+        AddUnboundValueDeclarations(structuredSymbols, function, structuredNodes);
+
+        if (TryEmitStructuredFunction(structuredSymbols, function, structuredNodes))
+            return new BlockNode(structuredSymbols, structuredNodes.ToImmutableArray());
+
         var nodes = new List<Node>();
         AddUnboundValueDeclarations(symbols, function, nodes);
         nodes.AddRange(BuildFunctionNodes(symbols, function));
