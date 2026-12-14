@@ -475,6 +475,33 @@ Test("Sentient-style constant CMOV removes the opaque branch after zero extensio
     Assert(new AstExecution(function.Body).ReturnValue == 7, "The selected 32-bit value lost its zero extension.");
 });
 
+Test("32-bit arithmetic reuses zero-extended aliases without repeated masks", () =>
+{
+    var function = FixtureFunction("arith32", "89F883C001D1E00FAFC0C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Split("& 0xFFFFFFFF").Length - 1 == 1,
+        "Only the unknown 64-bit parameter should keep a 32-bit mask.");
+    Assert(new AstExecution(function.Body,
+            parameters: new Dictionary<string, long> { ["param0"] = 0x100000003 }).ReturnValue == 64,
+        "Reusing the zero-extended alias changed the 32-bit arithmetic result.");
+});
+
+Test("32-bit load comparison keeps the zero-extended source unmasked", () =>
+{
+    var function = FixtureFunction("cmp_load", "8B0783F8020F94C00FB6C0C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(!source.Contains("& 0xFFFFFFFF"), "A loaded 32-bit value was masked again before its comparison.");
+    Assert(source.Contains("x == 0x2"), "The comparison lost its zero-extended load.");
+});
+
+Test("High-byte register aliases keep their required masks", () =>
+{
+    var function = FixtureFunction("highbyte", "89F888E0C3");
+    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    Assert(source.Contains("& 0xFFFFFFFF"), "The unknown 64-bit parameter lost its required mask.");
+    Assert(source.Contains(">> 0x8 & 0xFF"), "A high-byte read lost its required mask.");
+});
+
 foreach (var scenario in new[] { "padding", "other trailing data", "padding read" })
 {
     Test($"Wide string store handles {scenario}", () =>

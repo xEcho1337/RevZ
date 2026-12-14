@@ -18,6 +18,9 @@ public abstract partial class IrBuilder
     private ulong? _blockEntryAddress;
     private readonly Dictionary<string, uint> _vars = [];
     private readonly Dictionary<(string Name, byte Offset, byte Size), Const> _partialConstants = [];
+    // Tracks values produced by a zero extension so reading a low register
+    // alias does not add a redundant mask around them.
+    protected readonly Dictionary<Value, Value> _zeroExtendedSources = new(ReferenceEqualityComparer.Instance);
 
     private const string GenericValueName = "x";
 
@@ -161,6 +164,7 @@ public abstract partial class IrBuilder
         {
             var widened = CreateNamedValue("zext", new IntType(false, full.Size));
             Add(new ZeroExtend(widened, value, full.Size), value, address);
+            _zeroExtendedSources[widened] = value;
             SetRegister(full, widened);
             return;
         }
@@ -185,6 +189,7 @@ public abstract partial class IrBuilder
         {
             var widened = CreateNamedValue("zext", new IntType(false, full.Size));
             Add(new ZeroExtend(widened, value, full.Size), value, address);
+            _zeroExtendedSources[widened] = value;
             extended = widened;
         }
 
@@ -274,6 +279,22 @@ public abstract partial class IrBuilder
             var amount = CreateConstValue(false, TypeInfo.Bit8, shift);
             Add(new BinaryOperation(BinaryOperation.Operator.RShift, shifted, sliced, amount), [sliced, amount], address);
             sliced = shifted;
+        }
+
+        // A low read of a zero-extended value is already the zero-extended
+        // source. Masking it again only produces redundant `& 0xFFFFFFFF`
+        // noise on every 32-bit operation.
+        if (shift == 0
+            && _zeroExtendedSources.TryGetValue(sliced, out var zeroExtendedSource)
+            && zeroExtendedSource.Type.Size <= requested.Size)
+        {
+            if (zeroExtendedSource.Type.Size == requested.Size)
+                return zeroExtendedSource;
+
+            var widened = CreateNamedValue("zext", new IntType(false, requested.Size));
+            Add(new ZeroExtend(widened, zeroExtendedSource, requested.Size), zeroExtendedSource, address);
+            _zeroExtendedSources[widened] = zeroExtendedSource;
+            return widened;
         }
 
         if (bits < stored.Size * 8)

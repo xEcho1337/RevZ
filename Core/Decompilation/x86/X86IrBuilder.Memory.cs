@@ -233,6 +233,9 @@ public partial class X86IrBuilder
             ? new SignExtend(result, sourceValue, destination.Size)
             : new ZeroExtend(result, sourceValue, destination.Size);
         Add(extension, sourceValue, (ulong)instr.Address);
+        // Remember the narrow source so later low-alias reads can skip the mask.
+        if (!signed)
+            _zeroExtendedSources[result] = sourceValue;
         WriteRegister(destinationRegister, result, (ulong)instr.Address);
     }
 
