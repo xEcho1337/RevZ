@@ -6,6 +6,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="Avalonia.Headless" Version="12.0.3" />
         <ProjectReference Include="../RevZ.csproj" />
     </ItemGroup>
 </Project>

@@ -134,7 +134,7 @@ public partial class WorkspacePaneView : UserControl
 
     public void BeginRename()
     {
-        if (SelectedView != WorkspaceViewKind.IR)
+        if (SelectedView == WorkspaceViewKind.Decompiler)
             DecompilerView.BeginRename();
     }
 

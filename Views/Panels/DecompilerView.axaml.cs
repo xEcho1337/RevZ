@@ -367,39 +367,41 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         _editor = editor;
         editor.WordWrap = TextWrapping;
 
-        if (_editorConfigured)
-            return;
-
-        editor.ShowLineNumbers = true;
-
-        var separator = DecompilerEditor.TextArea.LeftMargins
-            .FirstOrDefault(x => x.GetType().Name.Equals("Line"));
-
-        if (separator is Line control)
+        if (!_editorConfigured)
         {
-            control.Stroke = Brushes.Transparent;
+            editor.ShowLineNumbers = true;
+
+            var separator = editor.TextArea.LeftMargins
+                .FirstOrDefault(x => x.GetType().Name.Equals("Line"));
+
+            if (separator is Line control)
+                control.Stroke = Brushes.Transparent;
+
+            editor.SetValue(DragDrop.AllowDropProperty, false);
+            editor.TextArea.SetValue(DragDrop.AllowDropProperty, false);
+            editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
+
+            editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
+            _whitespaceProvider = new SmartWhitespaceSectionProvider();
+            editor.TextArea.ReadOnlySectionProvider = _whitespaceProvider;
+            _editorConfigured = true;
         }
 
-        editor.SetValue(DragDrop.AllowDropProperty, false);
-        editor.TextArea.SetValue(DragDrop.AllowDropProperty, false);
-        editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
-
-        editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
-        _whitespaceProvider = new SmartWhitespaceSectionProvider();
-        editor.TextArea.ReadOnlySectionProvider = _whitespaceProvider;
+        editor.TextArea.TextEntering -= TextArea_TextEntering;
         editor.TextArea.TextEntering += TextArea_TextEntering;
+        editor.TextArea.RemoveHandler(KeyDownEvent, TextArea_KeyDown);
         editor.TextArea.AddHandler(KeyDownEvent, TextArea_KeyDown, RoutingStrategies.Tunnel);
 
         ThemeManager.SyntaxThemeChanged -= OnThemeChanged;
         ThemeManager.SyntaxThemeChanged += OnThemeChanged;
 
-        _editorConfigured = true;
-
-        if (SelectedTab is not null)
+        if (SelectedTab is not null && !ReferenceEquals(editor.Document, SelectedTab.Document))
             editor.Document = SelectedTab.Document;
 
-        DecompilerEditor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
-        DecompilerEditor.TextArea.TextView.ScrollOffsetChanged += OnEditorScrolled;
+        editor.RemoveHandler(KeyDownEvent, OnEditorKeyDown);
+        editor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
+        editor.TextArea.TextView.ScrollOffsetChanged -= OnEditorScrolled;
+        editor.TextArea.TextView.ScrollOffsetChanged += OnEditorScrolled;
     }
 
     private void OnDecompilerEditorDetached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -457,7 +459,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (e.Key == Key.F2)
         {
             e.Handled = true;
-            BeginInlineRename();
+            BeginRename();
             return;
         }
 

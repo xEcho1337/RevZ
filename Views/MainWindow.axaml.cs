@@ -105,6 +105,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private MenuItem? _fallbackSyntaxThemeMenu;
     private bool _configurationReady;
     private readonly List<WorkspacePaneView> _workspacePanes = [];
+    private WorkspacePaneView? _activeWorkspacePane;
     private IReadOnlyList<DisassemblyEntry>? _disassemblyItems;
     private HexDocument? _hexDocument;
     private SettingsView? _settingsView;
@@ -321,11 +322,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         PetOverlay.IsVisible = ConfigManager.CurrentConfig.PetEnabled;
         _workspacePanes.Add(InitialWorkspacePane);
+        _activeWorkspacePane = InitialWorkspacePane;
         InitialWorkspacePane.SplitRequested += WorkspacePane_SplitRequested;
         InitialWorkspacePane.CloseRequested += WorkspacePane_CloseRequested;
         InitialWorkspacePane.InstructionPatchRequested += WorkspacePane_InstructionPatchRequested;
         InitialWorkspacePane.SetCanClosePane(false);
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(GotFocusEvent, TrackWorkspacePane);
+        AddHandler(PointerPressedEvent, TrackWorkspacePane, RoutingStrategies.Tunnel);
         RevZTools.FunctionChanged += OnRevbroFunctionChanged;
         RevZTools.InstructionsPatched += OnRevbroInstructionsPatched;
         RevZTools.FunctionRenamed += OnRevbroFunctionRenamed;
@@ -1001,6 +1005,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         pane.CloseRequested -= WorkspacePane_CloseRequested;
         pane.InstructionPatchRequested -= WorkspacePane_InstructionPatchRequested;
         _workspacePanes.Remove(pane);
+        if (ReferenceEquals(_activeWorkspacePane, pane))
+            _activeWorkspacePane = _workspacePanes.FirstOrDefault();
         RebuildWorkspacePaneLayout();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AnyPanelOpen)));
     }
@@ -1140,12 +1146,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void FallbackRenameSymbol_OnClick(object? sender, RoutedEventArgs e) => RequestRename();
 
-    private void RequestRename()
-        => Dispatcher.UIThread.Post(() =>
+    private void TrackWorkspacePane(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is Visual source)
         {
-            foreach (var pane in _workspacePanes)
+            var pane = _workspacePanes.FirstOrDefault(candidate => candidate.IsVisualAncestorOf(source));
+            if (pane is not null)
+                _activeWorkspacePane = pane;
+        }
+    }
+
+    private void RequestRename()
+    {
+        var focused = FocusManager?.GetFocusedElement() as Visual;
+        var pane = focused == null ? _activeWorkspacePane
+            : _workspacePanes.FirstOrDefault(candidate => candidate.IsVisualAncestorOf(focused)) ?? _activeWorkspacePane;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (pane is not null && _workspacePanes.Contains(pane))
                 pane.BeginRename();
         }, DispatcherPriority.Background);
+    }
 
     private async Task SetDecompilerAsync(Decompiler decompiler)
     {

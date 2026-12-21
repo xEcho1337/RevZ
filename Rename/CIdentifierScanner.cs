@@ -35,7 +35,7 @@ public static class CIdentifierScanner
     };
 
     private static readonly Regex IdentifierRegex = new(@"^[A-Za-z_][A-Za-z0-9_]*$");
-    private static readonly Regex ReservedTypeRegex = new(@"^(u?int\d+_t|undefined\d*|__u?int\d+|_?unknown\d*)$");    
+    private static readonly Regex ReservedTypeRegex = new(@"^(u?int\d+_t|undefined\d*|__u?int\d+|_?unknown\d*(?:_t)?)$");
     public static bool IsReserved(string name) => Reserved.Contains(name) || ReservedTypeRegex.IsMatch(name);
     public static bool IsValidIdentifier(string name) => IdentifierRegex.IsMatch(name) && !IsReserved(name);
 
