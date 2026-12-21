@@ -13,7 +13,6 @@ namespace RevZ.Core.Decompilation;
 
 public class SourceCodeBuilderSettings
 {
-    public bool PreferStdintTypes { get; init; }
     public bool InvertConditionals { get; init; }
     public IReadOnlyDictionary<string, string>? StackRenames { get; init; }
 }
@@ -21,8 +20,6 @@ public class SourceCodeBuilderSettings
 public class SourceCodeBuilder
 {
     public SourceCodeBuilderSettings Settings { get; init; } = new();
-
-    public required ImmutableArray<string?> CIntTypes { get; init; }
 
     private readonly StringBuilder _buf = new();
 
@@ -72,21 +69,13 @@ public class SourceCodeBuilder
         switch (type)
         {
             case UnknownType v:
-                return $"_unknown{v.Size * 8}{(Settings.PreferStdintTypes ? "_t" : "")}";
+                return $"unknown{v.Size * 8}_t";
             case VoidType:
                 return "void";
             case IntType v:
-                if (Settings.PreferStdintTypes)
-                {
-                    if (v.Signed != null)
-                        return $"{(v.Signed.Value ? "" : "u")}int{v.Size * 8}_t";
-                    return $"number{v.Size * 8}_t";
-                }
-
                 if (v.Signed != null)
-                    return $"{(v.Signed.Value ? "" : "unsigned ") + CIntTypes[v.Size]}";
-                
-                return $"@{CIntTypes[v.Size]}";
+                    return $"{(v.Signed.Value ? "" : "u")}int{v.Size * 8}_t";
+                return $"int{v.Size * 8}_t";
             case BooleanType:
                 return "bool";
             case PointerType v:

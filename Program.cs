@@ -60,16 +60,12 @@ sealed class Program
 
                 if (printDisassembly)
                     PrintDisassembly(decompiler);
-                
-                var types = decompiler.File.Architecture == ElfArch.x64
-                    ? CTypes.IntTypesX64
-                    : CTypes.IntTypesX86;
-                foreach (var function in decompiler.Ast.RootNodes.OfType<RevZ.Core.AST.FunctionNode>())
+
+                foreach (var function in decompiler.Ast.RootNodes.OfType<Core.AST.FunctionNode>())
                 {
                     var builder = new SourceCodeBuilder
                     {
-                        Settings = new SourceCodeBuilderSettings { InvertConditionals = invertConditionals },
-                        CIntTypes = types
+                        Settings = new SourceCodeBuilderSettings { InvertConditionals = invertConditionals }
                     };
                     Console.WriteLine(builder.Build(function));
                 }

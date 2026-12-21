@@ -13,9 +13,9 @@ public abstract record TypeInfo(byte Size)
     public sealed override string ToString()
         => this switch
         {
-            UnknownType v => $"_unknown{v.Size}",
+            UnknownType v => $"u{v.Size}",
             VoidType => "void",
-            IntType v => $"{(v.Signed != null ? (v.Signed.Value ? "i" : "u") : "i/u")}{v.Size * 8}",
+            IntType v => $"{(v.Signed != null ? v.Signed.Value ? "i" : "ui" : "i/u")}{v.Size * 8}",
             BooleanType => "bool",
             PointerType v => $"*{v.Inner}",
 

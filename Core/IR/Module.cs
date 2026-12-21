@@ -126,11 +126,11 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
     public static string FormatFunction(Function function)
     {
         using var writer = new StringWriter();
-        writer.WriteLine($"--# FUNCTION: {function.Name} callconv({function.CallConv?.Name ?? "UNKNOWN"}) #--");
+        writer.WriteLine($"/* FUNCTION: {function.Name} callconv({function.CallConv?.Name ?? "UNKNOWN"}) */");
 
         foreach (var block in function.Blocks)
         {
-            writer.WriteLine($"{block.GetLabel()}: # predecessors: {string.Join(", ", block.Predecessors.Select(predecessor => predecessor.GetLabel()))}");
+            writer.WriteLine($"{block.GetLabel()}: // predecessors: {string.Join(", ", block.Predecessors.Select(predecessor => predecessor.GetLabel()))}");
 
             foreach (var (instruction, address) in block.Instructions)
                 writer.WriteLine($"    0x{address:X8}: {instruction}");

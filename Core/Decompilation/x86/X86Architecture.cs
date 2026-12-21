@@ -109,33 +109,6 @@ public static class CallingConventions
     ];
 }
 
-public static class CTypes
-{
-    public static readonly ImmutableArray<string?> IntTypesX64 = [
-        null,
-        "char",
-        "short",
-        null,
-        "int",
-        null,
-        null,
-        null,
-        "long",
-    ];
-
-    public static readonly ImmutableArray<string?> IntTypesX86 = [
-        null,
-        "char",
-        "short",
-        null,
-        "int",
-        null,
-        null,
-        null,
-        "long long",
-    ];
-}
-
 internal static class Rex
 {
     public static bool W(byte rex) => (rex & (1 << 3)) != 0;

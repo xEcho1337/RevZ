@@ -14,7 +14,7 @@ internal static class WorldgenControlFlow
 
         test("Worldgen 0x402910 structures a bottom-header loop and its shared returning epilogues", () =>
         {
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+            var source = new SourceCodeBuilder().Build(function);
             assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
                 "The lookup loop and shared insertion/growth regions retained jumps.");
             assert(source.Split("realloc(").Length == 2, "The shared allocation region was duplicated.");

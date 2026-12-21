@@ -155,7 +155,7 @@ Test("Terminal labels inside loop branches rewrite references from sibling branc
         Block(Go(target)), Block(new LabelNode(target), new ReturnNode(new NumberLiteral(42)))))));
     var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
     Equivalent(body, after);
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    var source = new SourceCodeBuilder().Build(after);
     Assert(!source.Contains("goto ") && !source.Contains("NESTED_RETURN"), "A nested return needs no goto or label.");
 });
 
@@ -168,7 +168,7 @@ Test("Terminal labels resolve backward return chains inside loops", () =>
         new LabelNode(second), Go(first))));
     var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
     Equivalent(body, after);
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    var source = new SourceCodeBuilder().Build(after);
     Assert(!source.Contains("goto ") && !source.Contains("RETURN"), "Return chains must be resolved to completion.");
 });
 
@@ -178,7 +178,7 @@ Test("Terminal labels recognize a return wrapped in a block", () =>
     var body = Block(Go(target), new LabelNode(target), Block(new ReturnNode(new NumberLiteral(42))));
     var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
     Equivalent(body, after);
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    var source = new SourceCodeBuilder().Build(after);
     Assert(!source.Contains("goto ") && !source.Contains("WRAPPED_RETURN"), "A block wrapper must not prevent return inlining.");
 });
 
@@ -196,7 +196,7 @@ foreach (var backward in new[] { false, true })
                 new LabelNode(target), Call("finish"), new ReturnNode(new NumberLiteral(42)));
         var after = Apply(body, new InlineUniqueGotoTargetsStep(), new RemoveUnreferencedLabelsStep());
         Equivalent(body, after);
-        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+        var source = new SourceCodeBuilder().Build(after);
         Assert(!source.Contains("RETURN_TARGET"), "The loop jump and its unique terminal label must disappear.");
         Assert(source.Split("finish();").Length == 2, "The terminal block must be moved exactly once.");
     });
@@ -205,7 +205,7 @@ foreach (var backward in new[] { false, true })
 Test("Standalone label references print complete goto statements", () =>
 {
     var target = Label("LABEL_1234");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
+    var source = new SourceCodeBuilder()
         .Build(Block(new IdentifierNode(target)));
     Assert(source.Contains("    goto LABEL_1234;\n}"), "A label reference must not run into the closing brace.");
 });
@@ -215,7 +215,7 @@ Test("Flattened conditional label references print complete goto statements", ()
     var target = Label("LABEL_1234");
     var body = Block(new IfStmtNode(condition, new ReturnNode(null),
         Block(new IfStmtNode(condition, new ReturnNode(null), null), new IdentifierNode(target))));
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(body);
+    var source = new SourceCodeBuilder().Build(body);
     Assert(source.Contains("goto LABEL_1234;\n"), "Conditional branches must preserve their jump syntax.");
 });
 
@@ -237,7 +237,7 @@ Test("Nested terminal labels preserve fallthrough side effects", () =>
         Call("fallthrough"), new LabelNode(target), new ReturnNode(new NumberLiteral(42)))));
     var after = Apply(body, new InlineTerminalLabelsStep(), new RemoveUnreferencedLabelsStep());
     Equivalent(body, after);
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+    var source = new SourceCodeBuilder().Build(after);
     Assert(!source.Contains("NESTED_RETURN"), "Inlining must remove the label while keeping its fallthrough return.");
 });
 
@@ -282,7 +282,7 @@ foreach (var entryIsTrue in new[] { false, true })
                 Go(join), new LabelNode(join), Call("common"), new ReturnNode(new NumberLiteral(7)));
             var after = Apply(body, new StructureControlFlowStep(), new RemoveUnreferencedLabelsStep());
             Equivalent(body, after);
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(after);
+            var source = new SourceCodeBuilder().Build(after);
             Assert(!source.Contains("goto ") && !source.Contains("JOIN:"), "A local join needs no goto or label.");
         });
     }
@@ -303,7 +303,7 @@ Test("Printing distinguishes stack values from stack addresses", () =>
     var address = new BinaryOperationNode(BinaryOperation.Operator.Sub, stackBase, new NumberLiteral(8));
     var loaded = new StackSlotNode(address);
     Node Invoke(Node argument) => new CallFunctionNode(new Symbol(SymbolKind.Function, "consume", new VoidType()), null, [argument]);
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(Block(Invoke(loaded), Invoke(address), Invoke(new MemAddressNode(address))));
+    var source = new SourceCodeBuilder().Build(Block(Invoke(loaded), Invoke(address), Invoke(new MemAddressNode(address))));
     Assert(source.Contains("consume(stack_0x8);"), "A stack value must not gain address-of.");
     Assert(source.Split("consume(&stack_0x8);").Length == 2, "Only the actual stack address may gain address-of.");
 });
@@ -315,7 +315,7 @@ Test("SSA stack-register versions preserve slot values, addresses and indexed ac
         var frame = new IdentifierNode(new Symbol(SymbolKind.Variable, name, new UnknownType(8)));
         var address = new BinaryOperationNode(BinaryOperation.Operator.Sub, frame, new NumberLiteral(8));
         Node Invoke(Node argument) => new CallFunctionNode(new Symbol(SymbolKind.Function, "consume", new VoidType()), null, [argument]);
-        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
+        var source = new SourceCodeBuilder()
             .Build(Block(Invoke(new StackSlotNode(address)), Invoke(new MemAddressNode(address)), Invoke(address)));
         Assert(source.Split("consume(stack_0x8);").Length == 3, $"{name}: stack loads lost their slot identity.");
         Assert(source.Contains("consume(&stack_0x8);"), $"{name}: a stack address lost address-of.");
@@ -323,7 +323,7 @@ Test("SSA stack-register versions preserve slot values, addresses and indexed ac
         var index = new IdentifierNode(new Symbol(SymbolKind.Variable, "index", new IntType(false, 8)));
         var indexed = new BinaryOperationNode(BinaryOperation.Operator.Sub,
             new BinaryOperationNode(BinaryOperation.Operator.Add, frame, index), new NumberLiteral(0x20));
-        var indexedSource = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(Block(Invoke(new StackSlotNode(indexed))));
+        var indexedSource = new SourceCodeBuilder().Build(Block(Invoke(new StackSlotNode(indexed))));
         Assert(indexedSource.Contains("consume(stack_0x20[index]);"), $"{name}: indexed stack access was not recognized.");
     }
 
@@ -414,7 +414,7 @@ Test("Assembly-to-AST main preserves call traces and low-byte test", () =>
 });
 Test("Assembly-to-source main has sequential optional calls", () =>
 {
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(main);
+    var source = new SourceCodeBuilder().Build(main);
     Console.WriteLine(source);
     Assert(!source.Contains("goto "), "This forward fallthrough layout needs no goto.");
     Assert(!source.Contains("func0x1BE7(&"), "Validator receives a pointer value, not the address of its stack slot.");
@@ -469,7 +469,7 @@ Test("Sentient-style constant CMOV removes the opaque branch after zero extensio
 {
     var function = FixtureFunction("constant_cmov",
         "B8FFFFFFFFBA0000000039D20F45C248C1F82085C07506B807000000C3B809000000C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(!source.Contains("if (") && !source.Contains(" ? ") && source.Contains("return 0x7;"),
         "The constant CMOV kept the opaque predicate and its unreachable branch alive.");
     Assert(new AstExecution(function.Body).ReturnValue == 7, "The selected 32-bit value lost its zero extension.");
@@ -478,7 +478,7 @@ Test("Sentient-style constant CMOV removes the opaque branch after zero extensio
 Test("32-bit arithmetic reuses zero-extended aliases without repeated masks", () =>
 {
     var function = FixtureFunction("arith32", "89F883C001D1E00FAFC0C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Split("& 0xFFFFFFFF").Length - 1 == 1,
         "Only the unknown 64-bit parameter should keep a 32-bit mask.");
     Assert(new AstExecution(function.Body,
@@ -489,7 +489,7 @@ Test("32-bit arithmetic reuses zero-extended aliases without repeated masks", ()
 Test("32-bit load comparison keeps the zero-extended source unmasked", () =>
 {
     var function = FixtureFunction("cmp_load", "8B0783F8020F94C00FB6C0C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(!source.Contains("& 0xFFFFFFFF"), "A loaded 32-bit value was masked again before its comparison.");
     Assert(source.Contains("x == 0x2"), "The comparison lost its zero-extended load.");
 });
@@ -497,7 +497,7 @@ Test("32-bit load comparison keeps the zero-extended source unmasked", () =>
 Test("High-byte register aliases keep their required masks", () =>
 {
     var function = FixtureFunction("highbyte", "89F888E0C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Contains("& 0xFFFFFFFF"), "The unknown 64-bit parameter lost its required mask.");
     Assert(source.Contains(">> 0x8 & 0xFF"), "A high-byte read lost its required mask.");
 });
@@ -612,7 +612,7 @@ Test("LEA pointer stored on the stack keeps its full width", () =>
 {
     // Save an absolute address, cross a syscall, then reload the saved pointer.
     var function = FixtureFunction("saved_pointer", "554889E54883EC10488D042504204000488945F8B8270000000F05488B45F8C9C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Contains("stack_0x8 = 0x402004;"), "The pointer store was split into character stores.");
     Assert(!source.Contains("stack_0x7"), "A pointer must remain one stack slot.");
     Assert(new AstExecution(function.Body).ReturnValue == 0x402004, "The reloaded pointer changed value.");
@@ -627,7 +627,7 @@ Test("sw-04 loop exit checks the saved canary through its stack slot", () =>
         "4889C7E8E6FDFFFF488985E8FEFFFF4883BDE8FEFFFF007444488B85E8FEFFFF4883E8010FB68405F0FEFFFF3C0A7513488B85" +
         "E8FEFFFF4883E801C68405F0FEFFFF00488D85F0FEFFFF488D35650D00004889C7E8DAFEFFFF85C07411488D3D7A0D0000E875" +
         "FDFFFFE95FFFFFFF90488D3D840D0000E863FDFFFFB800000000488B4DF864482B0C25280000007405E86AFDFFFFC9C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Contains("stack_0x8 = __stack_chk_guard;"), "The canary save slot was lost.");
     Assert(source.Contains("stack_0x8 != __stack_chk_guard"), "The epilogue must compare the saved stack slot directly.");
     Assert(!source.Contains("*(rbp2 -"), "A raw SSA frame pointer leaked into the canary check.");
@@ -647,7 +647,7 @@ Test("String scan preserves its counter, syscall and error result", () =>
                 $"Length {length}: incorrect write arguments [{string.Join(",", execution.Syscalls[0])}].");
             Assert(execution.ReturnValue == (result < 0 ? 1 : 0), "Return must depend on the syscall result.");
         }
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
+    var source = new SourceCodeBuilder().Build(scan);
     Console.WriteLine(source);
     Assert(!source.Contains("loop_ptr"), "The scan must not invent a pointer recurrence.");
     Assert(!source.Contains("goto ") && !source.Contains("LABEL_"), "The scan needs no goto or label.");
@@ -657,7 +657,7 @@ Test("String scan preserves its counter, syscall and error result", () =>
 Test("Self loop with a fixed address stays fixed", () =>
 {
     var scan = FixtureFunction("fixed_address", "31C04883C001807F010075F6C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(scan);
+    var source = new SourceCodeBuilder().Build(scan);
     Assert(!source.Contains("loop_ptr"), "Address arithmetic must not become pointer induction.");
     var keepsPolling = false;
 
@@ -681,7 +681,7 @@ Test("Loop exit keeps the final induction value", () =>
 {
     // xor eax,eax; loop: add rax,1; cmp rax,rdi; jb loop; ret
     var counter = FixtureFunction("counter", "31C04883C0014839F872F7C3");
-    Console.WriteLine(new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(counter));
+    Console.WriteLine(new SourceCodeBuilder().Build(counter));
     foreach (var limit in new[] { 1, 2, 7, 64 })
         Assert(new AstExecution(counter.Body, limit).ReturnValue == limit, $"Wrong loop exit value for {limit}.");
 });
@@ -689,7 +689,7 @@ Test("Loop exit keeps the final induction value", () =>
 Test("Multiple-block loop preserves its accumulator and counter", () =>
 {
     var sum = FixtureFunction("sum", "31C031D2EB074801D04883C2014839FA72F4C3");
-    Console.WriteLine(new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(sum));
+    Console.WriteLine(new SourceCodeBuilder().Build(sum));
     foreach (var limit in new[] { 0, 1, 2, 7, 64 })
         Assert(new AstExecution(sum.Body, limit).ReturnValue == limit * (limit - 1) / 2,
             $"Wrong sum for {limit} iterations.");
@@ -699,7 +699,7 @@ Test("Loop with two latches and an interleaved return preserves both iteration p
 {
     // The return is before both loop arms in address order, as in Knife.
     var function = FixtureFunction("two_latches", "31C04883FF007501C340F6C701740A4883C0014883EF01EBE94883C0024883EF01EBDF");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Console.WriteLine(source);
     Assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
         "A reducible loop with two back edges must not fall back to labels.");
@@ -715,7 +715,7 @@ Test("Loop with two latches and an interleaved return preserves both iteration p
 Test("Loop branches emit their shared tail once and preserve both paths", () =>
 {
     var function = FixtureFunction("loop_diamond", "48C706000000004883FF00741D40F6C701740648830601EB0448830602B8270000000F054883EF01EBDD488B06C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Split("__syscall(").Length == 2, "The shared loop tail was duplicated.");
     Assert(!source.Contains("goto ") && !source.Contains("LABEL_"), "The loop lost its structured form.");
 
@@ -734,7 +734,7 @@ Test("Labeled fallback keeps externally shared loop exits and their side effects
     var function = FixtureFunction("shared_exit_fallback",
         "4883FFFF742E4885FF740F4883FF0274164883EF014885FF75F1" +
         "B8270000000F05B802000000C3B8270000000F05B801000000C3FFE0");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     var labels = source.Split('\n').Where(line => line.StartsWith("LABEL_") && line.EndsWith(':')).ToArray();
     Assert(labels.Length == labels.Distinct().Count(), "A shared exit label was emitted more than once.");
     Assert(source.Split("__syscall(").Length == 3, "The two returning epilogues must each be emitted once.");
@@ -751,7 +751,7 @@ Test("Partially shared loop paths keep one copy of their common block", () =>
 {
     // One arm can leave early, so the shared syscall does not postdominate both arms.
     var function = FixtureFunction("partial_loop_join", "48C706000000004883FF00742240F6C70174084883FF037416EB0390EB00B8270000000F05488306014883EF01EBD8488B06C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Split("__syscall(").Length == 2, "A partially shared block was duplicated.");
 
     foreach (var count in new[] { 0, 1, 2, 3, 4, 5, 16 })
@@ -766,7 +766,7 @@ Test("Partially shared loop paths keep one copy of their common block", () =>
 Test("Loop branches share both a continuation and an external error block", () =>
 {
     var function = FixtureFunction("shared_loop_error", "48C706000000004883FF00742940F6C70174084883FF037412EB064883FF04740A488306014883EF01EBDCB8270000000F05488B06C3488B06C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Split("__syscall(").Length == 2, "The shared external error block was duplicated.");
 
     foreach (var count in new[] { 0, 1, 2, 3, 4, 5, 16 })
@@ -781,7 +781,7 @@ Test("Loop branches share both a continuation and an external error block", () =
 Test("Loop exits reconverge through distinct blocks before a shared epilogue", () =>
 {
     var function = FixtureFunction("shared_epilogue", "EB004883FF00750948C7060A000000EB154883FF0274064883EF01EBE548C70614000000EB00488B06C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
         "Multiple exit paths should join after the loop without labels.");
 
@@ -793,7 +793,7 @@ Test("Loop exits reconverge through distinct blocks before a shared epilogue", (
 Test("Nested loop break and continue target the correct enclosing loop", () =>
 {
     var function = FixtureFunction("nested_counter", "48C706000000004883FF00741E48C74608030000004883060148836E080148837E080075F04883EF01EBDC488B06C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+    var source = new SourceCodeBuilder().Build(function);
     Assert(source.Split("while (").Length == 3 && !source.Contains("goto ") && !source.Contains("LABEL_"),
         "Both loops should be structured without labels.");
     Assert(source.Contains("continue;") && source.Contains("break;"), "Loop transfers were not recovered.");
@@ -810,7 +810,7 @@ foreach (var withPreheader in new[] { false, true })
         // Optionally getppid once, then repeat getpid indefinitely.
         var repeat = FixtureFunction("repeat", (withPreheader ? "B86E0000000F05" : "")
             + "B8270000000F05EBF7");
-        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(repeat);
+        var source = new SourceCodeBuilder().Build(repeat);
         Assert(repeat.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
             && !source.Contains("goto ") && !source.Contains("LABEL_"),
             "An unconditional backedge must become an infinite while.");
@@ -828,7 +828,7 @@ foreach (var withPreheader in new[] { false, true })
 Test("Unconditional cycle through multiple blocks preserves call order", () =>
 {
     var repeat = FixtureFunction("repeat_blocks", "B8270000000F05EB00B86E0000000F05EBEE");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(repeat);
+    var source = new SourceCodeBuilder().Build(repeat);
     Assert(repeat.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
         && !source.Contains("goto "), "Expected an infinite while.");
     var execution = new AstExecution(repeat.Body, callLimit: 6);
@@ -839,7 +839,7 @@ Test("Unconditional cycle through multiple blocks preserves call order", () =>
 Test("Empty unconditional self loop is structured", () =>
 {
     var spin = FixtureFunction("spin", "EBFE");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(spin);
+    var source = new SourceCodeBuilder().Build(spin);
     Assert(spin.Body.Nodes.Any(node => node is WhileStmtNode { Condition: null })
         && !source.Contains("goto "), "Expected an empty infinite while.");
 });
@@ -847,7 +847,7 @@ Test("Empty unconditional self loop is structured", () =>
 Test("Forward unconditional jump does not create a loop", () =>
 {
     var straight = FixtureFunction("straight", "EB00B8270000000F05C3");
-    var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(straight);
+    var source = new SourceCodeBuilder().Build(straight);
     Assert(!source.Contains("while ("), "A forward jump is not a loop.");
     var execution = new AstExecution(straight.Body, syscallResult: 123);
     Assert(execution.Syscalls.Count == 1 && execution.ReturnValue == 123, "Forward flow must stay unchanged.");
@@ -863,7 +863,7 @@ if (args.Length == 1)
         decompiler.Run();
         var function = decompiler.File.Functions.Single(f => f.Address == 0x1EA8);
         var node = decompiler.Ast.GetFunctionNode(function.Name)!;
-        var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(node);
+        var source = new SourceCodeBuilder().Build(node);
         Console.WriteLine(source);
         Assert(!source.Contains("goto "), "Unexpected goto in supplied main.");
         Assert(!source.Contains("func0x1BE7(&"), "Unexpected address-of in supplied main.");

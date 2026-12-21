@@ -216,7 +216,7 @@ internal static class InstructionPatching
             session.Apply(fixture.File.EntryPoint, [0xB8, 3, 0, 0, 0]);
             var patched = decompiler.DecompileFunction("first");
             assert(patched is not null && decompiler.Ast.RootNodes.Count == 1, "Patching rebuilt an unrelated function.");
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(patched!);
+            var source = new SourceCodeBuilder().Build(patched!);
             assert(source.Contains("0x3"), "On-demand lookup returned the original unpatched body.");
             assert(decompiler.GetFunctionIr("first")?.Contains("RET 3") == true, "Patched function IR is stale.");
             decompiler.DecompileAll();
@@ -236,7 +236,7 @@ internal static class InstructionPatching
             assert(ReferenceEquals(untouched, decompiler.Ast.GetFunctionNode("second"))
                 && ReferenceEquals(untouchedAsm, decompiler.Asm.Single(pair => pair.Key.Name == "second").Value),
                 "The unrelated function was replaced.");
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }
+            var source = new SourceCodeBuilder()
                 .Build(decompiler.Ast.GetFunctionNode("edited")!);
             assert(source.Contains("0x3"), "Patched function source is stale.");
             assert(decompiler.GetFunctionIr("edited")?.Contains("RET 3") == true, "Patched function IR is stale.");
@@ -293,7 +293,7 @@ internal static class InstructionPatching
             assert(decompiler.RenameFunction("second", "helper", out _), "Rename setup failed.");
             var callee = decompiler.Ast.GetFunctionNode("helper");
             session.Apply(fixture.File.EntryPoint, [0xE8, 1, 0, 0, 0]);
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(decompiler.Ast.GetFunctionNode("first")!);
+            var source = new SourceCodeBuilder().Build(decompiler.Ast.GetFunctionNode("first")!);
             assert(source.Contains("helper()"), "The newly introduced call has no recovered name or signature.");
             assert(ReferenceEquals(callee, decompiler.Ast.GetFunctionNode("helper")), "The callee was unnecessarily rebuilt.");
         });

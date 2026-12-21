@@ -99,7 +99,7 @@ internal static class OnDemandDecompilation
     }
 
     private static string Source(FunctionNode node)
-        => new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(node);
+        => new SourceCodeBuilder().Build(node);
 
     private static Decompiler Create(DecompilationMode mode)
     {

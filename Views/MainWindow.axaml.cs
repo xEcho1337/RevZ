@@ -830,7 +830,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 decompiler.DecompileAll().Select(function =>
                     new SourceCodeBuilder
                     {
-                        CIntTypes = decompiler.File.Architecture == ElfArch.x64 ? CTypes.IntTypesX64 : CTypes.IntTypesX86,
                         Settings = new SourceCodeBuilderSettings
                         {
                             InvertConditionals = InvertConditionals,

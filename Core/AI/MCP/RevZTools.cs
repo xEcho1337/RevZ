@@ -47,15 +47,7 @@ public partial class RevZTools
         {
             Settings = new SourceCodeBuilderSettings
             {
-                StackRenames = decompiler.StackRenames.TryGetValue(functionName, out var stackRenames)
-                    ? stackRenames
-                    : null
-            },
-            CIntTypes = decompiler.File.Architecture switch
-            {
-                ElfArch.x86 => CTypes.IntTypesX86,
-                ElfArch.x64 => CTypes.IntTypesX64,
-                _ => throw new NotSupportedException($"Architecture {decompiler.File.Architecture} is not supported.")
+                StackRenames = decompiler.StackRenames.GetValueOrDefault(functionName)
             }
         };
         return builder.Build(function);

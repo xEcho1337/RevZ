@@ -19,7 +19,7 @@ internal static class WorldgenTraceControlFlow
 
         test("Worldgen 0x401980 recovers its middle-header loop and nested shared tails", () =>
         {
-            var source = new SourceCodeBuilder { CIntTypes = CTypes.IntTypesX64 }.Build(function);
+            var source = new SourceCodeBuilder().Build(function);
             assert(source.Contains("while (") && !source.Contains("goto ") && !source.Contains("LABEL_"),
                 "A reducible loop retained jumps into nested branches.");
             assert(function.Parameters.Length == 6, "The six SysV inputs were not preserved.");
