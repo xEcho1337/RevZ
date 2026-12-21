@@ -31,6 +31,7 @@ using RevZ.Utils;
 using RevZ.ViewModels;
 using RevZ.ViewModels.Panels.Chat;
 using RevZ.ViewModels.Settings;
+using RevZ.Views.Overlays;
 
 namespace RevZ.Views;
 
@@ -110,7 +111,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private HexDocument? _hexDocument;
     private SettingsView? _settingsView;
     private SettingsViewModel? _settingsViewModel;
-    private IInputElement? _focusBeforeSettings;
+    private OverlaySession? _settingsOverlay;
+    private OverlaySession? _progressOverlay;
     private bool _isPatchingInstruction;
 
     public bool IsSettingsOpen
@@ -127,7 +129,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    public bool IsModalOpen => IsSettingsOpen || IsPatchOpen;
+    public bool IsModalOpen => WindowOverlays?.HasOverlays == true;
+    public OverlayHost Overlays => WindowOverlays;
 
     public ChatToolViewModel ChatViewModel { get; } =
         new(new AiClient(AiConfig.FromEnvironment()));
@@ -219,6 +222,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWorkspaceLoading)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanExportBinary)));
+            UpdateProgressOverlay();
         }
     }
 
@@ -315,6 +319,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        WindowOverlays.StateChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsModalOpen)));
         PetOverlay.IsVisible = ConfigManager.CurrentConfig.PetEnabled;
         _workspacePanes.Add(InitialWorkspacePane);
         _activeWorkspacePane = InitialWorkspacePane;
@@ -635,6 +640,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         ClosePatchEditor();
+        WindowOverlays.CloseAll();
         SaveConfiguration();
         ThemeManager.ThemeChanged -= SaveConfiguration;
         RevZTools.FunctionChanged -= OnRevbroFunctionChanged;
@@ -718,7 +724,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (IsModalOpen)
             return;
 
-        _focusBeforeSettings = FocusManager?.GetFocusedElement();
         var settingsViewModel = new SettingsViewModel(TextWrapping, ShowInstructionBytes, IsolatedPanels);
         settingsViewModel.TextWrappingChanged += value => TextWrapping = value;
         settingsViewModel.FunctionNamingChanged += UpdateFunctionNaming;
@@ -729,24 +734,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         settingsViewModel.SelectedPetChanged += PetOverlay.SetPet;
         _settingsViewModel = settingsViewModel;
         _settingsView = new SettingsView(settingsViewModel);
-        SettingsContent.Content = _settingsView;
         IsSettingsOpen = true;
-        Dispatcher.UIThread.Post(() => _settingsView?.FocusInitialControl(), DispatcherPriority.Loaded);
+        _settingsOverlay = Overlays.Show(_settingsView, new OverlayOptions
+        {
+            Margin = new Thickness(32),
+            MaxWidth = 900,
+            MaxHeight = 660,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+            FocusInitialControl = _settingsView.FocusInitialControl
+        });
+        _settingsOverlay.Closed += CloseSettings;
     }
 
     private async void CloseSettings(object? sender, EventArgs e)
     {
-        if (_settingsView is not { } settings || _settingsViewModel is not { } settingsViewModel)
+        if (_settingsViewModel is not { } settingsViewModel)
             return;
 
         _settingsView = null;
         _settingsViewModel = null;
+        _settingsOverlay = null;
         IsSettingsOpen = false;
-        SettingsContent.Content = null;
         SaveConfiguration();
         UpdateThemeMenuChecks();
-        _focusBeforeSettings?.Focus();
-        _focusBeforeSettings = null;
 
         if (!settingsViewModel.AiProvidersChanged)
             return;
@@ -755,34 +765,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         foreach (var session in ChatViewModel.Sessions)
             session.UpdateProviderConfiguration(config);
         await PrintAvailableModelsAsync();
-    }
-
-    private void DismissSettingsBackdrop(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            CloseSettings(sender, e);
-            e.Handled = true;
-        }
-    }
-
-    private void SettingsContent_OnSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        SettingsContent.Clip = new RectangleGeometry
-        {
-            Rect = new Rect(e.NewSize),
-            RadiusX = 11,
-            RadiusY = 11
-        };
-    }
-
-    private void SettingsOverlay_OnKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            CloseSettings(sender, e);
-            e.Handled = true;
-        }
     }
 
     private void UpdateFunctionNaming()
@@ -842,7 +824,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (Exception exception)
         {
-            await new ErrorDialogWindow("Export failed", exception.Message).ShowDialog(this);
+            await DialogUtils.ShowErrorAsync("Export failed", exception.Message, this);
         }
     }
 
@@ -1052,7 +1034,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (InvalidElfFile)
         {
-            DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
+            _ = DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.", this);
         }
     }
 
@@ -1072,7 +1054,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         catch (InvalidElfFile)
         {
-            DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.");
+            _ = DialogUtils.ShowErrorAsync("Invalid file", "The selected file is not an ELF file.", this);
         }
     }
 
@@ -1119,7 +1101,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             Console.Error.WriteLine($"Unable to load workspace: {ex}");
             NotifyPatchState();
-            DialogUtils.ShowErrorAsync("Decompilation failed", ex.Message);
+            _ = DialogUtils.ShowErrorAsync("Decompilation failed", ex.Message, this);
         }
         finally
         {
@@ -1148,6 +1130,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void RequestRename()
     {
+        if (IsModalOpen)
+            return;
+
         var focused = FocusManager?.GetFocusedElement() as Visual;
         var pane = focused == null ? _activeWorkspacePane
             : _workspacePanes.FirstOrDefault(candidate => candidate.IsVisualAncestorOf(focused)) ?? _activeWorkspacePane;

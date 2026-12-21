@@ -36,7 +36,7 @@ public static class ThemeImport
 
         if (!ThemeLoader.Import(path, out var imported, out var error))
         {
-            await new ErrorDialogWindow("Theme import failed", error ?? "The theme file is invalid.").ShowDialog(owner);
+            await RevZ.Utils.DialogUtils.ShowErrorAsync("Theme import failed", error ?? "The theme file is invalid.", owner);
             return null;
         }
 

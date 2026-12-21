@@ -4,6 +4,7 @@
         xmlns:utils="using:RevZ.Core.Utils"
         xmlns:panels="clr-namespace:RevZ.Views.Panels"
         xmlns:controls="using:RevZ.Views.Controls"
+        xmlns:overlays="using:RevZ.Views.Overlays"
         x:Class="RevZ.Views.MainWindow"
         x:Name="Root"
         x:DataType="views:MainWindow"
@@ -488,77 +489,7 @@
                                  IsHitTestVisible="{Binding !IsModalOpen}"
                                  ZIndex="100"/>
 
-            <!-- Decompiling progress overlay -->
-            <Border ZIndex="150"
-                    IsVisible="{Binding IsWorkspaceLoading}"
-                    Background="Transparent"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch">
-                <Border HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Background="{DynamicResource SurfaceElevated}"
-                        BorderBrush="{DynamicResource BorderSubtle}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="24,18">
-                    <StackPanel Spacing="12">
-                        <ProgressBar Width="180"
-                                     Height="4"
-                                     IsIndeterminate="True"/>
-                        <TextBlock Text="Decompiling…"
-                                   HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource TextPrimary}"
-                                   FontSize="13"/>
-                    </StackPanel>
-                </Border>
-            </Border>
-
-            <Grid x:Name="SettingsOverlay"
-                  IsVisible="{Binding IsSettingsOpen}"
-                  ZIndex="200"
-                  KeyboardNavigation.TabNavigation="Cycle"
-                  KeyDown="SettingsOverlay_OnKeyDown">
-                <Border Background="#99000000"
-                        PointerPressed="DismissSettingsBackdrop"/>
-                <Border x:Name="SettingsSurface"
-                        Margin="32"
-                        MaxWidth="900"
-                        MaxHeight="660"
-                        Background="{DynamicResource Secondary}"
-                        BorderBrush="{DynamicResource BorderSubtle}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        ClipToBounds="True"
-                        BoxShadow="0 16 60 0 #66000000">
-                    <ContentControl x:Name="SettingsContent"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch"
-                                    SizeChanged="SettingsContent_OnSizeChanged"/>
-                </Border>
-            </Grid>
-            <Grid x:Name="PatchOverlay"
-                  IsVisible="{Binding IsPatchOpen}"
-                  ZIndex="200"
-                  KeyboardNavigation.TabNavigation="Cycle"
-                  KeyDown="PatchOverlay_OnKeyDown">
-                <Border Background="#99000000"
-                        PointerPressed="DismissPatchBackdrop"/>
-                <Border x:Name="PatchSurface"
-                        Margin="24"
-                        MaxWidth="620"
-                        MaxHeight="500"
-                        VerticalAlignment="Center"
-                        Background="{DynamicResource Secondary}"
-                        BorderBrush="{DynamicResource BorderSubtle}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        ClipToBounds="True"
-                        BoxShadow="0 16 60 0 #66000000">
-                    <ContentControl x:Name="PatchContent"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch"/>
-                </Border>
-            </Grid>
+            <overlays:OverlayHost x:Name="WindowOverlays" ZIndex="200"/>
         </Panel>
     </Border>
 </Window>

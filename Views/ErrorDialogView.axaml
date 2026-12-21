@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:RevZ.Views"
+             x:Class="RevZ.Views.ErrorDialogView"
+             x:DataType="views:ErrorDialogView">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border BorderBrush="{DynamicResource BorderSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="18,10,10,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Title}"
+                           FontSize="13"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextPrimary}"/>
+                <Button Grid.Column="1"
+                        Classes="small-button close-button"
+                        Margin="12,0,0,0"
+                        ToolTip.Tip="Close"
+                        AutomationProperties.Name="Close dialog"
+                        Click="Close_Click">
+                    <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                          Width="10" Height="10" Stretch="Fill"
+                          Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.5"/>
+                </Button>
+            </Grid>
+        </Border>
+        <ScrollViewer Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <Grid ColumnDefinitions="Auto,*" Margin="22,20">
+                <Border Width="32" Height="32" CornerRadius="16"
+                        Background="{DynamicResource DangerHover}"
+                        VerticalAlignment="Top" Margin="0,0,14,0">
+                    <TextBlock Text="!" FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLight}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <SelectableTextBlock x:Name="MessageText" Grid.Column="1"
+                                     Text="{Binding Message}" FontSize="14"
+                                     TextWrapping="Wrap"
+                                     Foreground="{DynamicResource TextPrimary}"
+                                     SelectionBrush="{DynamicResource SelectionAssistant}"/>
+            </Grid>
+        </ScrollViewer>
+        <Border Grid.Row="2" Padding="18,0,18,16">
+            <Button x:Name="OkButton" Content="OK" Classes="settings-action"
+                    MinWidth="82" HorizontalAlignment="Right"
+                    IsDefault="True" Click="Close_Click"/>
+        </Border>
+    </Grid>
+</UserControl>

@@ -506,7 +506,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         if (!CanRename(target))
         {
             var kind = target.IsFunction ? "function" : "variable";
-            Utils.DialogUtils.ShowErrorAsync($"Rename {kind}", $"'{target.Name}' is not a renameable {kind}.");
+            _ = Utils.DialogUtils.ShowErrorAsync($"Rename {kind}", $"'{target.Name}' is not a renameable {kind}.", this);
             return;
         }
 
@@ -585,11 +585,11 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
             if (function is null)
             {
-                Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.");
+                _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.", this);
             }
             else if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out var error))
             {
-                Utils.DialogUtils.ShowErrorAsync("Rename variable", error);
+                _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", error, this);
             }
             else
             {
@@ -735,7 +735,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (!_decompiler.RenameFunction(oldName, newName, out var error))
         {
-            Utils.DialogUtils.ShowErrorAsync("Rename function", error);
+            _ = Utils.DialogUtils.ShowErrorAsync("Rename function", error, this);
             RefreshAllTabs();
             return;
         }
@@ -750,7 +750,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (!TryGetIdentifier(_editor.Document.Text, _editor.CaretOffset, out var name))
         {
-            Utils.DialogUtils.ShowErrorAsync("Rename variable", "Place the cursor on a variable.");
+            _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", "Place the cursor on a variable.", this);
             return;
         }
 
@@ -767,7 +767,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (!_inlineFunctionRename && !isStackSlot && (function is null || !SymbolRenamer.IsRenameable(function, name)))
         {
-            Utils.DialogUtils.ShowErrorAsync("Rename variable", $"'{name}' is not a renameable variable.");
+            _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", $"'{name}' is not a renameable variable.", this);
             return;
         }
 
@@ -850,7 +850,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
         if (!_decompiler.RenameFunction(oldName, newName, out var error))
         {
-            Utils.DialogUtils.ShowErrorAsync("Rename function", error);
+            _ = Utils.DialogUtils.ShowErrorAsync("Rename function", error, this);
             return;
         }
 
@@ -870,7 +870,7 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
         {
             if (ContainsIdentifierOutside(document.Text, newName, offset))
             {
-                Utils.DialogUtils.ShowErrorAsync("Rename variable", $"A variable named '{newName}' already exists.");
+                _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", $"A variable named '{newName}' already exists.", this);
                 CancelInlineRename();
                 return;
             }
@@ -896,14 +896,14 @@ public partial class DecompilerView : UserControl, INotifyPropertyChanged
 
             if (function is null)
             {
-                Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.");
+                _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", "Function not found.", this);
                 CancelInlineRename();
                 return;
             }
 
             if (!SymbolRenamer.TryRename(function, oldName, newName, out var renamed, out var error))
             {
-                Utils.DialogUtils.ShowErrorAsync("Rename variable", error);
+                _ = Utils.DialogUtils.ShowErrorAsync("Rename variable", error, this);
                 CancelInlineRename();
                 return;
             }

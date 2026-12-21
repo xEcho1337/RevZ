@@ -6,12 +6,13 @@ using System.Linq;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using RevZ.Core.Patching;
 using RevZ.Core;
+using RevZ.Utils;
+using RevZ.Views.Overlays;
 
 namespace RevZ.Views;
 
@@ -19,7 +20,7 @@ public partial class MainWindow
 {
     private TaskCompletionSource<byte[]?>? _patchCompletion;
     private PatchInstructionView? _patchView;
-    private IInputElement? _focusBeforePatch;
+    private OverlaySession? _patchOverlay;
     private BinaryPatchSession? _patchSession;
     private bool _isExportingBinary;
     private TaskCompletionSource<PendingPatchChoice>? _leaveCompletion;
@@ -57,14 +58,21 @@ public partial class MainWindow
 
     private Task<byte[]?> ShowPatchEditorAsync(InstructionPatcher patcher)
     {
-        _focusBeforePatch = FocusManager?.GetFocusedElement();
         _patchCompletion = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _patchView = new PatchInstructionView(patcher);
         _patchView.CancelRequested += (_, _) => ClosePatchEditor();
         _patchView.ApplyRequested += (_, args) => ClosePatchEditor(args.Bytes);
-        PatchContent.Content = _patchView;
         IsPatchOpen = true;
-        Dispatcher.UIThread.Post(() => _patchView?.FocusInput(), DispatcherPriority.Loaded);
+        _patchOverlay = Overlays.Show(_patchView, new OverlayOptions
+        {
+            FocusInitialControl = _patchView.FocusInput,
+            Accept = () =>
+            {
+                if (_patchView?.FindControl<Button>("ApplyPatchButton") is { IsEnabled: true } button)
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        });
+        _patchOverlay.Closed += (_, _) => ClosePatchEditor();
         return _patchCompletion.Task;
     }
 
@@ -81,34 +89,11 @@ public partial class MainWindow
 
         _patchCompletion = null;
         _patchView = null;
-        PatchContent.Content = null;
+        var overlay = _patchOverlay;
+        _patchOverlay = null;
         IsPatchOpen = false;
-        _focusBeforePatch?.Focus();
-        _focusBeforePatch = null;
+        overlay?.Close();
         completion.TrySetResult(bytes);
-    }
-
-    private void DismissPatchBackdrop(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            ClosePatchEditor();
-            e.Handled = true;
-        }
-    }
-
-    private void PatchOverlay_OnKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            ClosePatchEditor();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter && _patchView?.FindControl<Button>("ApplyPatchButton") is { IsEnabled: true } button)
-        {
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            e.Handled = true;
-        }
     }
 
     private void OnRevbroInstructionsPatched(Decompiler decompiler, BinaryPatchSession session, IReadOnlyList<string> names)
@@ -171,7 +156,7 @@ public partial class MainWindow
         }
         catch (Exception exception)
         {
-            await new ErrorDialogWindow("Unable to patch instruction", exception.Message).ShowDialog(this);
+            await DialogUtils.ShowErrorAsync("Unable to patch instruction", exception.Message, this);
         }
         finally
         {
@@ -218,7 +203,7 @@ public partial class MainWindow
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            await new ErrorDialogWindow("Unable to export binary", exception.Message).ShowDialog(this);
+            await DialogUtils.ShowErrorAsync("Unable to export binary", exception.Message, this);
             return false;
         }
         finally
@@ -237,13 +222,12 @@ public partial class MainWindow
             return false;
 
         ClosePatchEditor();
-        _focusBeforePatch = FocusManager?.GetFocusedElement();
         _leaveCompletion = new TaskCompletionSource<PendingPatchChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
         var prompt = new PendingPatchesView();
         prompt.ChoiceRequested += (_, args) => FinishLeavePrompt(args.Choice);
-        PatchContent.Content = prompt;
         IsPatchOpen = true;
-        Dispatcher.UIThread.Post(prompt.FocusInitialControl, DispatcherPriority.Loaded);
+        _patchOverlay = Overlays.Show(prompt, new OverlayOptions { FocusInitialControl = prompt.FocusInitialControl });
+        _patchOverlay.Closed += (_, _) => FinishLeavePrompt(PendingPatchChoice.Cancel);
         var choice = await _leaveCompletion.Task;
         return choice == PendingPatchChoice.Discard
             || (choice == PendingPatchChoice.Export && await ExportBinaryAsync(allowModal: true));
@@ -255,10 +239,10 @@ public partial class MainWindow
             return;
 
         _leaveCompletion = null;
-        PatchContent.Content = null;
+        var overlay = _patchOverlay;
+        _patchOverlay = null;
         IsPatchOpen = false;
-        _focusBeforePatch?.Focus();
-        _focusBeforePatch = null;
+        overlay?.Close();
         completion.TrySetResult(choice);
     }
 
