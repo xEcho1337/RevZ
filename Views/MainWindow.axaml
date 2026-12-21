@@ -102,91 +102,95 @@
                                                MinHeight="120"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Grid Grid.Row="0"
-                                  ColumnDefinitions="*,Auto,Auto"
-                                  ColumnSpacing="4"
-                                  Margin="{Binding SidebarHeaderMargin}">
-                                <TextBlock Text="RevZ"
-                                           FontSize="17"
-                                           VerticalAlignment="Center"
-                                           Margin="8,4,0,0"
-                                           Foreground="{DynamicResource TextPrimary}"/>
-                                <Button x:Name="ApplicationMenuButton"
-                                        Grid.Column="1"
-                                        Classes="small-button"
-                                        ToolTip.Tip="RevZ menu"
-                                        AutomationProperties.Name="RevZ menu"
-                                        Click="OpenApplicationMenu">
-                                    <Viewbox Width="16"
-                                             Height="16">
-                                        <Svg Path="/Assets/Icons/new/more-horizontal.svg"/>
-                                    </Viewbox>
-                                    <Button.ContextMenu>
-                                        <ContextMenu x:Name="ApplicationMenu"
-                                                     Classes="application-menu"
-                                                     Placement="BottomEdgeAlignedLeft">
-                                            <MenuItem x:Name="OpenBinaryMenuItem"
-                                                      Header="Open binary…"
-                                                      InputGesture="Ctrl+O"
-                                                      Click="FallbackFileOpen_OnClick"/>
-                                            <MenuItem x:Name="ExportCMenuItem"
-                                                      Header="Export C…"
-                                                      InputGesture="Ctrl+E"
-                                                      IsEnabled="{Binding HasFileLoaded}"
-                                                      Click="FallbackFileSaveAs_OnClick"/>
-                                            <MenuItem Header="Export binary…"
-                                                      InputGesture="Ctrl+S"
-                                                      IsEnabled="{Binding CanExportBinary}"
-                                                      Click="FallbackExportBinary_OnClick"/>
-                                            <Separator/>
-                                            <MenuItem Header="Rename…"
-                                                      InputGesture="F2"
-                                                      IsEnabled="{Binding HasFileLoaded}"
-                                                      Click="FallbackRenameSymbol_OnClick"/>
-                                            <MenuItem x:Name="EarlyReturnMenuItem"
-                                                      Header="Early return style"
-                                                      InputGesture="Ctrl+J"
-                                                      ToggleType="CheckBox"
-                                                      IsChecked="{Binding InvertConditionals, Mode=OneWay}"
-                                                      Click="FallbackToggleInvertConditionals"/>
-                                            <Separator/>
-                                            <MenuItem Header="Panels">
-                                                <MenuItem Header="Sidebar"
+                            <Border x:Name="SidebarHeader"
+                                    Grid.Row="0"
+                                    Background="Transparent"
+                                    Padding="{Binding SidebarHeaderMargin}"
+                                    PointerPressed="Header_OnPointerPressed">
+                                <Grid ColumnDefinitions="*,Auto,Auto"
+                                      ColumnSpacing="4">
+                                    <TextBlock Text="RevZ"
+                                               FontSize="17"
+                                               VerticalAlignment="Center"
+                                               Margin="8,4,0,0"
+                                               Foreground="{DynamicResource TextPrimary}"/>
+                                    <Button x:Name="ApplicationMenuButton"
+                                            Grid.Column="1"
+                                            Classes="small-button"
+                                            ToolTip.Tip="RevZ menu"
+                                            AutomationProperties.Name="RevZ menu"
+                                            Click="OpenApplicationMenu">
+                                        <Viewbox Width="16"
+                                                 Height="16">
+                                            <Svg Path="/Assets/Icons/new/more-horizontal.svg"/>
+                                        </Viewbox>
+                                        <Button.ContextMenu>
+                                            <ContextMenu x:Name="ApplicationMenu"
+                                                         Classes="application-menu"
+                                                         Placement="BottomEdgeAlignedLeft">
+                                                <MenuItem x:Name="OpenBinaryMenuItem"
+                                                          Header="Open binary…"
+                                                          InputGesture="Ctrl+O"
+                                                          Click="FallbackFileOpen_OnClick"/>
+                                                <MenuItem x:Name="ExportCMenuItem"
+                                                          Header="Export C…"
+                                                          InputGesture="Ctrl+E"
+                                                          IsEnabled="{Binding HasFileLoaded}"
+                                                          Click="FallbackFileSaveAs_OnClick"/>
+                                                <MenuItem Header="Export binary…"
+                                                          InputGesture="Ctrl+S"
+                                                          IsEnabled="{Binding CanExportBinary}"
+                                                          Click="FallbackExportBinary_OnClick"/>
+                                                <Separator/>
+                                                <MenuItem Header="Rename…"
+                                                          InputGesture="F2"
+                                                          IsEnabled="{Binding HasFileLoaded}"
+                                                          Click="FallbackRenameSymbol_OnClick"/>
+                                                <MenuItem x:Name="EarlyReturnMenuItem"
+                                                          Header="Early return style"
+                                                          InputGesture="Ctrl+J"
                                                           ToggleType="CheckBox"
-                                                          IsChecked="{Binding IsSidebarOpen, Mode=OneWay}"
-                                                          Click="ToggleSidebar"/>
-                                                <MenuItem Header="Agent"
-                                                          ToggleType="CheckBox"
-                                                          IsChecked="{Binding IsAgentOpen, Mode=OneWay}"
-                                                          Click="ToggleAgentPanel"/>
-                                            </MenuItem>
-                                            <MenuItem Header="Appearance">
-                                                <MenuItem x:Name="FallbackUiThemeMenu"
-                                                          Header="UI theme"/>
-                                                <MenuItem x:Name="FallbackSyntaxThemeMenu"
-                                                          Header="Decompiler theme"/>
-                                            </MenuItem>
-                                            <Separator/>
-                                            <MenuItem x:Name="SettingsMenuItem"
-                                                      Header="Settings…"
-                                                      InputGesture="Ctrl+I"
-                                                      Click="FallbackAppSettings_OnClick"/>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                </Button>
-                                <Button x:Name="CollapseSidebarButton"
-                                        Grid.Column="2"
-                                        Classes="small-button"
-                                        Margin="0,0,4,0"
-                                        ToolTip.Tip="Hide sidebar"
-                                        AutomationProperties.Name="Hide sidebar"
-                                        Click="ToggleSidebar">
-                                    <Viewbox Width="17"
-                                             Height="17">
-                                        <Svg Path="/Assets/Icons/new/split-horizontal.svg"/>
-                                    </Viewbox>
-                                </Button>
-                            </Grid>
+                                                          IsChecked="{Binding InvertConditionals, Mode=OneWay}"
+                                                          Click="FallbackToggleInvertConditionals"/>
+                                                <Separator/>
+                                                <MenuItem Header="Panels">
+                                                    <MenuItem Header="Sidebar"
+                                                              ToggleType="CheckBox"
+                                                              IsChecked="{Binding IsSidebarOpen, Mode=OneWay}"
+                                                              Click="ToggleSidebar"/>
+                                                    <MenuItem Header="Agent"
+                                                              ToggleType="CheckBox"
+                                                              IsChecked="{Binding IsAgentOpen, Mode=OneWay}"
+                                                              Click="ToggleAgentPanel"/>
+                                                </MenuItem>
+                                                <MenuItem Header="Appearance">
+                                                    <MenuItem x:Name="FallbackUiThemeMenu"
+                                                              Header="UI theme"/>
+                                                    <MenuItem x:Name="FallbackSyntaxThemeMenu"
+                                                              Header="Decompiler theme"/>
+                                                </MenuItem>
+                                                <Separator/>
+                                                <MenuItem x:Name="SettingsMenuItem"
+                                                          Header="Settings…"
+                                                          InputGesture="Ctrl+I"
+                                                          Click="FallbackAppSettings_OnClick"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button x:Name="CollapseSidebarButton"
+                                            Grid.Column="2"
+                                            Classes="small-button"
+                                            Margin="0,0,4,0"
+                                            ToolTip.Tip="Hide sidebar"
+                                            AutomationProperties.Name="Hide sidebar"
+                                            Click="ToggleSidebar">
+                                        <Viewbox Width="17"
+                                                 Height="17">
+                                            <Svg Path="/Assets/Icons/new/split-horizontal.svg"/>
+                                        </Viewbox>
+                                    </Button>
+                                </Grid>
+                            </Border>
                             <Grid Grid.Row="1"
                                   RowDefinitions="Auto,Auto,*"
                                   Margin="0,0,0,8">

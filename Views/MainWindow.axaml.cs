@@ -921,7 +921,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (IsInteractiveHeaderElement(e.Source))
             return;
 
-        if (e.ClickCount == 1)
+        if (e.ClickCount == 1 && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             BeginMoveDrag(e);
     }
 
