@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Collections.Immutable;
+using RevZ.Core.IR;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
@@ -46,7 +47,7 @@ internal static class AstNodeRewriter
             {
                 Node = call.Node == null ? null : ReplaceSymbol(call.Node, symbol, replacement),
                 Arguments = call.Arguments
-                    .Select(argument => ReplaceSymbol(argument, symbol, replacement))
+                    .Select((argument, index) => ReplaceArgument(argument, call, index, symbol, replacement))
                     .ToImmutableArray(),
             },
             ReturnNode @return => new ReturnNode(
@@ -64,4 +65,15 @@ internal static class AstNodeRewriter
                     .ToImmutableArray()),
             _ => node,
         };
+
+    private static Node ReplaceArgument(Node argument, CallFunctionNode call, int index, Symbol symbol, Node replacement)
+    {
+        var result = ReplaceSymbol(argument, symbol, replacement);
+        // A same-width integer parameter already performs the required conversion.
+        if (index < call.ParameterTypes.Length && call.ParameterTypes[index] is IntType parameter
+            && result is CastNode { Type: IntType type } cast && type.Size == parameter.Size)
+            return cast.Value;
+
+        return result;
+    }
 }

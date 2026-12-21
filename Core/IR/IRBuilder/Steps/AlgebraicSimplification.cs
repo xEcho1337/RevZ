@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace RevZ.Core.IR.IRBuilder.Steps;
@@ -163,7 +164,35 @@ public static class AlgebraicSimplification
     }
 
     private static bool CanReplaceWith(Value value, Value result)
-        => value.Type == result.Type;
+        => value.Type == result.Type
+            || value.Type is IntType && IsNumeric(result.Type) && value.Type.Size <= result.Type.Size
+                && IsOnlyZeroTested(result, new HashSet<Value>(ReferenceEqualityComparer.Instance));
+
+    private static bool IsOnlyZeroTested(Value value, HashSet<Value> path)
+    {
+        if (value.UsedBy.Count == 0 || !path.Add(value))
+            return false;
+
+        foreach (var user in value.UsedBy)
+        {
+            // Equality with zero observes neither signedness nor extension bits.
+            if (user is Comparison { Op: Comparison.Operand.Equal or Comparison.Operand.NotEqual } comparison
+                && (ReferenceEquals(comparison.Lhs, value) && IsZero(comparison.Rhs)
+                    || ReferenceEquals(comparison.Rhs, value) && IsZero(comparison.Lhs)))
+                continue;
+
+            // TEST commonly reaches the comparison through x & x.
+            if (user is BinaryOperation { Op: BinaryOperation.Operator.And or BinaryOperation.Operator.Or } operation
+                && ReferenceEquals(operation.Lhs, value) && ReferenceEquals(operation.Rhs, value)
+                && operation.Result.Type.Size >= value.Type.Size && IsOnlyZeroTested(operation.Result, path))
+                continue;
+
+            return false;
+        }
+
+        path.Remove(value);
+        return true;
+    }
 
     private static bool IsZero(Value value)
         => value is Const constant && ReadUnsigned(constant) == 0;

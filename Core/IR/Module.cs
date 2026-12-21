@@ -73,6 +73,9 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         Parallel.ForEach(functions, function => OptimizeFunction(function, _readOnlyStringTargets!));
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
+        // Arguments and surviving uses now distinguish low-register reads from full-width uses.
+        CallResultTypeResolver.InferResultWidths(functions);
+
         phase.Restart();
         Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
         PhiElimination.Run(functions);

@@ -94,7 +94,12 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
         var node = call.FunctionTarget is { } target
             ? new CallFunctionNode(symbols.Get(target.Name), null, arguments, result)
             : new CallFunctionNode(null, Translate(symbols, call.Target), arguments, result);
-        return node with { Comments = getCallComments?.Invoke(call) ?? [] };
+        return node with
+        {
+            Comments = getCallComments?.Invoke(call) ?? [],
+            ParameterTypes = call.FunctionTarget is { HasSignature: true } function
+                ? function.Parameters.Select(parameter => parameter.Item1).ToImmutableArray() : [],
+        };
     }
 
     private Node TranslateArgument(SymbolTable syms, Value argument, List<Node>? declarations = null)
@@ -210,9 +215,18 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
                 {
                     var result = symbolTable.GetOrAdd(new Symbol(SymbolKind.Variable,
                         v.Result.ToString(), v.Result.Type));
-                    return new CallFunctionNode(new Symbol(SymbolKind.Function, "__syscall", v.Result.Type),
+                    var call = new CallFunctionNode(new Symbol(SymbolKind.Function, "__syscall", v.Result.Type),
                         null, v.Operands.Select(operand => Translate(symbolTable, operand)).ToImmutableArray(),
                         v.Result.UsedBy.Count > 0 ? result : null);
+                    // Linux x64 exit and exit_group consume a 32-bit status.
+                    if (v.Result.Type.Size == TypeInfo.Bit64
+                        && v.Operands is [Const { Immediate: 60 or 231 }, _])
+                        call = call with
+                        {
+                            ParameterTypes = [new IntType(false, TypeInfo.Bit64), new IntType(true, TypeInfo.Bit32)]
+                        };
+
+                    return call;
                 }
             case Call v:
                 {
@@ -241,6 +255,15 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
                 }
             case BinaryOperation v:
                 {
+                    var source = v.Lhs is Const ? v.Rhs : v.Lhs;
+                    var mask = v.Lhs is Const ? v.Lhs : v.Rhs;
+                    if (v.Op == BinaryOperation.Operator.And
+                        && source.Type is IntType { Size: TypeInfo.Bit8 or TypeInfo.Bit16 or TypeInfo.Bit32 } type
+                        && v.Result.Type is IntType && type.Size == v.Result.Type.Size
+                        && mask is Const constant && constant.Size >= type.Size
+                        && constant.Immediate == (1L << (type.Size * 8)) - 1)
+                        return TranslateValueAssignment(symbolTable, v.Result, source);
+
                     var sym = symbolTable.Get(v.Result.ToString());
                     var node = new BinaryOperationNode(
                             v.Op,

@@ -110,7 +110,7 @@ internal sealed class AstExecution
                 _code.Add(() => _pc = _code.Count);
                 break;
             case VarDeclNode declaration:
-                _code.Add(() => _variables[declaration.Symbol.Name] = Evaluate(declaration.Value));
+                _code.Add(() => Assign(declaration.Symbol, Evaluate(declaration.Value)));
                 break;
             case AssignNode assignment:
                 _code.Add(() => Assign(assignment.Lhs, Evaluate(assignment.Rhs)));
@@ -129,12 +129,15 @@ internal sealed class AstExecution
     {
         switch (node)
         {
-            case IdentifierNode identifier: _variables[identifier.Symbol.Name] = value; break;
+            case IdentifierNode identifier: Assign(identifier.Symbol, value); break;
             case StackSlotNode slot: _memory[Evaluate(slot.Address)] = value; break;
             case MemAddressNode memory: _memory[Evaluate(memory.Value)] = value; break;
             default: throw new NotSupportedException($"Test AST assignment: {node.GetType().Name}");
         }
     }
+
+    private void Assign(Symbol symbol, long value)
+        => _variables[symbol.Name] = symbol.Type is IntType ? ConvertInteger(value, symbol.Type) : value;
 
     private long Evaluate(Node node)
     {
@@ -146,13 +149,7 @@ internal sealed class AstExecution
             case ConditionalExpressionNode conditional:
                 return Evaluate(Evaluate(conditional.Condition) != 0 ? conditional.True : conditional.False);
             case CastNode cast:
-                var raw = unchecked((ulong)Evaluate(cast.Value));
-                var bits = cast.Type.Size * 8;
-                var mask = bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
-                raw &= mask;
-                return cast.Type is IntType { Signed: true } && bits < 64
-                    ? unchecked((long)((raw ^ (1UL << (bits - 1))) - (1UL << (bits - 1))))
-                    : unchecked((long)raw);
+                return ConvertInteger(Evaluate(cast.Value), cast.Type);
             case IdentifierNode identifier:
                 if (_variables.TryGetValue(identifier.Symbol.Name, out var value)) return value;
                 if (StackSlotNode.IsAddress(identifier)) return 0x100000;
@@ -193,22 +190,32 @@ internal sealed class AstExecution
             case CallFunctionNode call:
                 var name = call.Symbol?.Name ?? throw new InvalidOperationException("Unnamed test call.");
                 Calls.Add(name);
-                foreach (var argument in call.Arguments)
-                {
-                    var argumentValue = Evaluate(argument);
-                    if (name == "func0x1BE7") ValidationArguments.Add(argumentValue);
-                }
+                var arguments = call.Arguments.Select((argument, index) =>
+                    index < call.ParameterTypes.Length && call.ParameterTypes[index] is IntType type
+                        ? ConvertInteger(Evaluate(argument), type) : Evaluate(argument)).ToArray();
+                if (name == "func0x1BE7")
+                    ValidationArguments.AddRange(arguments);
                 if (name == "__syscall")
-                    Syscalls.Add(call.Arguments.Select(Evaluate).ToArray());
+                    Syscalls.Add(arguments);
                 var returnValue = _callResults?.GetValueOrDefault(name)
                     ?? (name == "__syscall" ? _syscallResult
                         : name == "func0x1BE7" ? _validationResult : 0);
-                if (call.Result is not null) _variables[call.Result.Name] = returnValue;
+                if (call.Result is not null) Assign(call.Result, returnValue);
                 if (_noReturn == name) _pc = _code.Count;
                 if (_callLimit is { } limit && Calls.Count >= limit) _pc = _code.Count;
                 return returnValue;
             default:
                 throw new NotSupportedException($"Test AST expression: {node.GetType().Name}");
         }
+    }
+
+    private static long ConvertInteger(long value, TypeInfo type)
+    {
+        var raw = unchecked((ulong)value);
+        var bits = type.Size * 8;
+        raw &= bits == 64 ? ulong.MaxValue : (1UL << bits) - 1;
+        return type is IntType { Signed: not false } && bits < 64
+            ? unchecked((long)((raw ^ (1UL << (bits - 1))) - (1UL << (bits - 1))))
+            : unchecked((long)raw);
     }
 }

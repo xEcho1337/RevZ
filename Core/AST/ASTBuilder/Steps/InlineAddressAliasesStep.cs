@@ -70,6 +70,11 @@ public sealed class InlineAddressAliasesStep : IAstStep
                 && !source.Skip(i + 1).Any(node => ChangesDependencies(node, value))
                 && (symbol is { Type: PointerType } || isStaticAddressAlias || references == 1))
             {
+                // Inlining must retain the declaration's signed/unsigned conversion.
+                if (symbol.Type is IntType targetType && value is IdentifierNode { Symbol.Type: IntType sourceType }
+                    && targetType.Size == sourceType.Size && targetType.Signed != sourceType.Signed)
+                    value = new CastNode(targetType, value);
+
                 for (var j = i + 1; j < source.Length; j++)
                     source[j] = AstNodeRewriter.ReplaceSymbol(source[j], symbol, value);
                 continue;
