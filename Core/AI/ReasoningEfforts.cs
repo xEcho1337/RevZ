@@ -20,6 +20,7 @@ public static class ReasoningEfforts
             "google" or "gemini" => Google(id),
             "anthropic" when provider.Protocol == AiProviderProtocol.Anthropic => Anthropic(id),
             "mistral" => Mistral(id),
+            "subq" => ["low", "high", "max"],
             _ => []
         };
         return levels.Length == 0 ? [] : Array.AsReadOnly(new[] { Default }.Concat(levels).ToArray());

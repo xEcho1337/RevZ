@@ -62,9 +62,10 @@ public sealed class OpenAiCompatibleAdapter(AiProviderDefinition definition) : P
                 request["thinking"] = new { type = reasoningEffort == "none" ? "disabled" : "enabled" };
             request["reasoning_effort"] = reasoningEffort;
         }
-        // Reasoning models may reject temperature even when the effort is omitted.
-        if (ReasoningEfforts.ForModel(Definition, modelId).Count == 0)
-            request["temperature"] = 0.1;
+
+        // SubQ forces temperature to 1, just ignore it
+        if (definition.Id != "subq")
+            request["temperature"] = 0.2;
 
         var payload = await PostJsonAsync<object, OpenAiCompletionResponse>(
             ApiEndpoint("chat/completions"), request, cancellationToken);

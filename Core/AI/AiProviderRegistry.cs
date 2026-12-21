@@ -68,6 +68,15 @@ public static class AiProviderRegistry
             ApiKey = GetEnvironmentVariable("MISTRAL_API_KEY"),
             DefaultModel = GetEnvironmentVariable("MISTRAL_MODEL"),
             Protocol = AiProviderProtocol.OpenAiCompatible
+        },
+        new()
+        {
+            Id = "subq",
+            Name = "SubQ",
+            BaseUrl = GetEnvironmentVariable("SUBQ_BASE_URL") ?? "https://api.subq.ai/v1",
+            ApiKey = GetEnvironmentVariable("SUBQ_API_KEY"),
+            DefaultModel = GetEnvironmentVariable("SUBQ_MODEL"),
+            Protocol = AiProviderProtocol.OpenAiCompatible
         }
     ];
 

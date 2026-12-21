@@ -53,7 +53,8 @@ public partial class ModelSelector : OptionSelector
         ["meta"] = "/Assets/Icons/providers/meta.svg",
         ["mistral"] = "/Assets/Icons/providers/mistral.svg",
         ["xai"] = "/Assets/Icons/providers/xai.svg",
-        ["qwen"] = "/Assets/Icons/providers/qwen.svg"
+        ["qwen"] = "/Assets/Icons/providers/qwen.svg",
+        ["subq"] = "/Assets/Icons/providers/subq.svg"
     };
 
     public ModelSelector()
