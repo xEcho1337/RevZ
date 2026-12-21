@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using RevZ.Core.IR;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
@@ -14,7 +15,6 @@ internal sealed partial class AstFunctionEmitter
 
         var emitted = new HashSet<BasicBlock>();
         var path = new HashSet<BasicBlock>();
-        var previousInlinedExits = _inlinedLoopExits.ToHashSet();
         var budget = 4096;
 
         bool Emit(BasicBlock block, List<Node> output, BasicBlock? stop = null)
@@ -22,7 +22,8 @@ internal sealed partial class AstFunctionEmitter
             if (ReferenceEquals(block, stop))
                 return true;
 
-            if (--budget < 0 || path.Contains(block))
+            if (--budget < 0 || !RuntimeHelpers.TryEnsureSufficientExecutionStack()
+                || path.Contains(block))
                 return false;
 
             // A shared bare return can be repeated without duplicating an epilogue.
@@ -41,8 +42,8 @@ internal sealed partial class AstFunctionEmitter
             if (controlFlow.TryGetLoop(block, out var layout))
             {
                 var loopBlocks = new HashSet<BasicBlock>();
-                success = TryEmitNaturalLoop(symbols, function, layout, out var loop, out var continuation, loopBlocks,
-                        structureFunction: true)
+                success = TryEmitNaturalLoop(symbols, layout, out var loop, out var continuation, loopBlocks,
+                        structureFunction: true, enclosingJoin: stop)
                     && !loopBlocks.Any(candidate => !ReferenceEquals(candidate, block) && emitted.Contains(candidate)
                         && (candidate.Instructions.Count != 0 || candidate.Terminator.Item1 is not (Return or Unreachable)));
 
@@ -96,10 +97,6 @@ internal sealed partial class AstFunctionEmitter
             return success;
         }
 
-        if (Emit(function.Blocks[0], nodes))
-            return true;
-
-        _inlinedLoopExits.IntersectWith(previousInlinedExits);
-        return false;
+        return Emit(function.Blocks[0], nodes);
     }
 }

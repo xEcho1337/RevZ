@@ -73,29 +73,21 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         Parallel.ForEach(functions, function => OptimizeFunction(function, _readOnlyStringTargets!));
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-        // Branch simplification can remove CFG edges and blocks. Rebuild loop
-        // metadata before translating the IR to AST; call targets may already
-        // have been rewritten by the preceding optimization passes.
-        phase.Restart();
-        Console.WriteLine("[IR] Rebuilding control-flow metadata...");
-        new ControlFlowGraphBuilder(functions).RebuildLoops();
-        Console.WriteLine($"[IR] Control-flow metadata rebuilt in {phase.Elapsed.TotalSeconds:F3}s");
-
         phase.Restart();
         Console.WriteLine("[IR] Eliminating phi nodes in parallel...");
         PhiElimination.Run(functions);
         Console.WriteLine($"[IR] Phi elimination completed in {phase.Elapsed.TotalSeconds:F3}s");
 
-        // Phi elimination introduces edge-local copies. Running the general
-        // copy-propagation pipeline on a loop would treat the multiple
-        // definitions of a loop-carried value as one SSA definition and can
-        // move a use before its definition. Functions without loops are still
-        // safe to finish here (and benefit from folding their branch-local
-        // materialized strings).
+        // Recompute edges after phi lowering splits conditional predecessors.
+        new ControlFlowGraphBuilder(functions).RebuildLoops();
+
+        // Edge copies can define one result in multiple blocks, including in acyclic diamonds.
+        // The general optimizer assumes a single SSA definition for each result.
         phase.Restart();
         Console.WriteLine("[IR] Finalizing post-phi constants...");
         var postPhiReadOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
-        Parallel.ForEach(functions.Where(function => function.Loops.Count == 0),
+        Parallel.ForEach(functions.Where(function => function.Loops.Count == 0
+                && !function.Blocks.Any(block => block.Instructions.Any(pair => pair.Item1 is Copy))),
             function => OptimizeFunction(function, postPhiReadOnlyStringTargets));
         _finishedFunctions.UnionWith(functions);
         Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");

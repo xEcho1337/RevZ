@@ -157,6 +157,9 @@ public class ControlFlowGraphBuilder(List<Function> functions)
             }
         }
 
+        for (var i = 0; i < blocks.Count; i++)
+            blocks[i].SetPredecessors(predecessors[i].Select(index => blocks[index]));
+
         // Only blocks reachable from the function entry can be part of a loop.
         var reachable = new bool[blocks.Count];
         var work = new Stack<int>();
@@ -266,7 +269,7 @@ public class ControlFlowGraphBuilder(List<Function> functions)
                     continue;
 
                 if (!dominators[blockIndex].Contains(headerIndex)
-                    || predecessors[blockIndex].Any(predecessor => !body.Contains(predecessor)))
+                    || predecessors[blockIndex].Any(predecessor => reachable[predecessor] && !body.Contains(predecessor)))
                 {
                     isClosed = false;
                     break;

@@ -35,6 +35,7 @@ OnDemandDecompilation.Run(Test, Assert);
 ComparisonSimplification.Run(Test, Assert);
 SelectSimplification.Run(Test, Assert);
 StackAnalysis.Run(Test, Assert);
+ControlFlowGraphs.Run(Test, Assert, args.Contains("--extended-cfg"));
 WorldgenControlFlow.Run(Test, Assert);
 WorldgenTraceControlFlow.Run(Test, Assert);
 
@@ -84,6 +85,31 @@ void Equivalent(BlockNode before, BlockNode after)
         Assert(original.ReturnValue == rewritten.ReturnValue, $"Input {input}: return {original.ReturnValue} became {rewritten.ReturnValue}");
     }
 }
+
+Test("Collapsing nested labels retargets jumps from sibling branches", () =>
+{
+    var first = Label("FIRST");
+    var second = Label("SECOND");
+    foreach (var target in new[] { first, second })
+    {
+        var body = Block(new IfStmtNode(condition, Go(target),
+            Block(new LabelNode(first), new LabelNode(second), Call("shared"))), new ReturnNode(new NumberLiteral(7)));
+        Equivalent(body, Apply(body, new CollapseConsecutiveLabelsStep()));
+    }
+});
+
+Test("An alias declared inside a branch stays available at a shared label", () =>
+{
+    var target = Label("SHARED");
+    var value = new Symbol(SymbolKind.Variable, "saved", new IntType(false, 8));
+    var read = new IdentifierNode(value);
+    var body = Block(new IfStmtNode(condition, Block(new VarDeclNode(value, false, new NumberLiteral(7)),
+        Call("marker"), new IfStmtNode(read, Go(target), null)), new ReturnNode(new NumberLiteral(3))),
+        new LabelNode(target), new ReturnNode(read));
+    var rewritten = Apply(body, new HoistEscapingDeclarationsStep(), new InlineAddressAliasesStep());
+    Equivalent(body, rewritten);
+    Assert(rewritten.Nodes[0] is VarDeclNode { Symbol.Name: "saved" }, "The label needs function-scope storage.");
+});
 
 Test("Inlining preserves implicit incoming edges", () =>
 {
@@ -677,6 +703,31 @@ Test("Self loop with a fixed address stays fixed", () =>
     Assert(keepsPolling, "A fixed nonzero address must not turn into a terminating pointer walk.");
 });
 
+Test("Acyclic join returns the value from the selected predecessor", () =>
+{
+    var function = FixtureFunction("choose", "4885FF7407B807000000EB05B809000000C3");
+    foreach (var input in new[] { 0, 1 })
+        Assert(new AstExecution(function.Body, input).ReturnValue == (input == 0 ? 9 : 7),
+            $"The join lost the value for input {input}.");
+});
+
+Test("Loop-carried phi values swap simultaneously on the back edge", () =>
+{
+    // eax = 1, edx = 2; swap eax and edx once per iteration.
+    var function = FixtureFunction("swap", "B801000000BA020000004885FF740F4889C14889D04889CA4883EF0175F1C3");
+    for (var iterations = 0; iterations <= 5; iterations++)
+        Assert(new AstExecution(function.Body, iterations).ReturnValue == 1 + iterations % 2,
+            $"The loop lost a value during swap {iterations}.");
+});
+
+Test("Conditional back edge does not overwrite the value returned on loop exit", () =>
+{
+    var function = FixtureFunction("old_on_exit", "B8050000004889C14883C0014883EF0175F34889C8C3");
+    foreach (var iterations in new[] { 1, 2, 7 })
+        Assert(new AstExecution(function.Body, iterations).ReturnValue == 4 + iterations,
+            $"Loop exit observed the next iteration's value after {iterations} iterations.");
+});
+
 Test("Loop exit keeps the final induction value", () =>
 {
     // xor eax,eax; loop: add rax,1; cmp rax,rdi; jb loop; ret
@@ -853,11 +904,11 @@ Test("Forward unconditional jump does not create a loop", () =>
     Assert(execution.Syscalls.Count == 1 && execution.ReturnValue == 123, "Forward flow must stay unchanged.");
 });
 
-if (args.Length == 1)
+if (args.Where(arg => arg != "--extended-cfg").ToArray() is [var elfPath])
 {
     Test("Supplied ELF has the expected main and decompiles with preserved continuations", () =>
     {
-        var parser = new ElfParser(args[0]);
+        var parser = new ElfParser(elfPath);
         parser.TraversePipeline();
         var decompiler = parser.CreateDecompiler();
         decompiler.Run();

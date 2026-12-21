@@ -1,59 +1,69 @@
-using System.Linq;
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 public sealed class CollapseConsecutiveLabelsStep : IAstStep
 {
     public void Run(AstFunctionContext context)
-        => context.Body = CollapseConsecutiveLabels(context.Body);
-
-    private static BlockNode CollapseConsecutiveLabels(BlockNode blockNode)
     {
-        var nodes = blockNode.Nodes
-            .Select(node => node switch
-            {
-                IfStmtNode statement => statement with
-                {
-                    True = statement.True is BlockNode t ? CollapseConsecutiveLabels(t) : statement.True,
-                    False = statement.False is BlockNode f ? CollapseConsecutiveLabels(f) : statement.False,
-                },
-                WhileStmtNode loop => loop with { Body = CollapseConsecutiveLabels(loop.Body) },
-                _ => node,
-            })
-            .ToList();
-
-        for (var index = 0; index + 1 < nodes.Count; index++)
-        {
-            if (nodes[index] is not LabelNode { Symbol: var first }
-                || nodes[index + 1] is not LabelNode { Symbol: var second })
-                continue;
-
-            nodes = nodes.Select(node => ReplaceLabel(node, first, second)).ToList();
-            nodes.RemoveAt(index);
-            index--;
-        }
-
-        return blockNode with { Nodes = nodes.ToImmutableArray() };
+        var aliases = new Dictionary<Symbol, Symbol>();
+        Collect(context.Body, aliases);
+        if (aliases.Count > 0)
+            context.Body = (BlockNode)Rewrite(context.Body, aliases);
     }
 
-    private static Node ReplaceLabel(Node node, Symbol oldLabel, Symbol newLabel)
+    private static void Collect(Node node, Dictionary<Symbol, Symbol> aliases)
+    {
+        switch (node)
+        {
+            case BlockNode block:
+                Symbol? first = null;
+                foreach (var child in block.Nodes)
+                {
+                    if (child is LabelNode label)
+                    {
+                        if (first == null)
+                            first = label.Symbol;
+                        else
+                            aliases.Add(label.Symbol, first);
+                    }
+                    else
+                    {
+                        first = null;
+                        Collect(child, aliases);
+                    }
+                }
+                break;
+            case IfStmtNode branch:
+                Collect(branch.True, aliases);
+                if (branch.False != null)
+                    Collect(branch.False, aliases);
+                break;
+            case WhileStmtNode loop:
+                Collect(loop.Body, aliases);
+                break;
+        }
+    }
+
+    private static Node Rewrite(Node node, Dictionary<Symbol, Symbol> aliases)
         => node switch
         {
-            IdentifierNode { Symbol: var symbol } when Equals(symbol, oldLabel)
-                => new IdentifierNode(newLabel),
-            GotoNode @goto => new GotoNode(ReplaceLabel(@goto.Node, oldLabel, newLabel)),
-            IfStmtNode statement => statement with
+            IdentifierNode identifier when aliases.TryGetValue(identifier.Symbol, out var first)
+                => new IdentifierNode(first),
+            GotoNode jump => new GotoNode(Rewrite(jump.Node, aliases)),
+            IfStmtNode branch => branch with
             {
-                Condition = ReplaceLabel(statement.Condition, oldLabel, newLabel),
-                True = ReplaceLabel(statement.True, oldLabel, newLabel),
-                False = statement.False == null ? null : ReplaceLabel(statement.False, oldLabel, newLabel),
+                True = Rewrite(branch.True, aliases),
+                False = branch.False == null ? null : Rewrite(branch.False, aliases),
             },
             BlockNode block => block with
             {
-                Nodes = block.Nodes.Select(child => ReplaceLabel(child, oldLabel, newLabel)).ToImmutableArray()
+                Nodes = block.Nodes.Where(child => child is not LabelNode label || !aliases.ContainsKey(label.Symbol))
+                    .Select(child => Rewrite(child, aliases)).ToImmutableArray(),
             },
-            WhileStmtNode loop => loop with { Body = (BlockNode)ReplaceLabel(loop.Body, oldLabel, newLabel) },
+            WhileStmtNode loop => loop with { Body = (BlockNode)Rewrite(loop.Body, aliases) },
             _ => node,
         };
 }

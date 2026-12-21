@@ -1,7 +1,6 @@
 ﻿using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 
 namespace RevZ.Core.IR;
 
@@ -9,6 +8,7 @@ public class BasicBlock
 {
     // Captured at build time: optimizations can remove the first instruction.
     public ulong EntryAddress { get; }
+    private readonly string? _label;
     public FrozenSet<BasicBlock> Predecessors { get; private set; }
 
     internal void SetPredecessors(IEnumerable<BasicBlock> predecessors)
@@ -20,21 +20,11 @@ public class BasicBlock
         ulong entryAddress,
         List<BasicBlock> predecessors,
         List<(Instruction, ulong)> instructions,
-        (Instruction, ulong) terminator)
+        (Instruction, ulong) terminator,
+        string? label = null)
     {
         EntryAddress = entryAddress;
-
-#if DEBUG
-        foreach (var instr in instructions)
-        {
-            Debug.Assert(
-                instr.Item1 is not IR.Terminator,
-                "A block cannot contain a terminator instruction"
-            );
-        }
-
-        Debug.Assert(terminator.Item1 is Terminator, "Terminator instruction is wrong");
-#endif
+        _label = label;
 
         Predecessors = predecessors.ToFrozenSet();
 
@@ -42,5 +32,5 @@ public class BasicBlock
         Terminator = terminator;
     }
 
-    public string GetLabel() => $"LABEL_{EntryAddress:X}";
+    public string GetLabel() => _label ?? $"LABEL_{EntryAddress:X}";
 }

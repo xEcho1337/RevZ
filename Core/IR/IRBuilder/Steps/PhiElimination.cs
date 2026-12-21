@@ -17,7 +17,8 @@ public static class PhiElimination
         var incoming = BuildIncomingEdges(function);
         SimplifyPhis(function, incoming);
 
-        foreach (var block in function.Blocks.ToArray())
+        var edges = new Dictionary<(BasicBlock From, BasicBlock To), List<(Copy Copy, ulong Address)>>();
+        foreach (var block in function.Blocks)
         {
             var phis = block.Instructions
                 .Where(pair => pair.Item1 is Phi)
@@ -71,17 +72,69 @@ public static class PhiElimination
                 foreach (var predecessor in predecessors)
                 {
                     var input = FindInput(phi, predecessor) ?? fallbackInput;
-                    if (input == null)
+                    if (input == null || ReferenceEquals(input, phi.Result))
                         continue;
 
-                    predecessor.Instructions.Add((
-                        new Copy(phi.Result, input),
-                        phiPair.Item2
-                    ));
+                    var edge = (predecessor, block);
+                    if (!edges.TryGetValue(edge, out var copies))
+                        edges.Add(edge, copies = []);
+                    var copy = new Copy(phi.Result, input);
+                    input.UsedBy.Add(copy);
+                    copies.Add((copy, phiPair.Item2));
                 }
 
                 RemovePhi(function, block, phi, false);
             }
+        }
+
+        if (edges.Count == 0)
+            return;
+
+        var nextAddress = function.Blocks.Max(block => block.EntryAddress);
+        var addresses = function.Blocks.Select(block => block.EntryAddress).ToHashSet();
+        var tempIndex = 0;
+        foreach (var ((from, to), copies) in edges)
+        {
+            var insertion = from;
+            if (from.Terminator.Item1 is CBranch branch && !ReferenceEquals(branch.TrueTarget, branch.FalseTarget))
+            {
+                // A phi copy belongs to this edge only. The other arm must see the old values.
+                do
+                {
+                    nextAddress = unchecked(nextAddress + 1);
+                } while (!addresses.Add(nextAddress));
+
+                var address = from.Terminator.Item2;
+                var destination = new Const(false, branch.Target.Value.Type.Size, unchecked((long)to.EntryAddress));
+                var jump = new Branch(new TargetAbsolute(destination), to);
+                destination.UsedBy.Add(jump);
+                insertion = new BasicBlock(nextAddress, [from], [], (jump, address),
+                    $"{from.GetLabel()}_TO_{to.EntryAddress:X}");
+                function.Blocks.Add(insertion);
+                if (ReferenceEquals(branch.TrueTarget, to))
+                    branch.TrueTarget = insertion;
+                else
+                    branch.FalseTarget = insertion;
+            }
+
+            // Preserve a source before an earlier copy overwrites it (e.g. a,b = b,a).
+            var overwritten = new HashSet<Value>(ReferenceEqualityComparer.Instance);
+            foreach (var (copy, address) in copies)
+            {
+                if (overwritten.Contains(copy.Src))
+                {
+                    var temp = new NamedValue($"edge_tmp{++tempIndex}", 1, copy.Src.Type);
+                    function.Values.Add(temp);
+                    var save = new Copy(temp, copy.Src);
+                    copy.Src.UsedBy.Add(save);
+                    copy.UpdateOperand(copy.Src, temp);
+                    insertion.Instructions.Add((save, address));
+                }
+                overwritten.Add(copy.Result);
+            }
+
+            foreach (var (copy, address) in copies)
+                insertion.Instructions.Add((copy, address));
         }
     }
 

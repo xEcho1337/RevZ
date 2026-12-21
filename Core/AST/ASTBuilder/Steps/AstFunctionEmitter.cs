@@ -3,15 +3,12 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using RevZ.Core.IR;
-using static RevZ.Core.AST.ASTBuilder.Steps.AstControlFlowAnalysis;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlFlow, Func<ulong, string?>? resolveString,
     Func<Call, ImmutableArray<string>>? getCallComments = null)
 {
-    private readonly HashSet<BasicBlock> _inlinedLoopExits = [];
-
     private Node Translate(SymbolTable symbolTable, OperatorTarget target)
     {
         return target switch
@@ -331,165 +328,56 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
 
     private List<Node> BuildFunctionNodes(SymbolTable syms, IR.Function func)
     {
-        var loopsByStart = controlFlow.LoopsByStart;
         var nodes = new List<Node>();
-        EmitRange(syms, func, 0, func.Blocks.Count - 1, loopsByStart, nodes, new HashSet<BasicBlock>(), null);
-        return nodes;
-    }
+        var emitted = new HashSet<BasicBlock>();
 
-    private void EmitRange(
-        SymbolTable syms,
-        IR.Function func,
-        int start,
-        int end,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart,
-        List<Node> nodes,
-        IReadOnlySet<BasicBlock> enclosingHeaders,
-        BasicBlock? implicitBackEdge)
-    {
-        for (var blockIndex = start; blockIndex <= end;)
+        for (var index = 0; index < func.Blocks.Count; index++)
         {
-            if (loopsByStart.TryGetValue(blockIndex, out var loop) && loop.End <= end)
+            var block = func.Blocks[index];
+            if (emitted.Contains(block))
+                continue;
+
+            var next = index + 1 < func.Blocks.Count ? func.Blocks[index + 1] : null;
+            if (controlFlow.TryGetLoop(block, out var layout) && !layout.Body.Overlaps(emitted)
+                && TryEmitNaturalLoop(syms, layout, out var loop, out var follow, emitted))
             {
-                EmitWhile(syms, func, loop, loopsByStart, nodes, enclosingHeaders);
-                blockIndex = loop.End + 1;
+                nodes.Add(loop);
+                // A break follows a CFG edge, which need not be next in address order.
+                if (follow != null && !ReferenceEquals(follow, func.Blocks.Skip(index + 1).FirstOrDefault(b => !emitted.Contains(b))))
+                    nodes.Add(new GotoNode(new IdentifierNode(CreateLabel(syms, follow).Symbol)));
                 continue;
             }
 
-            EmitBlock(syms, func, blockIndex, end, loopsByStart, nodes, enclosingHeaders, implicitBackEdge);
-            blockIndex++;
+            emitted.Add(block);
+            nodes.Add(CreateLabel(syms, block));
+            AddTranslatedInstructions(nodes, syms, block.Instructions);
+            if (block.Terminator.Item1 is Branch { BlockTarget: { } target }
+                && ReferenceEquals(target, next) && !emitted.Contains(target))
+                continue;
+
+            nodes.Add(Translate(syms, block.Terminator.Item1));
         }
+
+        return nodes;
     }
 
-    private void EmitWhile(
-        SymbolTable syms,
-        IR.Function func,
-        AstLoopRegion loop,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart,
-        List<Node> nodes,
-        IReadOnlySet<BasicBlock> enclosingHeaders)
-    {
-        var header = loop.Header;
-
-        if (TryEmitNaturalLoop(syms, func, loop, out var naturalLoop, out _))
-        {
-            nodes.Add(naturalLoop);
-            var body = loop.Body;
-
-            for (var index = loop.Start; index <= loop.End; index++)
-                if (!body.Contains(func.Blocks[index]))
-                    EmitBlock(syms, func, index, loop.End, loopsByStart, nodes, enclosingHeaders, null);
-
-            return;
-        }
-
-        if (header.Terminator.Item1 is Branch)
-        {
-            nodes.Add(CreateLabel(syms, header));
-            var body = new List<Node>();
-            AddTranslatedInstructions(body, syms, header.Instructions);
-            var headers = new HashSet<BasicBlock>(enclosingHeaders) { header };
-            EmitRange(syms, func, loop.Start + 1, loop.End, loopsByStart, body, headers, loop.ImplicitBackEdge);
-            nodes.Add(new WhileStmtNode(null, new BlockNode(syms, body.ToImmutableArray())));
-            return;
-        }
-
-        // Structured form is preferred; the labeled fallback keeps irreducible CFGs correct.
-        if (loop.Infinite
-            && TryEmitStructuredInfiniteLoop(syms, func, loop, loopsByStart, out var structured)
-            && structured != null)
-        {
-            nodes.Add(structured);
-            return;
-        }
-
-        nodes.Add(CreateLabel(syms, header));
-
-        if (header.Terminator.Item1 is not CBranch branch)
-            throw new InvalidOperationException("A while loop header must end with a conditional branch");
-
-        var bodyNodes = new List<Node>();
-        var bodyHeaders = new HashSet<BasicBlock>(enclosingHeaders) { header };
-
-        if (loop.Infinite)
-        {
-            // Header instructions stay before the while so their symbols remain visible.
-            AddTranslatedInstructions(nodes, syms, header.Instructions);
-            bodyNodes.Add(Translate(syms, branch));
-
-            if (header == func.Blocks[loop.Start])
-            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, null);
-            else
-                EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, null);
-
-            nodes.Add(new WhileStmtNode(null, new BlockNode(syms, bodyNodes.ToImmutableArray())));
-            return;
-        }
-
-        // Keep a side-effecting entry header inside the loop and model its exit as break.
-        if (loop.ExitBlock != null
-            && header.Instructions.Count > 0)
-        {
-            AddTranslatedInstructions(bodyNodes, syms, header.Instructions);
-            Node exitCondition = Translate(syms, branch.Cmp);
-            if (!loop.NegateCondition)
-                exitCondition = new LogicalNotNode(exitCondition);
-            bodyNodes.Add(new IfStmtNode(exitCondition, new BreakStmtNode(), null));
-
-            if (header == func.Blocks[loop.Start])
-                EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
-            else
-                EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
-            nodes.Add(new WhileStmtNode(null, new BlockNode(syms, bodyNodes.ToImmutableArray())));
-
-            var exitIndex = func.Blocks.IndexOf(loop.ExitBlock);
-            if (exitIndex > loop.Start && exitIndex <= loop.End)
-                EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
-            return;
-        }
-
-        AddTranslatedInstructions(nodes, syms, header.Instructions);
-        Node condition = Translate(syms, branch.Cmp);
-        if (loop.NegateCondition)
-            condition = new LogicalNotNode(condition);
-
-        if (header == func.Blocks[loop.Start])
-            EmitLoopRange(syms, func, loop, loop.Start + 1, loop.End, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
-        else
-            EmitLoopRange(syms, func, loop, loop.Start, loop.End - 1, loopsByStart, bodyNodes, bodyHeaders, loop.ImplicitBackEdge);
-
-        // Re-evaluate the header at the end of the body.
-        if (loop.ImplicitBackEdge != null)
-            AddTranslatedInstructions(bodyNodes, syms, header.Instructions);
-
-        nodes.Add(new WhileStmtNode(condition, new BlockNode(syms, bodyNodes.ToImmutableArray())));
-
-        if (loop.ExitBlock is { } exitBlock)
-        {
-            var exitIndex = func.Blocks.IndexOf(exitBlock);
-            if (exitIndex > loop.Start && exitIndex <= loop.End)
-                EmitBlock(syms, func, exitIndex, exitIndex, loopsByStart, nodes, enclosingHeaders, null);
-        }
-    }
-
-    private bool TryEmitNaturalLoop(SymbolTable syms, IR.Function func, AstLoopRegion layout,
-        out WhileStmtNode statement, out BasicBlock? continuation, ISet<BasicBlock>? emittedBlocks = null,
-        bool structureFunction = false)
+    private bool TryEmitNaturalLoop(SymbolTable syms, AstLoopRegion layout,
+        out WhileStmtNode statement, out BasicBlock? continuation, ISet<BasicBlock> emittedBlocks,
+        bool structureFunction = false, BasicBlock? enclosingJoin = null)
     {
         statement = null!;
         continuation = null;
         var loop = layout.Loop;
 
-        if (!structureFunction && !ReferenceEquals(layout.Header, func.Blocks[layout.Start]))
-            return false;
-
         var body = layout.Body;
-        var follow = structureFunction ? controlFlow.FindLoopContinuation(layout) : layout.Continuation;
+        var follow = layout.Continuation;
+        if (structureFunction && follow == null)
+            follow = enclosingJoin != null && !body.Contains(enclosingJoin)
+                ? enclosingJoin : controlFlow.FindLoopContinuation(layout);
         var path = new HashSet<BasicBlock>();
         var emitted = new HashSet<BasicBlock>();
         var repeatablePrefixes = new Dictionary<BasicBlock, ImmutableArray<Node>>();
         var inlinedExits = new HashSet<BasicBlock>();
-        var previousInlinedExits = _inlinedLoopExits.ToHashSet();
         var budget = 4096;
         var loopSymbols = new SymbolTable(syms);
 
@@ -510,7 +398,7 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
                 return true;
             }
 
-            if (!body.Contains(block) && !controlFlow.CanInlineLoopExit(block, layout, inlinedExits))
+            if (!body.Contains(block) && (!structureFunction || !controlFlow.CanInlineLoopExit(block, layout, inlinedExits)))
             {
                 if (block.Instructions.Count == 0 && block.Terminator.Item1 is Return or Unreachable)
                 {
@@ -540,22 +428,29 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
                 return true;
             }
 
-            if (--budget < 0 || !path.Add(block))
+            if (--budget < 0 || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()
+                || !path.Add(block))
                 return false;
 
-            output.Add(CreateLabel(loopSymbols, block));
-            var nested = controlFlow.FindNestedLoop(block, layout);
-
-            if (nested is not null)
+            if (controlFlow.TryGetLoop(block, out var nestedLayout) && !ReferenceEquals(nestedLayout, layout)
+                && nestedLayout.Body.IsSubsetOf(body))
             {
-                var nestedSuccess = controlFlow.TryGetLoop(nested.Header, out var nestedLayout)
-                    && TryEmitNaturalLoop(loopSymbols, func, nestedLayout, out var nestedStatement, out var nestedContinuation,
-                        emitted, structureFunction)
-                    && EmitNested(nestedStatement, nestedContinuation, output, stop);
+                var nestedBlocks = new HashSet<BasicBlock>();
+                var nestedSuccess = TryEmitNaturalLoop(loopSymbols, nestedLayout, out var nestedStatement,
+                    out var nestedContinuation, nestedBlocks, structureFunction);
+                if (nestedSuccess)
+                {
+                    if (nestedBlocks.Any(candidate => !ReferenceEquals(candidate, block) && emitted.Contains(candidate)))
+                        return false;
+
+                    emitted.UnionWith(nestedBlocks);
+                    nestedSuccess = EmitNested(nestedStatement, nestedContinuation, output, stop);
+                }
                 path.Remove(block);
                 return nestedSuccess;
             }
 
+            output.Add(CreateLabel(loopSymbols, block));
             if (!body.Contains(block))
                 inlinedExits.Add(block);
 
@@ -624,471 +519,16 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
         var nodes = new List<Node>();
 
         if (!Emit(loop.Header, nodes, entry: true))
-        {
-            _inlinedLoopExits.IntersectWith(previousInlinedExits);
             return false;
-        }
-
-        foreach (var terminal in inlinedExits)
-            if (func.Blocks.Where(block => GetSuccessors(block).Contains(terminal))
-                .All(block => body.Contains(block) || inlinedExits.Contains(block)))
-                _inlinedLoopExits.Add(terminal);
 
         statement = new WhileStmtNode(null, new BlockNode(loopSymbols, nodes.ToImmutableArray()));
         continuation = follow;
-        emittedBlocks?.UnionWith(emitted);
+        emittedBlocks.UnionWith(emitted);
         return true;
     }
 
     private static bool IsDirectLoopTransfer(List<Node> nodes)
         => nodes.Count > 0 && nodes[^1] is BreakStmtNode or ContinueStmtNode or ReturnNode or UnreachableNode or GotoNode;
-
-    private void EmitLoopRange(
-        SymbolTable syms,
-        IR.Function func,
-        AstLoopRegion loop,
-        int start,
-        int end,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart,
-        List<Node> nodes,
-        IReadOnlySet<BasicBlock> enclosingHeaders,
-        BasicBlock? implicitBackEdge)
-    {
-        for (var index = start; index <= end; index++)
-        {
-            if (ReferenceEquals(func.Blocks[index], loop.ExitBlock))
-                continue;
-
-            EmitBlock(syms, func, index, end, loopsByStart, nodes, enclosingHeaders, implicitBackEdge);
-        }
-    }
-
-    private bool TryEmitStructuredInfiniteLoop(
-        SymbolTable syms,
-        IR.Function func,
-        AstLoopRegion loop,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart,
-        out WhileStmtNode? statement)
-    {
-        statement = null;
-
-        if (!loop.Infinite
-            || !ReferenceEquals(loop.Header, func.Blocks[loop.Start])
-            || loop.ImplicitBackEdge is not { } latch
-            || !ReferenceEquals(latch, func.Blocks[loop.End])
-            || loop.Start + 1 > loop.End
-            || loop.End + 1 >= func.Blocks.Count)
-            return false;
-
-        var header = loop.Header;
-        if (header.Terminator.Item1 is not CBranch headerBranch
-            || headerBranch.TrueTarget is null
-            || headerBranch.FalseTarget is null)
-            return false;
-
-        var bodyEntry = func.Blocks[loop.Start + 1];
-        bool bodyOnTrue;
-        if (ReferenceEquals(headerBranch.TrueTarget, latch)
-            && ReferenceEquals(headerBranch.FalseTarget, bodyEntry))
-        {
-            bodyOnTrue = false;
-        }
-        else if (ReferenceEquals(headerBranch.FalseTarget, latch)
-            && ReferenceEquals(headerBranch.TrueTarget, bodyEntry))
-        {
-            bodyOnTrue = true;
-        }
-        else
-        {
-            return false;
-        }
-
-        if (latch.Terminator.Item1 is not Branch { BlockTarget: { } latchTarget }
-            || !ReferenceEquals(latchTarget, header))
-            return false;
-
-        // The preheader must fall through to the loop: a goto to the header would need a label.
-        if (loop.Start > 0)
-        {
-            var preheader = func.Blocks[loop.Start - 1];
-            if (preheader.Terminator.Item1 is not Branch { BlockTarget: { } preheaderTarget }
-                || !ReferenceEquals(preheaderTarget, header))
-                return false;
-        }
-
-        var naturalLoop = func.Loops.FirstOrDefault(candidate =>
-            ReferenceEquals(candidate.Header, loop.Header));
-        if (naturalLoop is null)
-            return false;
-
-        var exitBlock = func.Blocks[loop.End + 1];
-        var bodyBlocks = new HashSet<BasicBlock>();
-        for (var i = loop.Start; i <= loop.End; i++)
-            bodyBlocks.Add(func.Blocks[i]);
-
-        // The structured emitter handles only a gapless body without nested loops.
-        if (bodyBlocks.Count != naturalLoop.Body.Length)
-            return false;
-
-        foreach (var other in func.Loops)
-        {
-            if (ReferenceEquals(other, naturalLoop))
-                continue;
-
-            if (other.Body.Any(bodyBlocks.Contains))
-                return false;
-        }
-
-        // Every exit becomes a break, so all must leave through the block after the loop.
-        for (var i = loop.Start + 1; i <= loop.End; i++)
-        {
-            foreach (var target in GetSuccessors(func.Blocks[i]))
-            {
-                if (ReferenceEquals(target, header) || bodyBlocks.Contains(target))
-                    continue;
-
-                if (!ReferenceEquals(target, exitBlock))
-                    return false;
-            }
-        }
-
-        var loopSyms = new SymbolTable(syms);
-        var bodyNodes = new List<Node>();
-        AddTranslatedInstructions(bodyNodes, loopSyms, header.Instructions);
-
-        var allowed = new HashSet<BasicBlock>();
-        for (var i = loop.Start + 1; i < loop.End; i++)
-            allowed.Add(func.Blocks[i]);
-
-        var branchNodes = new List<Node>();
-        if (!TryEmitStructuredPath(
-                loopSyms,
-                func,
-                bodyEntry,
-                latch,
-                exitBlock,
-                allowed,
-                new HashSet<BasicBlock>(),
-                branchNodes,
-                loopsByStart))
-            return false;
-
-        Node condition = Translate(loopSyms, headerBranch.Cmp);
-        if (!bodyOnTrue)
-            condition = new LogicalNotNode(condition);
-
-        bodyNodes.Add(new IfStmtNode(
-            condition,
-            new BlockNode(loopSyms, branchNodes.ToImmutableArray()),
-            null));
-        AddTranslatedInstructions(bodyNodes, loopSyms, latch.Instructions);
-
-        statement = new WhileStmtNode(null, new BlockNode(loopSyms, bodyNodes.ToImmutableArray()));
-        return true;
-    }
-
-    private bool TryEmitStructuredPath(
-        SymbolTable syms,
-        IR.Function func,
-        BasicBlock current,
-        BasicBlock stop,
-        BasicBlock exitBlock,
-        HashSet<BasicBlock> allowed,
-        HashSet<BasicBlock> path,
-        List<Node> nodes,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart)
-    {
-        if (ReferenceEquals(current, stop))
-            return true;
-
-        if (!allowed.Contains(current) || !path.Add(current))
-            return false;
-
-        var blockIndex = func.Blocks.IndexOf(current);
-        if (blockIndex < 0 || loopsByStart.ContainsKey(blockIndex))
-        {
-            path.Remove(current);
-            return false;
-        }
-
-        var firstNode = nodes.Count;
-        AddTranslatedInstructions(nodes, syms, current.Instructions);
-
-        var success = current.Terminator.Item1 switch
-        {
-            Branch branch => TryEmitStructuredBranch(
-                syms,
-                func,
-                blockIndex,
-                branch,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart),
-            CBranch branch => TryEmitStructuredCBranch(
-                syms,
-                func,
-                blockIndex,
-                branch,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart),
-            _ => false,
-        };
-
-        if (!success)
-        {
-            nodes.RemoveRange(firstNode, nodes.Count - firstNode);
-            path.Remove(current);
-            return false;
-        }
-
-        path.Remove(current);
-        return true;
-    }
-
-    private bool TryEmitStructuredBranch(
-        SymbolTable syms,
-        IR.Function func,
-        int blockIndex,
-        Branch branch,
-        BasicBlock stop,
-        BasicBlock exitBlock,
-        HashSet<BasicBlock> allowed,
-        HashSet<BasicBlock> path,
-        List<Node> nodes,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart)
-    {
-        if (branch.BlockTarget is not { } target)
-            return false;
-
-        if (ReferenceEquals(target, stop))
-            return true;
-
-        if (ReferenceEquals(target, exitBlock))
-        {
-            nodes.Add(new BreakStmtNode());
-            return true;
-        }
-
-        if (!allowed.Contains(target)
-            || blockIndex + 1 >= func.Blocks.Count
-            || !ReferenceEquals(target, func.Blocks[blockIndex + 1]))
-            return false;
-
-        return TryEmitStructuredPath(
-            syms,
-            func,
-            target,
-            stop,
-            exitBlock,
-            allowed,
-            path,
-            nodes,
-            loopsByStart);
-    }
-
-    private bool TryEmitStructuredCBranch(
-        SymbolTable syms,
-        IR.Function func,
-        int blockIndex,
-        CBranch branch,
-        BasicBlock stop,
-        BasicBlock exitBlock,
-        HashSet<BasicBlock> allowed,
-        HashSet<BasicBlock> path,
-        List<Node> nodes,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart)
-    {
-        if (branch.TrueTarget is not { } trueTarget
-            || branch.FalseTarget is not { } falseTarget)
-            return false;
-
-        Node condition = Translate(syms, branch.Cmp);
-
-        var trueIsStop = ReferenceEquals(trueTarget, stop);
-        var falseIsStop = ReferenceEquals(falseTarget, stop);
-        var trueIsExit = ReferenceEquals(trueTarget, exitBlock);
-        var falseIsExit = ReferenceEquals(falseTarget, exitBlock);
-
-        if (trueIsStop && falseIsExit)
-        {
-            nodes.Add(new IfStmtNode(
-                new LogicalNotNode(condition),
-                new BreakStmtNode(),
-                null));
-            return true;
-        }
-
-        if (trueIsExit && falseIsStop)
-        {
-            nodes.Add(new IfStmtNode(
-                condition,
-                new BreakStmtNode(),
-                null));
-            return true;
-        }
-
-        if (trueIsStop)
-        {
-            return EmitConditionalPath(
-                syms,
-                func,
-                new LogicalNotNode(condition),
-                falseTarget,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart);
-        }
-
-        if (falseIsStop)
-        {
-            return EmitConditionalPath(
-                syms,
-                func,
-                condition,
-                trueTarget,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart);
-        }
-
-        if (trueIsExit)
-        {
-            nodes.Add(new IfStmtNode(
-                condition,
-                new BreakStmtNode(),
-                null));
-            return TryEmitStructuredPath(
-                syms,
-                func,
-                falseTarget,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart);
-        }
-
-        if (falseIsExit)
-        {
-            nodes.Add(new IfStmtNode(
-                new LogicalNotNode(condition),
-                new BreakStmtNode(),
-                null));
-            return TryEmitStructuredPath(
-                syms,
-                func,
-                trueTarget,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                nodes,
-                loopsByStart);
-        }
-
-        // When the other edge falls through, emit the short path as if-then.
-        if (blockIndex + 1 < func.Blocks.Count
-            && ReferenceEquals(falseTarget, func.Blocks[blockIndex + 1])
-            && allowed.Contains(trueTarget))
-        {
-            return EmitConditionalPath(
-                    syms,
-                    func,
-                    new LogicalNotNode(condition),
-                    falseTarget,
-                    trueTarget,
-                    exitBlock,
-                    allowed,
-                    path,
-                    nodes,
-                    loopsByStart)
-                && TryEmitStructuredPath(
-                    syms,
-                    func,
-                    trueTarget,
-                    stop,
-                    exitBlock,
-                    allowed,
-                    path,
-                    nodes,
-                    loopsByStart);
-        }
-
-        if (blockIndex + 1 < func.Blocks.Count
-            && ReferenceEquals(trueTarget, func.Blocks[blockIndex + 1])
-            && allowed.Contains(falseTarget))
-        {
-            return EmitConditionalPath(
-                    syms,
-                    func,
-                    condition,
-                    trueTarget,
-                    falseTarget,
-                    exitBlock,
-                    allowed,
-                    path,
-                    nodes,
-                    loopsByStart)
-                && TryEmitStructuredPath(
-                    syms,
-                    func,
-                    falseTarget,
-                    stop,
-                    exitBlock,
-                    allowed,
-                    path,
-                    nodes,
-                    loopsByStart);
-        }
-
-        return false;
-    }
-
-    private bool EmitConditionalPath(
-        SymbolTable syms,
-        IR.Function func,
-        Node condition,
-        BasicBlock target,
-        BasicBlock stop,
-        BasicBlock exitBlock,
-        HashSet<BasicBlock> allowed,
-        HashSet<BasicBlock> path,
-        List<Node> nodes,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart)
-    {
-        var branchNodes = new List<Node>();
-        if (!TryEmitStructuredPath(
-                syms,
-                func,
-                target,
-                stop,
-                exitBlock,
-                allowed,
-                path,
-                branchNodes,
-                loopsByStart))
-            return false;
-
-        nodes.Add(new IfStmtNode(
-            condition,
-            new BlockNode(syms, branchNodes.ToImmutableArray()),
-            null));
-        return true;
-    }
 
     private void AddTranslatedInstructions(
         List<Node> nodes,
@@ -1108,47 +548,6 @@ internal sealed partial class AstFunctionEmitter(AstControlFlowAnalysis controlF
                 nodes.Add(translated);
             }
         }
-    }
-
-    private void EmitBlock(
-        SymbolTable syms,
-        IR.Function func,
-        int blockIndex,
-        int rangeEnd,
-        IReadOnlyDictionary<int, AstLoopRegion> loopsByStart,
-        List<Node> nodes,
-        IReadOnlySet<BasicBlock> enclosingHeaders,
-        BasicBlock? implicitBackEdge)
-    {
-        var block = func.Blocks[blockIndex];
-        if (_inlinedLoopExits.Contains(block))
-            return;
-
-        nodes.Add(CreateLabel(syms, block));
-        AddTranslatedInstructions(nodes, syms, block.Instructions);
-
-        // The latch falls through to the re-emitted header.
-        if (ReferenceEquals(block, implicitBackEdge))
-            return;
-
-        if (block.Terminator.Item1 is Branch { BlockTarget: { } target })
-        {
-            // Only a branch to the next block in this range is a fall-through.
-            var isFallThrough = blockIndex + 1 <= rangeEnd
-                && ReferenceEquals(target, func.Blocks[blockIndex + 1]);
-
-            // A preheader can fall through into the while.
-            var entersLoopByFallthrough = !isFallThrough
-                && blockIndex + 1 <= rangeEnd
-                && loopsByStart.TryGetValue(blockIndex + 1, out var nextLoop)
-                && ReferenceEquals(nextLoop.Header, target);
-
-            // Jumps to an enclosing loop header stay explicit.
-            if ((isFallThrough || entersLoopByFallthrough) && !enclosingHeaders.Contains(target))
-                return;
-        }
-
-        nodes.Add(Translate(syms, block.Terminator.Item1));
     }
 
     private static void AddUnboundValueDeclarations(SymbolTable syms, IR.Function func, List<Node> nodes)

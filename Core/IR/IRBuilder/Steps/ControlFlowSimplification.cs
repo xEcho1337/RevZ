@@ -30,7 +30,10 @@ public static class ControlFlowSimplification
                 ? branch.TrueTarget
                 : branch.FalseTarget;
 
-            if (target == null)
+            foreach (var operand in branch.Operands)
+                operand.UsedBy.Remove(branch);
+
+            if (condition.Immediate == 0 && target == null)
             {
                 block.Terminator = (new Unreachable(), block.Terminator.Item2);
                 changed = true;
@@ -42,12 +45,11 @@ public static class ControlFlowSimplification
                 : new TargetAbsolute(new Const(
                     false,
                     branch.Target.Value.Type.Size,
-                    unchecked((long)target.EntryAddress)));
+                    unchecked((long)target!.EntryAddress)));
 
-            block.Terminator = (
-                new Branch(branchTarget, target),
-                block.Terminator.Item2
-            );
+            var jump = new Branch(branchTarget, target);
+            branchTarget.Value.UsedBy.Add(jump);
+            block.Terminator = (jump, block.Terminator.Item2);
             changed = true;
         }
 

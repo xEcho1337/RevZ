@@ -1,40 +1,52 @@
 using System;
-using System.Linq;
 
 namespace RevZ.Core.AST.ASTBuilder.Steps;
 
 internal static class AstNodeAnalysis
 {
     public static int CountReferences(Node node, Symbol symbol)
-        => node switch
+    {
+        var count = 0;
+        VisitIdentifiers(node, referenced =>
         {
-            null => 0,
-            IdentifierNode identifier when ReferenceEquals(identifier.Symbol, symbol) => 1,
-            IdentifierNode => 0,
-            ConditionalExpressionNode conditional => CountReferences(conditional.Condition, symbol)
-                + CountReferences(conditional.True, symbol) + CountReferences(conditional.False, symbol),
-            CastNode cast => CountReferences(cast.Value, symbol),
-            BlockNode block => block.Nodes.Sum(child => CountReferences(child, symbol)),
-            ConditionNode condition => CountReferences(condition.Lhs, symbol)
-                + CountReferences(condition.Rhs, symbol),
-            BinaryOperationNode operation => CountReferences(operation.Lhs, symbol)
-                + CountReferences(operation.Rhs, symbol),
-            VarDeclNode declaration => CountReferences(declaration.Value, symbol),
-            AssignNode assignment => CountReferences(assignment.Lhs, symbol)
-                + CountReferences(assignment.Rhs, symbol),
-            IfStmtNode statement => CountReferences(statement.Condition, symbol)
-                + CountReferences(statement.True, symbol)
-                + CountReferences(statement.False!, symbol),
-            WhileStmtNode loop => CountReferences(loop.Body, symbol)
-                + (loop.Condition == null ? 0 : CountReferences(loop.Condition, symbol)),
-            LogicalNotNode logicalNot => CountReferences(logicalNot.Value, symbol),
-            CallFunctionNode call => call.Arguments.Sum(argument => CountReferences(argument, symbol))
-                + (call.Node == null ? 0 : CountReferences(call.Node, symbol)),
-            ReturnNode @return => @return.Value == null ? 0 : CountReferences(@return.Value, symbol),
-            GotoNode @goto => CountReferences(@goto.Node, symbol),
-            MemAddressNode address => CountReferences(address.Value, symbol),
-            SegmentMemoryNode memory => CountReferences(memory.Address, symbol),
-            StackSlotNode slot => CountReferences(slot.Address, symbol),
-            _ => 0,
-        };
+            if (ReferenceEquals(referenced, symbol))
+                count++;
+        });
+        return count;
+    }
+
+    public static void VisitIdentifiers(Node? node, Action<Symbol> visit)
+    {
+        switch (node)
+        {
+            case IdentifierNode identifier: visit(identifier.Symbol); break;
+            case ConditionalExpressionNode choice: Walk(choice.Condition); Walk(choice.True); Walk(choice.False); break;
+            case CastNode cast: Walk(cast.Value); break;
+            case BlockNode block:
+                foreach (var child in block.Nodes)
+                    Walk(child);
+                break;
+            case ConditionNode condition: Walk(condition.Lhs); Walk(condition.Rhs); break;
+            case BinaryOperationNode binary: Walk(binary.Lhs); Walk(binary.Rhs); break;
+            case VarDeclNode declaration: Walk(declaration.Value); break;
+            case AssignNode assignment: Walk(assignment.Lhs); Walk(assignment.Rhs); break;
+            case IfStmtNode branch: Walk(branch.Condition); Walk(branch.True); Walk(branch.False); break;
+            case WhileStmtNode loop: Walk(loop.Condition); Walk(loop.Body); break;
+            case LogicalNotNode logical: Walk(logical.Value); break;
+            case CallFunctionNode call:
+                Walk(call.Node);
+                foreach (var argument in call.Arguments)
+                    Walk(argument);
+                break;
+            case ReturnNode ret: Walk(ret.Value); break;
+            case GotoNode jump: Walk(jump.Node); break;
+            case MemAddressNode address: Walk(address.Value); break;
+            case SegmentMemoryNode memory: Walk(memory.Address); break;
+            case StackSlotNode slot: Walk(slot.Address); break;
+        }
+
+        return;
+
+        void Walk(Node? child) => VisitIdentifiers(child, visit);
+    }
 }
