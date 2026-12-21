@@ -401,13 +401,6 @@
         <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
 
-    <Style Selector="Border.workspace-divider">
-        <Setter Property="Background" Value="{DynamicResource BorderSubtle}"/>
-        <Setter Property="Width" Value="1"/>
-        <Setter Property="HorizontalAlignment" Value="Center"/>
-        <Setter Property="IsHitTestVisible" Value="False"/>
-    </Style>
-
     <Style Selector="Grid.workspace-content.isolated">
         <Setter Property="Margin" Value="5"/>
     </Style>
@@ -490,16 +483,34 @@
     </Style>
 
     <Style Selector="GridSplitter.sidebar-section-splitter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
+    <Style Selector="GridSplitter.sidebar-section-splitter[ResizeDirection=Rows]">
         <Setter Property="Height" Value="5"/>
         <Setter Property="MinHeight" Value="5"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="SizeNorthSouth"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}">
                     <Border Name="Divider" Height="1" VerticalAlignment="Center"
+                            Background="{DynamicResource BorderSubtle}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="GridSplitter.sidebar-section-splitter[ResizeDirection=Columns]">
+        <Setter Property="Width" Value="5"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="SizeWestEast"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}">
+                    <Border Name="Divider" Width="1" HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
                             Background="{DynamicResource BorderSubtle}"/>
                 </Border>
             </ControlTemplate>

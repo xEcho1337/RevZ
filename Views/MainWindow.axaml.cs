@@ -196,11 +196,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             foreach (var pane in _workspacePanes)
                 pane.SetIsolatedPanels(value);
 
-            if (WorkspacePanesGrid is not null)
-                foreach (var divider in WorkspacePanesGrid.Children.OfType<Border>()
-                             .Where(border => border.Classes.Contains("workspace-divider")))
-                    divider.IsVisible = !value;
-
             AgentPanel?.Classes.Set("isolated", value);
             ContentGrid?.Classes.Set("isolated", value);
             UpdateAgentPanelClip();
@@ -1030,6 +1025,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             WorkspacePanesGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(5)));
             var splitter = new GridSplitter
             {
+                Classes = { "sidebar-section-splitter" },
                 Width = 5,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                 Background = Brushes.Transparent,
@@ -1037,14 +1033,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             };
             Grid.SetColumn(splitter, index * 2 + 1);
             WorkspacePanesGrid.Children.Add(splitter);
-
-            var divider = new Border
-            {
-                Classes = { "workspace-divider" },
-                IsVisible = !IsolatedPanels
-            };
-            Grid.SetColumn(divider, index * 2 + 1);
-            WorkspacePanesGrid.Children.Add(divider);
         }
     }
 

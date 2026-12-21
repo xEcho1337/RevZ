@@ -91,9 +91,7 @@
                             Grid.Column="0"
                             IsVisible="{Binding IsSidebarOpen}"
                             ClipToBounds="True"
-                            Background="{DynamicResource Third}"
-                            BorderThickness="0,0,1,0"
-                            BorderBrush="{DynamicResource BorderSubtle}">
+                            Background="{DynamicResource Third}">
                         <Grid x:Name="SidebarSections">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -354,6 +352,7 @@
                     </Border>
                     <GridSplitter Grid.Column="0"
                                   Width="4"
+                                  Classes="sidebar-section-splitter"
                                   HorizontalAlignment="Right"
                                   Background="Transparent"
                                   ResizeDirection="Columns"
@@ -467,6 +466,7 @@
                             <!-- Splitter 2 -->
                             <GridSplitter Grid.Column="1"
                                           Width="4"
+                                          Classes="sidebar-section-splitter"
                                           HorizontalAlignment="Left"
                                           Background="Transparent"
                                           ResizeDirection="Columns"
