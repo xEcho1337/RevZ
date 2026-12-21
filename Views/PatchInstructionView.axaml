@@ -15,7 +15,7 @@
                            Foreground="{DynamicResource TextPrimary}"/>
                 <Button Grid.Row="0"
                         Grid.Column="1"
-                        Classes="small-button"
+                        Classes="small-button close-button"
                         Click="Cancel_Click"
                         AutomationProperties.Name="Close patch editor"
                         ToolTip.Tip="Close">

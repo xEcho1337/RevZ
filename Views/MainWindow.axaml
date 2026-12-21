@@ -420,7 +420,7 @@
                                              Width="16"
                                              Height="16"/>
                                     </Button>
-                                    <Button Classes="title-button"
+                                    <Button Classes="title-button close-button"
                                             Click="CloseWindow"
                                             ToolTip.Tip="Close"
                                             AutomationProperties.Name="Close">

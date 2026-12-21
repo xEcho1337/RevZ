@@ -379,7 +379,6 @@
 
     <Style Selector="Button.close-tab-button:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-        <Setter Property="Background" Value="{DynamicResource SurfaceCloseHover}"/>
     </Style>
 
     <Style Selector="Button.close-tab-button:pointerover Path">
@@ -688,9 +687,20 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
 
-    <Style Selector="Button.close-button:pointerover /template/ ContentPresenter,
-                   Button.close-button:pressed /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Danger}" />
+    <Style Selector="Button.close-button,
+                   Button.close-button:pointerover,
+                   Button.close-button:pressed,
+                   Button.close-tab-button:pressed">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Button.close-button /template/ ContentPresenter,
+                   Button.close-button:pointerover /template/ ContentPresenter,
+                   Button.close-button:pressed /template/ ContentPresenter,
+                   Button.close-tab-button /template/ ContentPresenter,
+                   Button.close-tab-button:pointerover /template/ ContentPresenter,
+                   Button.close-tab-button:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <Style Selector="TreeView">
