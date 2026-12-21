@@ -110,7 +110,8 @@
                                 <Grid ColumnDefinitions="*,Auto,Auto"
                                       ColumnSpacing="4">
                                     <TextBlock Text="RevZ"
-                                               FontSize="17"
+                                               FontSize="22"
+                                               FontWeight="Bold"
                                                VerticalAlignment="Center"
                                                Margin="8,4,0,0"
                                                Foreground="{DynamicResource TextPrimary}"/>
@@ -394,7 +395,7 @@
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextPrimary}"
-                                           FontSize="12"
+                                           FontSize="13"
                                            Text="{Binding TitleBarText}"/>
 
                                 <StackPanel Grid.Column="2"
