@@ -103,7 +103,8 @@
                                Text="Revbro"/>
                     
                     <TextBlock TextAlignment="Center"
-                               HorizontalAlignment="Center">
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap">
                         <Run Text="Your" />
                         <Run Text="AI"
                              TextDecorations="Strikethrough"/>
