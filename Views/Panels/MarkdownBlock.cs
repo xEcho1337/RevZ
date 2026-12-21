@@ -2,12 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RevZ.Theme;
+using SvgControl = Avalonia.Svg.Skia.Svg;
 
 namespace RevZ.Views.Panels;
 
@@ -15,9 +20,9 @@ namespace RevZ.Views.Panels;
 public sealed class MarkdownBlock : UserControl
 {
     private static readonly FontFamily NormalFont =
-        new("avares://RevZ/Assets/Fonts/Normal/GoogleSans-Regular.ttf#Google Sans");
+        new("avares://RevZ/Assets/Fonts/Normal#Google Sans");
     private static readonly FontFamily CodeFont =
-        new("avares://RevZ/Assets/Fonts/Code/JetBrainsMono-Regular.ttf#JetBrains Mono");
+        new("avares://RevZ/Assets/Fonts/Code#JetBrains Mono");
 
     public static readonly StyledProperty<string?> TextProperty =
         AvaloniaProperty.Register<MarkdownBlock, string?>(nameof(Text));
@@ -49,26 +54,48 @@ public sealed class MarkdownBlock : UserControl
     {
         _content.Children.Clear();
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
-        var inCodeBlock = false;
 
         for (var index = 0; index < lines.Length; index++)
         {
-            if (!inCodeBlock && TryReadTable(lines, index, out var tableEnd, out var table))
+            var line = lines[index];
+            var fence = Regex.Match(line, @"^\s*(`{3,}|~{3,})(.*)$");
+            if (fence.Success)
+            {
+                var delimiter = fence.Groups[1].Value;
+                var info = fence.Groups[2].Value.Trim();
+                var language = info.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                var codeLines = new List<string>();
+                for (index++; index < lines.Length; index++)
+                {
+                    var closing = lines[index].Trim();
+                    if (closing.Length >= delimiter.Length && closing.All(character => character == delimiter[0]))
+                        break;
+
+                    codeLines.Add(lines[index]);
+                }
+
+                AddCodeBlock(string.Join('\n', codeLines), language);
+                continue;
+            }
+
+            if (TryReadTable(lines, index, out var tableEnd, out var table))
             {
                 AddTable(table);
                 index = tableEnd - 1;
                 continue;
             }
 
-            var line = lines[index];
-            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            if (Regex.IsMatch(line, @"^ {0,3}(?:-[ \t]*){3,}$"))
             {
-                inCodeBlock = !inCodeBlock;
-                continue;
-            }
-            if (inCodeBlock)
-            {
-                AddCodeLine(line);
+                _content.Children.Add(new Border
+                {
+                    Classes = { "markdown-rule" },
+                    Height = 1,
+                    Margin = new Thickness(0, 8),
+                    Background = UiBrushes.Get("BorderSubtle"),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsHitTestVisible = false
+                });
                 continue;
             }
 
@@ -110,12 +137,101 @@ public sealed class MarkdownBlock : UserControl
         _content.Children.Add(block);
     }
 
-    private void AddCodeLine(string text)
+    private void AddCodeBlock(string text, string? language)
     {
-        var block = CreateTextBlock(14, CodeFont);
+        var block = CreateTextBlock(12, CodeFont);
+        block.Classes.Add("markdown-code-text");
+        block.TextWrapping = TextWrapping.NoWrap;
+        block.MinHeight = 18;
         AddCodeRuns(block, text);
-        _content.Children.Add(block);
+        var content = new StackPanel();
+        if (!string.IsNullOrEmpty(language))
+        {
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            header.Children.Add(new TextBlock
+            {
+                Text = language,
+                FontFamily = NormalFont,
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = UiBrushes.Get("TextSecondary"),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var copy = new Button
+            {
+                Classes = { "copy-button" },
+                VerticalAlignment = VerticalAlignment.Center,
+                Content = new Panel
+                {
+                    Children =
+                    {
+                        CreateCopyIcon("copy.svg", "icon-copy"),
+                        CreateCopyIcon("checkmark.svg", "icon-check")
+                    }
+                }
+            };
+            ToolTip.SetTip(copy, "Copy code");
+            AutomationProperties.SetName(copy, "Copy code");
+            copy.Click += async (_, e) =>
+            {
+                var clipboard = TopLevel.GetTopLevel(copy)?.Clipboard;
+                if (clipboard == null || copy.Classes.Contains("copied"))
+                    return;
+
+                try
+                {
+                    await clipboard.SetTextAsync(text);
+                }
+                catch
+                {
+                    return;
+                }
+
+                e.Handled = true;
+                copy.Classes.Add("copied");
+                await Task.Delay(1000);
+                copy.Classes.Remove("copied");
+            };
+            Grid.SetColumn(copy, 1);
+            header.Children.Add(copy);
+            content.Children.Add(new Border
+            {
+                Background = UiBrushes.Get("SurfaceHover"),
+                BorderBrush = UiBrushes.Get("BorderSubtle"),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(12, 4),
+                Child = header
+            });
+        }
+
+        content.Children.Add(new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new Border { Padding = new Thickness(12, 10), Child = block }
+        });
+        _content.Children.Add(new Border
+        {
+            Classes = { "markdown-code-block" },
+            Background = UiBrushes.Get("SurfaceElevated"),
+            BorderBrush = UiBrushes.Get("BorderSubtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            ClipToBounds = true,
+            Margin = new Thickness(0, 6),
+            Child = content
+        });
     }
+
+    private static Viewbox CreateCopyIcon(string fileName, string className)
+        => new()
+        {
+            Classes = { className },
+            Width = 14,
+            Height = 14,
+            Stretch = Stretch.Uniform,
+            Child = new SvgControl(new Uri("avares://RevZ/")) { Path = $"/Assets/Icons/new/{fileName}" }
+        };
 
     private static void AddCodeRun(SelectableTextBlock block, string text, string color)
     {
@@ -125,9 +241,9 @@ public sealed class MarkdownBlock : UserControl
 
     private void AddCodeRuns(SelectableTextBlock block, string text)
     {
-        var theme = ThemeManager.UiTheme;
+        var theme = ThemeManager.SyntaxTheme;
         const string tokenPattern =
-            @"//.*|/\*.*?\*/|""(?:\\.|[^""])*""|'(?:\\.|[^'])*'|\b(?:return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof|class|namespace|using|public|private|protected|static|const|new|var|void|int|char|short|long|float|double|bool|true|false|null)\b|\b(?:0x[0-9a-fA-F]+|\d+)\b|\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()";
+            @"//[^\n]*|/\*[\s\S]*?\*/|""(?:\\.|[^""])*""|'(?:\\.|[^'])*'|\b(?:return|if|else|for|while|do|goto|switch|case|default|break|continue|struct|enum|typedef|sizeof|class|namespace|using|public|private|protected|static|const|new|var|void|int|char|short|long|float|double|bool|true|false|null)\b|\b(?:0x[0-9a-fA-F]+|\d+)\b|\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()";
         var cursor = 0;
         foreach (Match match in Regex.Matches(text, tokenPattern))
         {
@@ -146,18 +262,81 @@ public sealed class MarkdownBlock : UserControl
         AddCodeRun(block, text[cursor..], theme.Default);
     }
 
-    private void AddInlineRuns(SelectableTextBlock block, string text, bool heading, double size)
+    private void AddInlineRuns(SelectableTextBlock block, string text, bool heading, double size, bool bold = false)
     {
-        var matches = Regex.Matches(text, @"(\*\*|`)(.+?)(\1)");
+        var plainStart = 0;
         var cursor = 0;
-        foreach (Match match in matches)
+        while (cursor < text.Length)
         {
-            AddRun(block, text[cursor..match.Index], heading, size, false);
-            var marker = match.Groups[1].Value;
-            AddRun(block, match.Groups[2].Value, heading, size, marker == "**", marker == "`");
-            cursor = match.Index + match.Length;
+            if (text[cursor] == '`')
+            {
+                var length = BacktickCount(text, cursor);
+                var end = FindCodeEnd(text, cursor + length, length);
+                if (end >= 0)
+                {
+                    AddRun(block, text[plainStart..cursor], heading, size, bold);
+                    AddRun(block, text[(cursor + length)..end], heading, size, bold, code: true);
+                    cursor = end + length;
+                    plainStart = cursor;
+                    continue;
+                }
+
+                cursor += length;
+                continue;
+            }
+
+            if (!bold && text.AsSpan(cursor).StartsWith("**", StringComparison.Ordinal))
+            {
+                var end = FindBoldEnd(text, cursor + 2);
+                if (end >= 0)
+                {
+                    AddRun(block, text[plainStart..cursor], heading, size, false);
+                    AddInlineRuns(block, text[(cursor + 2)..end], heading, size, bold: true);
+                    cursor = end + 2;
+                    plainStart = cursor;
+                    continue;
+                }
+            }
+
+            cursor++;
         }
-        AddRun(block, text[cursor..], heading, size, false);
+        AddRun(block, text[plainStart..], heading, size, bold);
+    }
+
+    private static int BacktickCount(string text, int start)
+    {
+        var end = start + 1;
+        while (end < text.Length && text[end] == '`')
+            end++;
+        return end - start;
+    }
+
+    private static int FindCodeEnd(string text, int start, int length)
+    {
+        for (var index = text.IndexOf('`', start); index >= 0; index = text.IndexOf('`', index))
+        {
+            var count = BacktickCount(text, index);
+            if (count == length)
+                return index;
+            index += count;
+        }
+        return -1;
+    }
+
+    private static int FindBoldEnd(string text, int start)
+    {
+        for (var index = start; index < text.Length - 1; index++)
+        {
+            if (text[index] == '`')
+            {
+                var count = BacktickCount(text, index);
+                var end = FindCodeEnd(text, index + count, count);
+                index = end >= 0 ? end + count - 1 : index + count - 1;
+            }
+            else if (text[index] == '*' && text[index + 1] == '*')
+                return index;
+        }
+        return -1;
     }
 
     private static void AddRun(SelectableTextBlock block, string text, bool heading, double size, bool bold, bool code = false)
@@ -200,7 +379,7 @@ public sealed class MarkdownBlock : UserControl
                     Padding = new Thickness(10, 7)
                 };
                 var text = CreateTextBlock(13, NormalFont, isHeader ? FontWeight.SemiBold : FontWeight.Normal);
-                text.Text = CleanTableCell(table.Rows[row][column]);
+                AddInlineRuns(text, table.Rows[row][column], isHeader, 13);
                 text.TextAlignment = table.Alignments[column] switch
                 {
                     TableAlignment.Center => TextAlignment.Center,
@@ -224,8 +403,6 @@ public sealed class MarkdownBlock : UserControl
             Child = grid
         });
     }
-
-    private static string CleanTableCell(string value) => Regex.Replace(value, @"(\*\*|`)", string.Empty).Trim();
 
     private static bool TryReadTable(string[] lines, int start, out int end, out MarkdownTable table)
     {

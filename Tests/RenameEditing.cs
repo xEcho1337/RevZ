@@ -37,7 +37,8 @@ internal static class RenameEditing
                 }
         });
 
-        AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+        AppBuilder.Configure<App>().UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
         foreach (var keyboard in new[] { false, true })
             foreach (var reattach in new[] { false, true })
             {
