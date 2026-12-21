@@ -21,7 +21,7 @@
                 BorderBrush="{DynamicResource TabBorder}"
                 BorderThickness="0,0,0,1"
                 Background="{DynamicResource Third}">
-            <Grid ColumnDefinitions="*,Auto,Auto"
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                   Height="34"
                   VerticalAlignment="Center"
                   Margin="0,0,5,0">
@@ -80,6 +80,16 @@
                         Click="ShowChatList">
                     <Viewbox Width="16" Height="16" Stretch="Uniform">
                         <Svg Path="/Assets/Icons/new/layers.svg"/>
+                    </Viewbox>
+                </Button>
+                <Button x:Name="CloseAgentPanelButton"
+                        Grid.Column="3"
+                        Classes="small-button close-button"
+                        ToolTip.Tip="Hide agent panel"
+                        AutomationProperties.Name="Hide agent panel"
+                        Click="ClosePanel">
+                    <Viewbox Width="16" Height="16" Stretch="Uniform">
+                        <Svg Path="/Assets/Icons/new/cancel.svg"/>
                     </Viewbox>
                 </Button>
             </Grid>

@@ -464,7 +464,8 @@
                                     IsVisible="{Binding IsAgentOpen}">
                                 <Grid x:Name="AgentPanelContent"
                                       SizeChanged="AgentPanelContent_OnSizeChanged">
-                                    <panels:AgentChatView DataContext="{Binding ChatViewModel}"/>
+                                    <panels:AgentChatView DataContext="{Binding ChatViewModel}"
+                                                          CloseRequested="CloseAgentPanel"/>
                                 </Grid>
                             </Border>
 

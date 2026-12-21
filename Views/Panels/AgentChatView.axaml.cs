@@ -23,6 +23,8 @@ public partial class AgentChatView : UserControl
     private double _loadingPhase;
     private DateTime _lastEscapeAt;
 
+    public event EventHandler? CloseRequested;
+
     public AgentChatView()
     {
         InitializeComponent();
@@ -157,6 +159,12 @@ public partial class AgentChatView : UserControl
     }
 
     private void CreateChat(object? sender, RoutedEventArgs e) => OpenNewChat();
+
+    private void ClosePanel(object? sender, RoutedEventArgs e)
+    {
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+        e.Handled = true;
+    }
     
     private void ScrollToCurrentTab()
     {

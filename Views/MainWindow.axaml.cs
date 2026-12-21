@@ -941,6 +941,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         IsAgentOpen = !IsAgentOpen;
     }
 
+    private void CloseAgentPanel(object? sender, EventArgs e) => IsAgentOpen = false;
+
     private void AgentPanelContent_OnSizeChanged(object? sender, SizeChangedEventArgs e)
         => UpdateAgentPanelClip();
 
