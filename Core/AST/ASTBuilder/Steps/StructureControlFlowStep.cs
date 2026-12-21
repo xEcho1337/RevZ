@@ -37,7 +37,7 @@ public sealed class StructureControlFlowStep : IAstStep
                 },
                 WhileStmtNode loop => loop with
                 {
-                    Body = StructureBlock(loop.Body, symbols, references, true),
+                    Body = (BlockNode)TrimLoopTail(StructureBlock(loop.Body, symbols, references, true), loop.Body.SymbolTable),
                 },
                 _ => nodes[index],
             };
@@ -66,6 +66,34 @@ public sealed class StructureControlFlowStep : IAstStep
 
         SimplifyTerminalIfs(nodes);
         return new BlockNode(blockNode.SymbolTable, nodes.ToImmutableArray());
+    }
+
+    private static Node TrimLoopTail(Node node, SymbolTable symbols)
+    {
+        switch (node)
+        {
+            case ContinueStmtNode:
+                return new BlockNode(symbols, []);
+            case BlockNode { Nodes.Length: > 0 } block:
+                var tail = TrimLoopTail(block.Nodes[^1], block.SymbolTable);
+                if (tail is BlockNode { Nodes.Length: 0 })
+                    return TrimLoopTail(block with { Nodes = block.Nodes[..^1] }, block.SymbolTable);
+
+                return block with { Nodes = block.Nodes.SetItem(block.Nodes.Length - 1, tail) };
+            case IfStmtNode statement:
+                var trueBranch = TrimLoopTail(statement.True, symbols);
+                var falseBranch = statement.False == null ? null : TrimLoopTail(statement.False, symbols);
+                if (falseBranch is BlockNode { Nodes.Length: 0 })
+                    falseBranch = null;
+
+                if (trueBranch is BlockNode { Nodes.Length: 0 } && falseBranch != null)
+                    return new IfStmtNode(new LogicalNotNode(statement.Condition), falseBranch, null);
+
+                return statement with { True = trueBranch, False = falseBranch };
+            default:
+                // A nested loop handles its own continues during structuring.
+                return node;
+        }
     }
 
     private static void SimplifyTerminalIfs(List<Node> nodes)

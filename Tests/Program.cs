@@ -123,6 +123,51 @@ Test("Inlining preserves implicit incoming edges", () =>
     Equivalent(body, Apply(body, new InlineUniqueGotoTargetsStep()));
 });
 
+Test("Loop tail continue disappears while an early continue still skips the tail", () =>
+{
+    var counter = new IdentifierNode(new Symbol(SymbolKind.Variable, "counter", new IntType(false, 8)));
+    var body = Block(new VarDeclNode(counter.Symbol, false, new NumberLiteral(3)),
+        new WhileStmtNode(new ConditionNode(Comparison.Operand.Greater, counter, new NumberLiteral(0)),
+            Block(new AssignNode(counter, new BinaryOperationNode(BinaryOperation.Operator.Sub, counter, new NumberLiteral(1))),
+                new IfStmtNode(condition, new ContinueStmtNode(), null), Call("tail"), new ContinueStmtNode())),
+        new ReturnNode(counter));
+    var after = Apply(body, new StructureControlFlowStep());
+    Equivalent(body, after);
+    var source = new SourceCodeBuilder().Build(after);
+    Assert(source.Split("continue;").Length == 2, "Only the early continue should remain.");
+});
+
+Test("Continue at the end of both final branches is implicit", () =>
+{
+    var counter = new IdentifierNode(new Symbol(SymbolKind.Variable, "counter", new IntType(false, 8)));
+    var body = Block(new VarDeclNode(counter.Symbol, false, new NumberLiteral(3)),
+        new WhileStmtNode(new ConditionNode(Comparison.Operand.Greater, counter, new NumberLiteral(0)),
+            Block(new AssignNode(counter, new BinaryOperationNode(BinaryOperation.Operator.Sub, counter, new NumberLiteral(1))),
+                new IfStmtNode(condition, Block(Call("first"), new ContinueStmtNode()),
+                    Block(Call("second"), new ContinueStmtNode())))), new ReturnNode(counter));
+    var after = Apply(body, new StructureControlFlowStep());
+    Equivalent(body, after);
+    Assert(!new SourceCodeBuilder().Build(after).Contains("continue;"), "The final branch retained an implicit continue.");
+});
+
+Test("An inner loop's continue remains when it skips work in that loop", () =>
+{
+    var outer = new IdentifierNode(new Symbol(SymbolKind.Variable, "outer", new IntType(false, 8)));
+    var inner = new IdentifierNode(new Symbol(SymbolKind.Variable, "inner", new IntType(false, 8)));
+    var body = Block(new VarDeclNode(outer.Symbol, false, new NumberLiteral(2)),
+        new VarDeclNode(inner.Symbol, false, new NumberLiteral(0)),
+        new WhileStmtNode(new ConditionNode(Comparison.Operand.Greater, outer, new NumberLiteral(0)),
+            Block(new AssignNode(outer, new BinaryOperationNode(BinaryOperation.Operator.Sub, outer, new NumberLiteral(1))),
+                new AssignNode(inner, new NumberLiteral(2)),
+                new WhileStmtNode(new ConditionNode(Comparison.Operand.Greater, inner, new NumberLiteral(0)),
+                    Block(new AssignNode(inner, new BinaryOperationNode(BinaryOperation.Operator.Sub, inner, new NumberLiteral(1))),
+                        new IfStmtNode(condition, new ContinueStmtNode(), null), Call("inner_tail"))),
+                Call("outer_tail"), new ContinueStmtNode())), new ReturnNode(outer));
+    var after = Apply(body, new StructureControlFlowStep());
+    Equivalent(body, after);
+    Assert(new SourceCodeBuilder().Build(after).Split("continue;").Length == 2, "A continue changed its enclosing loop.");
+});
+
 Test("Inlining preserves outgoing fallthrough", () =>
 {
     var alternate = Label("ALTERNATE");
