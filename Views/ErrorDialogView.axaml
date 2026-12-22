@@ -6,7 +6,7 @@
     <Grid RowDefinitions="Auto,*,Auto">
         <Border BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0,0,0,1"
-                Padding="18,10,10,10">
+                Padding="10,6,12,6">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Title}"
                            FontSize="13"
@@ -29,7 +29,7 @@
         <ScrollViewer Grid.Row="1"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
-            <Grid ColumnDefinitions="Auto,*" Margin="22,20">
+            <Grid ColumnDefinitions="Auto,*" Margin="20">
                 <Border Width="32" Height="32" CornerRadius="16"
                         Background="{DynamicResource DangerHover}"
                         VerticalAlignment="Top" Margin="0,0,14,0">
@@ -40,13 +40,15 @@
                 <SelectableTextBlock x:Name="MessageText" Grid.Column="1"
                                      Text="{Binding Message}" FontSize="14"
                                      TextWrapping="Wrap"
+                                     VerticalAlignment="Center"
                                      Foreground="{DynamicResource TextPrimary}"
                                      SelectionBrush="{DynamicResource SelectionAssistant}"/>
             </Grid>
         </ScrollViewer>
-        <Border Grid.Row="2" Padding="18,0,18,16">
+        <Border Grid.Row="2" Padding="12,0,12,12">
             <Button x:Name="OkButton" Content="OK" Classes="settings-action"
-                    MinWidth="82" HorizontalAlignment="Right"
+                    MinWidth="82" Height="32" FontSize="13"
+                    HorizontalAlignment="Right"
                     IsDefault="True" Click="Close_Click"/>
         </Border>
     </Grid>
