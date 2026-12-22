@@ -61,6 +61,15 @@ public partial class ChatSessionViewModel : ObservableObject
 
     public IReadOnlyList<string> ReasoningEffortOptions => Client.GetReasoningEfforts(SelectedModel);
 
+    private readonly List<string> _prompts = [
+        "Rename the variables...",
+        "Explain this function...",
+        "Rename the functions...",
+        "Find the main function...",
+        "Analyze this binary..."
+    ];
+    public string RandomText => _prompts[Random.Shared.Next(_prompts.Count)];
+
     [ObservableProperty]
     private string _selectedReasoningEffort = ReasoningEfforts.Default;
 

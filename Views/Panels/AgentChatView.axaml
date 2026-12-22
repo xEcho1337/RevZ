@@ -380,7 +380,7 @@
                          FocusAdorner="{x:Null}"
                          VerticalContentAlignment="Top"
                          TextWrapping="Wrap"
-                         PlaceholderText="What should Revbro do?"
+                         PlaceholderText="{Binding ViewModel.RandomText}"
                          VerticalAlignment="Stretch"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
