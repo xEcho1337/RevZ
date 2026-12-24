@@ -5,6 +5,10 @@
         xmlns:panels="using:RevZ.Views.Panels">
     <Styles.Resources>
         <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+        <Thickness x:Key="MenuFlyoutScrollerMargin">0</Thickness>
+        <Thickness x:Key="MenuFlyoutPresenterThemePadding">5</Thickness>
+        <Thickness x:Key="MenuIconPresenterMargin">0,0,8,0</Thickness>
+        <Thickness x:Key="MenuInputGestureTextMargin">20,0,0,0</Thickness>
     </Styles.Resources>
 
     <Style Selector="svg|Svg">
@@ -554,46 +558,120 @@
         <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu">
-        <Setter Property="MinWidth" Value="240"/>
-        <Setter Property="Background" Value="{DynamicResource Secondary}"/>
+    <Style Selector="ContextMenu">
+        <Style.Resources>
+            <CornerRadius x:Key="OverlayCornerRadius">9</CornerRadius>
+            <x:Double x:Key="MenuFlyoutSubItemPopupHorizontalOffset">0</x:Double>
+        </Style.Resources>
+        <Setter Property="MinWidth" Value="160"/>
+        <Setter Property="MaxWidth" Value="420"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceElevated}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="CornerRadius" Value="9"/>
         <Setter Property="Padding" Value="5"/>
+        <Setter Property="WindowManagerAddShadowHint" Value="True"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu MenuItem">
+    <Style Selector="ContextMenu :is(TextBlock)">
+        <Setter Property="LineHeight" Value="NaN"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource NormalFont}"/>
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="MinHeight" Value="30"/>
-        <Setter Property="Padding" Value="8,0"/>
-        <Setter Property="Margin" Value="2,1"/>
-        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Padding" Value="8,3"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Style Selector="ContextMenu MenuItem /template/ Border#PART_LayoutRoot">
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:selected /template/ Border#PART_LayoutRoot,
+                   ContextMenu MenuItem:pointerover /template/ Border#PART_LayoutRoot">
         <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
-        <Setter Property="CornerRadius" Value="5"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu MenuItem:pressed /template/ Border#PART_LayoutRoot">
+    <Style Selector="ContextMenu MenuItem:pressed /template/ Border#PART_LayoutRoot">
         <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
-        <Setter Property="CornerRadius" Value="5"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu MenuItem /template/ Border#PART_LayoutRoot">
-        <Setter Property="CornerRadius" Value="5"/>
-    </Style>
-
-    <Style Selector="ContextMenu.application-menu MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+    <Style Selector="ContextMenu MenuItem /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
 
-    <Style Selector="ContextMenu.application-menu MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+    <Style Selector="ContextMenu MenuItem:not(:empty) /template/ Path#PART_ChevronPath">
+        <Setter Property="Width" Value="5"/>
+        <Setter Property="Height" Value="9"/>
+        <Setter Property="Fill" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem /template/ ContentControl#PART_ToggleIconPresenter /template/ Viewbox">
+        <Setter Property="Width" Value="12"/>
+        <Setter Property="Height" Value="12"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:selected /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:selected /template/ Path#PART_ChevronPath,
+                   ContextMenu MenuItem:open /template/ Path#PART_ChevronPath">
+        <Setter Property="Fill" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter,
+                   ContextMenu MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Opacity" Value="0.55"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem:not(:empty) /template/ Popup#PART_Popup">
+        <Setter Property="CustomPopupPlacementCallback" Value="{x:Static controls:SubmenuPlacement.Callback}"/>
+        <Setter Property="Placement" Value="Custom"/>
+    </Style>
+
+    <Style Selector="ContextMenu MenuItem /template/ Popup#PART_Popup > Border">
+        <!-- Rows are inset by 5 px padding + 1 px border. Symmetric margins leave a
+             2 px surface gap in either opening direction, including native edge flips. -->
+        <Setter Property="Margin" Value="8,0"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceElevated}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Padding" Value="5"/>
+    </Style>
+
+    <Style Selector="ContextMenu Separator">
+        <Setter Property="Background" Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="Opacity" Value="0.7"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" Height="1"/>
+            </ControlTemplate>
+        </Setter>
     </Style>
 
     <Style Selector="Menu.fallback-menu">
