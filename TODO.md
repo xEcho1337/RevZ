@@ -14,7 +14,7 @@ The listed items are from most important to least important. The first items in 
 - [X] Make the theme change icon color
 - [ ] Improve the look of the symbols manager
 - [ ] Type analysis
-- [ ] Stack analysis
+- [X] Stack analysis
 - [ ] Stack view
 - [ ] Graph view
 - [ ] Sorting for function list
