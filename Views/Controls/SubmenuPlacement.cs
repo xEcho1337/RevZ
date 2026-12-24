@@ -14,6 +14,7 @@ public static class SubmenuPlacement
     private static void Place(CustomPopupPlacement placement)
     {
         var opensLeft = false;
+
         if (placement.Target is StyledElement { TemplatedParent: MenuItem item } &&
             item.FindLogicalAncestorOfType<MenuItem>() is { } parent)
         {

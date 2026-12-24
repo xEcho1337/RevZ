@@ -3,18 +3,32 @@
              xmlns:local="using:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.ModelSelector">
     <Grid>
-        <Button Name="SelectorButton" Classes="selector-button" Click="TogglePopup">
-            <StackPanel Orientation="Horizontal" Spacing="3">
-                <Border Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center">
-                    <Svg Name="SelectedModelIcon" Path="/Assets/Icons/new/sparkle.svg" Width="12" Height="12"/>
+        <Button Name="SelectorButton"
+                Classes="selector-button"
+                Click="TogglePopup">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="3">
+                <Border Width="16"
+                        Height="16"
+                        CornerRadius="4"
+                        VerticalAlignment="Center">
+                    <Svg Name="SelectedModelIcon"
+                         Path="/Assets/Icons/new/sparkle.svg"
+                         Width="12"
+                         Height="12"/>
                 </Border>
-                <TextBlock Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
+                <TextBlock Text="/"
+                           Foreground="{StaticResource TextPlaceholder}"
+                           VerticalAlignment="Center"/>
                 <TextBlock Name="SelectedModelText"
                            Text="Choose a model"
                            Cursor="Hand"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"/>
-                <Viewbox Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center">
+                <Viewbox Width="12"
+                         Height="12"
+                         Stretch="Uniform"
+                         VerticalAlignment="Center">
                     <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
                 </Viewbox>
             </StackPanel>
@@ -53,22 +67,39 @@
                              SelectionChanged="SelectModel">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="HorizontalContentAlignment"
+                                        Value="Stretch"/>
                             </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ModelOption">
-                                <Grid ColumnDefinitions="*,18" ColumnSpacing="10" VerticalAlignment="Center">
-                                    <Grid ColumnDefinitions="14,Auto,*" ColumnSpacing="3">
-                                        <Border Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center">
-                                            <Svg Path="{Binding IconPath}" Width="10" Height="10"/>
+                                <Grid ColumnDefinitions="*,18"
+                                      ColumnSpacing="10"
+                                      VerticalAlignment="Center">
+                                    <Grid ColumnDefinitions="14,Auto,*"
+                                          ColumnSpacing="3">
+                                        <Border Width="14"
+                                                Height="14"
+                                                CornerRadius="3"
+                                                VerticalAlignment="Center">
+                                            <Svg Path="{Binding IconPath}"
+                                                 Width="10"
+                                                 Height="10"/>
                                         </Border>
-                                        <TextBlock Grid.Column="1" Text="/" Foreground="{StaticResource TextPlaceholder}" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="/"
+                                                   Foreground="{StaticResource TextPlaceholder}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding DisplayText}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
                                     </Grid>
-                                    <Svg Grid.Column="1" Classes="model-checkmark"
+                                    <Svg Grid.Column="1"
+                                         Classes="model-checkmark"
                                          Path="/Assets/Icons/new/checkmark.svg"
-                                         Width="14" Height="14"
+                                         Width="14"
+                                         Height="14"
                                          IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
                                 </Grid>
                             </DataTemplate>

@@ -214,8 +214,10 @@ internal static class ReasoningSlider
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Pump();
+
             if (timer.Elapsed > TimeSpan.FromSeconds(2))
                 throw new InvalidOperationException("The reasoning slider animation did not reach its expected position.");
+
             Thread.Sleep(1);
         }
     }
@@ -238,7 +240,12 @@ internal static class ReasoningSlider
 
         public Shell()
         {
-            Window = new Window { Width = 500, Height = 400, Content = Selector };
+            Window = new Window
+            {
+                Width = 500,
+                Height = 400,
+                Content = Selector
+            };
             Window.Show();
             Open();
         }
@@ -257,22 +264,26 @@ internal static class ReasoningSlider
         }
 
         public void Down(double value) => Surface.MouseDown(Point(value), MouseButton.Left, RawInputModifiers.None);
+
         public void Move(double value)
         {
             Surface.MouseMove(Point(value), RawInputModifiers.LeftMouseButton);
             Pump();
         }
+
         public void Up(double value)
         {
             Surface.MouseUp(Point(value), MouseButton.Left, RawInputModifiers.None);
             Pump();
         }
+
         public void Key(Key key)
         {
             Surface.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
             Surface.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
             Pump();
         }
+
         public void Dispose() => Window.Close();
     }
 }

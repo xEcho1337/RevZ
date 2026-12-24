@@ -85,10 +85,23 @@ internal static class ModelPickerSelection
 
         public Shell()
         {
-            Selector = new ModelSelector { Width = 300, ItemsSource = Models };
+            Selector = new ModelSelector
+            {
+                Width = 300,
+                ItemsSource = Models
+            };
             Selector.Bind(OptionSelector.SelectedItemProperty,
-                new Binding(nameof(Selection.Value)) { Source = Selection, Mode = BindingMode.TwoWay });
-            Window = new Window { Width = 500, Height = 400, Content = Selector };
+                new Binding(nameof(Selection.Value))
+                {
+                    Source = Selection,
+                    Mode = BindingMode.TwoWay
+                });
+            Window = new Window
+            {
+                Width = 500,
+                Height = 400,
+                Content = Selector
+            };
             Window.Show();
             Open();
         }
@@ -120,8 +133,10 @@ internal static class ModelPickerSelection
         {
             var checks = List.GetVisualDescendants().OfType<Control>().Where(control =>
                 control.Classes.Contains("model-checkmark") && control.IsVisible).ToArray();
+
             if (checks.Length > 1)
                 throw new InvalidOperationException("More than one model has a checkmark.");
+
             return (checks.SingleOrDefault()?.DataContext as ModelOption)?.Value;
         }
 

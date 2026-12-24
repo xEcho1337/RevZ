@@ -89,7 +89,9 @@ public partial class ModelSelector : OptionSelector
         {
             if (change.Property != RangeBase.ValueProperty || _updatingReasoningEffort)
                 return;
+
             UpdateReasoningEffortLabel(NearestReasoningEffort());
+
             if (!_draggingReasoningEffort)
                 CommitReasoningEffort();
         };
@@ -98,6 +100,7 @@ public partial class ModelSelector : OptionSelector
             if (e.GetCurrentPoint(ReasoningEffortSlider).Properties.IsLeftButtonPressed)
             {
                 _draggingReasoningEffort = true;
+
                 if ((e.Source as Visual)?.FindAncestorOfType<Thumb>(includeSelf: true) is null)
                 {
                     _reasoningEffortTrackPress = e.GetPosition(ReasoningEffortSlider);
@@ -106,10 +109,12 @@ public partial class ModelSelector : OptionSelector
                 else
                 {
                     _reasoningEffortTrackPress = null;
+
                     // Interrupt a settling thumb at its visible position, without jumping to its target.
                     if (ReasoningEffortSlider.Classes.Contains("snapping")
                         && ReasoningEffortSlider.GetVisualDescendants().OfType<Track>().FirstOrDefault() is { } track)
                         ReasoningEffortSlider.SetCurrentValue(RangeBase.ValueProperty, track.Value);
+
                     ReasoningEffortSlider.Classes.Remove("snapping");
                 }
             }
@@ -141,36 +146,48 @@ public partial class ModelSelector : OptionSelector
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
         if (change.Property == PopupPlacementTargetProperty && ModelPopup is not null)
             ModelPopup.PlacementTarget = PopupPlacementTarget ?? SelectorButton;
+
         if (change.Property == PopupMinimumWidthProperty && ModelPopup is not null)
             UpdatePopupWidth();
+
         if (change.Property == ReasoningEffortOptionsProperty)
         {
             UpdateReasoningEffort();
             return;
         }
+
         if (change.Property == SelectedReasoningEffortProperty)
         {
             if (!_updatingReasoningEffort)
                 UpdateReasoningEffort();
+
             return;
         }
+
         if (change.Property == SelectedItemProperty && SelectedModelText is not null)
         {
             UpdateButtonText();
+
             if (ModelPopup?.IsOpen == true && !_isRefreshing)
                 SynchronizeModelSelection();
         }
+
         if (change.Property != ItemsSourceProperty)
             return;
 
         if (_itemsSubscription is not null)
             _itemsSubscription.CollectionChanged -= ItemsSourceChanged;
+
         _itemsSubscription = change.NewValue as INotifyCollectionChanged;
+
         if (_itemsSubscription is not null)
             _itemsSubscription.CollectionChanged += ItemsSourceChanged;
+
         UpdateButtonText();
+
         if (ModelPopup?.IsOpen == true)
             RefreshModels();
     }
@@ -179,8 +196,10 @@ public partial class ModelSelector : OptionSelector
     {
         if (ReasoningEffortSlider is null)
             return;
+
         var wasUpdating = _updatingReasoningEffort;
         _updatingReasoningEffort = true;
+
         try
         {
             ReasoningEffortSlider.Classes.Remove("snapping");
@@ -206,6 +225,7 @@ public partial class ModelSelector : OptionSelector
             ReasoningEffortLabel.Text = "Disabled";
             return;
         }
+
         ReasoningEffortLabel.Text = index < 0 || index >= ReasoningEffortOptions.Count ? "Default" : ReasoningEffortOptions[index] switch
         {
             "xhigh" => "Extra high",
@@ -217,6 +237,7 @@ public partial class ModelSelector : OptionSelector
     {
         if (!_draggingReasoningEffort)
             return;
+
         _draggingReasoningEffort = false;
         _reasoningEffortTrackPress = null;
         CommitReasoningEffort(animate: ModelPopup.IsOpen);
@@ -225,9 +246,12 @@ public partial class ModelSelector : OptionSelector
     private void CommitReasoningEffort(bool animate = false)
     {
         var index = NearestReasoningEffort();
+
         if (index < 0 || index >= ReasoningEffortOptions.Count)
             return;
+
         _updatingReasoningEffort = true;
+
         try
         {
             ReasoningEffortSlider.Classes.Set("snapping", animate);
@@ -246,6 +270,7 @@ public partial class ModelSelector : OptionSelector
         Dispatcher.UIThread.Post(() =>
         {
             UpdateButtonText();
+
             if (ModelPopup?.IsOpen == true)
                 RefreshModels();
         });
@@ -271,6 +296,7 @@ public partial class ModelSelector : OptionSelector
         UpdateButtonText();
         RefreshModels();
         ModelPopup.IsOpen = true;
+
         if (ModelPopup.IsOpen)
         {
             Dispatcher.UIThread.Post(() =>
@@ -284,6 +310,7 @@ public partial class ModelSelector : OptionSelector
     private void UpdateButtonText()
     {
         var selectedText = SelectedItem?.ToString();
+
         if (string.IsNullOrWhiteSpace(selectedText))
             selectedText = HasModels() ? "Choose a model" : "No models available";
 
@@ -303,6 +330,7 @@ public partial class ModelSelector : OptionSelector
         var models = GetModels();
         UpdatePopupWidth();
         _isRefreshing = true;
+
         try
         {
             ModelList.SelectedItem = null;
@@ -346,7 +374,9 @@ public partial class ModelSelector : OptionSelector
 
     private void SelectModel(object? sender, SelectionChangedEventArgs e)
     {
-        if (_isRefreshing) return;
+        if (_isRefreshing)
+            return;
+
         if (ModelList.SelectedItem is ModelOption option)
             SetCurrentValue(SelectedItemProperty, option.Value);
         else
@@ -359,6 +389,7 @@ public partial class ModelSelector : OptionSelector
     private void SynchronizeModelSelection()
     {
         _isRefreshing = true;
+
         try
         {
             ModelList.SelectedItem = CurrentModelOption();
