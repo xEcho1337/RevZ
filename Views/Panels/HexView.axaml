@@ -11,9 +11,6 @@
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
                     <TextBlock x:Name="FileLabel" Classes="hex-caption"
                                Text="Hex" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    <ToggleButton Grid.Column="1" x:Name="HeatmapButton" Classes="hex-option"
-                                  Content="Heatmap" Click="ToggleHeatmap"
-                                  ToolTip.Tip="Entropy heatmap - 256-byte blocks"/>
                     <ToggleButton Grid.Column="2" x:Name="InspectButton" Classes="hex-option"
                                   Content="Inspect" Click="ToggleInspector"
                                   ToolTip.Tip="Interpret bytes as integers and floating-point values"/>

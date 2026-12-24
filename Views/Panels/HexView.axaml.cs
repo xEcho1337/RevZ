@@ -88,9 +88,6 @@ public partial class HexView : UserControl
         }
     }
 
-    private void ToggleHeatmap(object? sender, RoutedEventArgs e)
-        => HexTable.Heatmap = HeatmapButton.IsChecked == true;
-
     private void ToggleInspector(object? sender, RoutedEventArgs e)
     {
         InspectorPanel.IsVisible = InspectButton.IsChecked == true;

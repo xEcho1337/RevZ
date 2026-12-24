@@ -16,9 +16,6 @@ namespace RevZ.Views.Panels;
 
 public partial class HexTableView : UserControl
 {
-    public static readonly StyledProperty<bool> HeatmapProperty =
-        AvaloniaProperty.Register<HexTableView, bool>(nameof(Heatmap));
-
     public static readonly StyledProperty<double> HexTextWidthProperty =
         AvaloniaProperty.Register<HexTableView, double>(nameof(HexTextWidth));
     public double HexTextWidth
@@ -40,11 +37,6 @@ public partial class HexTableView : UserControl
     public int Caret => _selection.Caret;
     public int FirstRow => (int)((_scrollViewer?.Offset.Y ?? 0) / RowHeight);
     private int PageRows => Math.Max(1, (int)(RowsList.Bounds.Height / RowHeight));
-    public bool Heatmap
-    {
-        get => GetValue(HeatmapProperty);
-        set => SetValue(HeatmapProperty, value);
-    }
 
     public HexTableView()
     {

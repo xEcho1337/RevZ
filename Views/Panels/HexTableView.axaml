@@ -46,9 +46,6 @@
                             <Grid ColumnDefinitions="80,Auto,16,Auto,16,112">
                                 <TextBlock Text="{Binding OffsetText}" Classes="hex-offset"/>
                                 <Grid Grid.Column="1" Width="{Binding $parent[panels:HexTableView].HexTextWidth}">
-                                    <Border Background="{DynamicResource Warning}" CornerRadius="3" Margin="0,2"
-                                            Opacity="{Binding EntropyOpacity}"
-                                            IsVisible="{Binding $parent[panels:HexTableView].Heatmap}"/>
                                     <Border Classes="hex-text-selection"/>
                                     <TextBlock Classes="hex-values" DataContextChanged="RowTextChanged" SizeChanged="RowTextSizeChanged"/>
                                 </Grid>
