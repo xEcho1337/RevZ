@@ -75,41 +75,43 @@ public sealed class AiClient
         return client;
     }
 
-    /// <summary>Discovers selectable models from all configured providers.</summary>
-    public async Task<IReadOnlyList<string>> FetchModelsAsync(CancellationToken cancellationToken = default)
+    /// <summary>Discovers models concurrently and reports each updated catalog as providers finish.</summary>
+    public async Task<IReadOnlyList<string>> FetchModelsAsync(
+        CancellationToken cancellationToken = default,
+        IProgress<IReadOnlyList<string>>? progress = null,
+        TimeSpan? providerTimeout = null)
     {
-        var models = new List<AiModel>();
-        foreach (var provider in _providers)
-        {
-            try
-            {
-                models.AddRange(await provider.DiscoverModelsAsync(cancellationToken));
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                // Discovery is best effort. A provider being offline or rejecting
-                // credentials must not prevent the selector from using models from
-                // the other configured providers.
-                Console.Error.WriteLine(
-                    $"Unable to discover models from {provider.Definition.Name}: {exception.Message}");
+        cancellationToken.ThrowIfCancellationRequested();
+        var timeout = providerTimeout ?? TimeSpan.FromSeconds(10);
+        if (timeout <= TimeSpan.Zero || timeout.TotalMilliseconds > uint.MaxValue - 1)
+            throw new ArgumentOutOfRangeException(nameof(providerTimeout), "The discovery timeout must be a positive, finite timer interval.");
 
-                if (!string.IsNullOrWhiteSpace(provider.Definition.DefaultModel))
-                    models.Add(CreateConfiguredModel(provider));
-            }
+        // Keep this request's providers and selected model stable if settings change during discovery.
+        var providers = _providers;
+        var selectedModel = Model;
+        var batches = new IReadOnlyList<AiModel>?[providers.Length];
+        var pending = providers.Select((provider, index) => DiscoverProviderModelsAsync(
+            provider, index, timeout, cancellationToken)).ToList();
+        while (pending.Count > 0)
+        {
+            var completed = await Task.WhenAny(pending).WaitAsync(cancellationToken).ConfigureAwait(false);
+            pending.Remove(completed);
+            var (index, discovered) = await completed.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            batches[index] = discovered;
+            progress?.Report(batches.SelectMany(batch => batch ?? []).Select(model => model.Value)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         }
 
+        var models = batches.SelectMany(batch => batch ?? []).ToList();
         // Keep a manually configured model selectable when every discovery request
         // failed during startup.
-        if (models.Count == 0 && !string.IsNullOrWhiteSpace(Model))
+        if (models.Count == 0 && !string.IsNullOrWhiteSpace(selectedModel))
         {
-            var separator = Model.IndexOf('/');
-            var providerId = separator > 0 ? Model[..separator] : _providers.FirstOrDefault()?.Definition.Id;
-            var modelId = separator > 0 ? Model[(separator + 1)..] : Model;
-            var provider = _providers.FirstOrDefault(candidate =>
+            var separator = selectedModel.IndexOf('/');
+            var providerId = separator > 0 ? selectedModel[..separator] : providers.FirstOrDefault()?.Definition.Id;
+            var modelId = separator > 0 ? selectedModel[(separator + 1)..] : selectedModel;
+            var provider = providers.FirstOrDefault(candidate =>
                 string.Equals(candidate.Definition.Id, providerId, StringComparison.OrdinalIgnoreCase));
             if (provider is not null && !string.IsNullOrWhiteSpace(modelId))
             {
@@ -124,7 +126,37 @@ public sealed class AiClient
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return models.Select(model => model.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static async Task<(int Index, IReadOnlyList<AiModel> Models)> DiscoverProviderModelsAsync(
+        IAiProviderAdapter provider, int index, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var discovery = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        discovery.CancelAfter(timeout);
+        try
+        {
+            // Bound the wait even if a custom adapter does not observe cancellation.
+            var models = await provider.DiscoverModelsAsync(discovery.Token).WaitAsync(discovery.Token).ConfigureAwait(false);
+            return (index, models);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (discovery.IsCancellationRequested)
+        {
+            Console.Error.WriteLine($"Unable to discover models from {provider.Definition.Name}: timed out after {timeout.TotalSeconds:g} seconds.");
+        }
+        catch (Exception exception)
+        {
+            // Discovery is best effort; one unavailable provider must not hide the other catalogs.
+            Console.Error.WriteLine($"Unable to discover models from {provider.Definition.Name}: {exception.Message}");
+        }
+
+        return (index, string.IsNullOrWhiteSpace(provider.Definition.DefaultModel) ? [] : [CreateConfiguredModel(provider)]);
     }
 
     private static AiModel CreateConfiguredModel(IAiProviderAdapter provider)

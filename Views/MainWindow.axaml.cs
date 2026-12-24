@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -227,6 +228,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private Decompiler? _decompiler;
+    private CancellationTokenSource? _modelDiscovery;
 
     public bool HasFileLoaded
     {
@@ -640,6 +642,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         ClosePatchEditor();
+        _modelDiscovery?.Cancel();
         WindowOverlays.CloseAll();
         SaveConfiguration();
         ThemeManager.ThemeChanged -= SaveConfiguration;
@@ -663,17 +666,39 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task PrintAvailableModelsAsync()
     {
+        _modelDiscovery?.Cancel();
+        using var discovery = new CancellationTokenSource();
+        _modelDiscovery = discovery;
         try
         {
-            var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync();
+            var progress = new Progress<IReadOnlyList<string>>(available =>
+            {
+                if (!ReferenceEquals(_modelDiscovery, discovery) || discovery.IsCancellationRequested)
+                    return;
+                // A partial catalog must not replace a selection whose provider is still being queried.
+                var selected = ChatViewModel.Sessions.Select(session => session.SelectedModel)
+                    .OfType<string>().Where(model => !string.IsNullOrWhiteSpace(model));
+                ChatViewModel.SetModels(available.Concat(selected));
+            });
+            var models = await ChatViewModel.ViewModel.Client.FetchModelsAsync(discovery.Token, progress);
+            if (!ReferenceEquals(_modelDiscovery, discovery) || discovery.IsCancellationRequested)
+                return;
             ChatViewModel.SetModels(models);
             Console.WriteLine("Available AI models:");
             foreach (var model in models)
                 Console.WriteLine($"- {model}");
         }
+        catch (OperationCanceledException) when (discovery.IsCancellationRequested)
+        {
+        }
         catch (Exception ex)
         {
             Console.WriteLine($"Unable to fetch AI models: {ex.Message}");
+        }
+        finally
+        {
+            if (ReferenceEquals(_modelDiscovery, discovery))
+                _modelDiscovery = null;
         }
     }
 
