@@ -55,7 +55,7 @@
                                Margin="3,0"
                                Minimum="{TemplateBinding Minimum}"
                                Maximum="{TemplateBinding Maximum}"
-                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               Value="{TemplateBinding Value}"
                                IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
                                Orientation="Horizontal">
                             <Track.DecreaseButton>
@@ -71,7 +71,8 @@
                                 </RepeatButton>
                             </Track.DecreaseButton>
                             <Track.IncreaseButton>
-                                <RepeatButton Focusable="False"
+                                <RepeatButton Name="PART_IncreaseButton"
+                                              Focusable="False"
                                               HorizontalAlignment="Stretch"
                                               VerticalAlignment="Stretch">
                                     <RepeatButton.Template>
@@ -102,6 +103,18 @@
                 </DataValidationErrors>
             </ControlTemplate>
         </Setter>
+    </Style>
+
+    <Style Selector="Slider.reasoning-effort.snapping /template/ Track#PART_Track">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Track.Value" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Setter>
+    </Style>
+
+    <Style Selector="Slider.reasoning-effort:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
     </Style>
 
     <Style Selector="TextBlock">

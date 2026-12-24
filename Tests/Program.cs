@@ -45,6 +45,8 @@ RenameEditing.Run(Test, Assert);
 CodeEditing.Run(Test, Assert);
 MarkdownRendering.Run(Test, Assert);
 OverlayDialogs.Run(Test, Assert);
+ReasoningSlider.Run(Test, Assert);
+ModelPickerSelection.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
