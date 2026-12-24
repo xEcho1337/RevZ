@@ -5,17 +5,15 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using AvaloniaEdit;
+using RevZ.Views.Controls;
 using RevZ.Core;
 using RevZ.Core.Decompilation;
 using RevZ.Core.Hex;
 using RevZ.Core.Patching;
-using RevZ.Theme;
 using RevZ.ViewModels;
 using RevZ.Views.Panels;
 
@@ -25,7 +23,6 @@ public partial class WorkspacePaneView : UserControl
 {
     private Decompiler? _decompiler;
     private int _irRequest;
-    private bool _editorConfigured;
 
     public WorkspacePaneViewModel ViewModel { get; }
     public WorkspaceViewKind SelectedView => ViewModel.SelectedView;
@@ -169,7 +166,7 @@ public partial class WorkspacePaneView : UserControl
         if (e.Key == Key.W && e.KeyModifiers == modifier && DecompilerView.SelectedTab is { } tab)
         {
             DecompilerView.CloseTab(tab);
-            IrEditor.TextArea.Focus();
+            IrEditor.Focus();
             e.Handled = true;
         }
     }
@@ -283,34 +280,11 @@ public partial class WorkspacePaneView : UserControl
 
     private void OnIrEditorAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is not TextEditor editor)
+        if (sender is not CodeEditor editor)
             return;
 
         editor.WordWrap = DecompilerView.TextWrapping;
         editor.ShowLineNumbers = true;
         editor.IsReadOnly = true;
-
-        if (!_editorConfigured)
-        {
-            var separator = editor.TextArea.LeftMargins.FirstOrDefault(margin => margin.GetType().Name == "Line");
-
-            if (separator is Line control)
-                control.Stroke = Brushes.Transparent;
-
-            editor.SetValue(DragDrop.AllowDropProperty, false);
-            editor.TextArea.SetValue(DragDrop.AllowDropProperty, false);
-            editor.TextArea.TextView.SetValue(DragDrop.AllowDropProperty, false);
-            editor.TextArea.TextView.LineTransformers.Add(new DecompilerColorizer());
-            _editorConfigured = true;
-        }
-
-        ThemeManager.SyntaxThemeChanged -= OnIrThemeChanged;
-        ThemeManager.SyntaxThemeChanged += OnIrThemeChanged;
     }
-
-    private void OnIrEditorDetached(object? sender, VisualTreeAttachmentEventArgs e)
-        => ThemeManager.SyntaxThemeChanged -= OnIrThemeChanged;
-
-    private void OnIrThemeChanged()
-        => Dispatcher.UIThread.Post(() => IrEditor.TextArea.TextView.Redraw());
 }

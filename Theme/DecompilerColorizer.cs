@@ -1,18 +1,44 @@
-﻿namespace RevZ.Theme;
-
-using AvaloniaEdit.Rendering;
-using AvaloniaEdit.Document;
-using Avalonia.Media;
+using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using Avalonia.Media;
+using Avalonia.Utilities;
 
-public class DecompilerColorizer : DocumentColorizingTransformer
+namespace RevZ.Theme;
+
+/// <summary>Produces theme color runs independently of the code editor's rendering.</summary>
+public sealed class DecompilerColorizer
 {
-    protected override void ColorizeLine(DocumentLine line)
-    {
-        var lineStart = line.Offset;
-        var text = CurrentContext.Document.GetText(line);
-        var theme = ThemeManager.Current;
+    private IBrush[] _colors = [];
+    private readonly Dictionary<string, IBrush> _brushes = [];
 
+    public IReadOnlyList<ValueSpan<IBrush>> Colorize(string source)
+    {
+        _colors = new IBrush[source.Length];
+        Array.Fill(_colors, UiBrushes.Get("TextPrimary"));
+        var start = 0;
+        while (start < source.Length)
+        {
+            var newline = source.AsSpan(start).IndexOfAny('\r', '\n');
+            var end = newline < 0 ? source.Length : start + newline;
+            ColorizeLine(start, source[start..end]);
+            start = end + 1;
+            if (end < source.Length && source[end] == '\r' && start < source.Length && source[start] == '\n')
+                start++;
+        }
+        var spans = new List<ValueSpan<IBrush>>();
+        for (var index = 0; index < _colors.Length;)
+        {
+            var first = index++;
+            while (index < _colors.Length && ReferenceEquals(_colors[first], _colors[index])) index++;
+            spans.Add(new ValueSpan<IBrush>(first, index - first, _colors[first]));
+        }
+        return spans;
+    }
+
+    private void ColorizeLine(int lineStart, string text)
+    {
+        var theme = ThemeManager.Current;
         // Default foreground
         Match(lineStart, text,
             "([a-zA-Z0-9_]*)",
@@ -79,24 +105,16 @@ public class DecompilerColorizer : DocumentColorizingTransformer
             @"""(\\""|[^""])*""|'(\\'|[^'])*'",
             theme.Strings);
     }
-    
-    private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0) 
+
+    private void Match(int lineStart, string text, string pattern, string hexColor, int groupIndex = 0)
     {
+        if (!_brushes.TryGetValue(hexColor, out var brush))
+            _brushes[hexColor] = brush = Brush.Parse(hexColor);
         foreach (Match match in Regex.Matches(text, pattern))
         {
             var group = match.Groups[groupIndex];
-
-            if (!group.Success || group.Length == 0)
-                continue;
-
-            var start = lineStart + group.Index;
-            var end = start + group.Length;
-
-            ChangeLinePart(start, end, element =>
-            {
-                element.TextRunProperties.SetForegroundBrush(
-                    Brush.Parse(hexColor));
-            });
+            if (group.Success && group.Length > 0)
+                Array.Fill(_colors, brush, lineStart + group.Index, group.Length);
         }
     }
 }

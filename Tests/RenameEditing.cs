@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
-using AvaloniaEdit;
+using RevZ.Views.Controls;
 using RevZ.Core.AST;
 using RevZ.Core.Decompilation;
 using RevZ.Rename;
@@ -51,7 +51,7 @@ internal static class RenameEditing
                     try
                     {
                         view.SetDecompiler(decompiler);
-                        var editor = view.FindControl<TextEditor>("DecompilerEditor")!;
+                        var editor = view.FindControl<CodeEditor>("DecompilerEditor")!;
                         PumpUntil(() => editor.Text.Contains("int32_t call"));
                         if (reattach)
                         {
@@ -59,7 +59,7 @@ internal static class RenameEditing
                             window.Content = view;
                         }
 
-                        editor.TextArea.Focus();
+                        editor.Focus();
                         editor.CaretOffset = editor.Text.LastIndexOf("call", StringComparison.Ordinal);
                         if (keyboard)
                         {

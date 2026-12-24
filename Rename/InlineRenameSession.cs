@@ -1,223 +1,164 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using Avalonia.Input;
+using System.Text;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Threading;
-using AvaloniaEdit;
-using AvaloniaEdit.Document;
-using AvaloniaEdit.Editing;
-using AvaloniaEdit.Rendering;
-using RevZ.Theme;
+using RevZ.Views.Controls;
 
 namespace RevZ.Rename;
 
 public sealed record RenameResult(bool Committed, string OldName, string NewName);
 
-public sealed class InlineRenameSession : IReadOnlySectionProvider, IBackgroundRenderer
+/// <summary>Edits one symbol and mirrors it to its occurrences without allowing source edits.</summary>
+public sealed class InlineRenameSession
 {
-    private readonly TextArea _area;
-    private readonly TextDocument _doc;
-    private readonly IReadOnlySectionProvider _previousProvider;
-    private readonly List<(TextAnchor Start, TextAnchor End)> _occurrences = [];
+    private readonly CodeEditor _editor;
+    private readonly CodeDocument _document;
+    private readonly string _originalSource;
+    private readonly int[] _offsets;
     private readonly int _primaryIndex;
     private readonly IReadOnlySet<string> _scopeIdentifiers;
-    private bool _syncing, _applyingSuggestion, _changed, _finished;
+    private readonly bool _wasReadOnly;
+    private bool _updating;
+    private bool _finished;
 
     public string OriginalName { get; }
-    public int PrimaryStart => _occurrences[_primaryIndex].Start.Offset;
-    public int PrimaryEnd => _occurrences[_primaryIndex].End.Offset;
-    public string CurrentName => _doc.GetText(PrimaryStart, PrimaryEnd - PrimaryStart);
-
-    public bool IsValid
-    {
-        get
-        {
-            var name = CurrentName;
-            return CIdentifierScanner.IsValidIdentifier(name)
-                   && (name == OriginalName || !_scopeIdentifiers.Contains(name));
-        }
-    }
-
+    public string CurrentName { get; private set; }
+    public int PrimaryStart => _offsets[_primaryIndex] + _primaryIndex * (CurrentName.Length - OriginalName.Length);
+    public int PrimaryEnd => PrimaryStart + CurrentName.Length;
+    public bool IsValid => CIdentifierScanner.IsValidIdentifier(CurrentName)
+                           && (CurrentName == OriginalName || !_scopeIdentifiers.Contains(CurrentName));
     public event Action? NameEdited;
     public event Action<RenameResult>? Finished;
 
-    public InlineRenameSession(TextEditor editor, RenameTarget target)
+    public InlineRenameSession(CodeEditor editor, RenameTarget target)
     {
-        _area = editor.TextArea;
-        _doc = editor.Document;
+        _editor = editor;
+        _document = editor.Document;
+        _originalSource = _document.Text;
+        _offsets = target.Occurrences.Select(occurrence => occurrence.Offset).Order().ToArray();
+        _primaryIndex = Array.IndexOf(_offsets, target.Primary.Offset);
         _scopeIdentifiers = target.ScopeIdentifiers;
-        OriginalName = target.Name;
-
-        foreach (var occ in target.Occurrences)
-        {
-            if (occ.Offset == target.Primary.Offset)
-                _primaryIndex = _occurrences.Count;
-            _occurrences.Add((Anchor(occ.Offset, AnchorMovementType.BeforeInsertion),
-                              Anchor(occ.End, AnchorMovementType.AfterInsertion)));
-        }
-
-        _doc.UndoStack.StartUndoGroup();
-        _previousProvider = _area.ReadOnlySectionProvider;
-        _area.ReadOnlySectionProvider = this;
-        _area.TextView.BackgroundRenderers.Add(this);
-
-        editor.Select(PrimaryStart, PrimaryEnd - PrimaryStart);
-
-        _doc.TextChanged += OnTextChanged;
-        _area.Caret.PositionChanged += OnCaretPositionChanged;
-        _area.TextEntering += OnTextEntering;
-        _area.LostFocus += OnLostFocus;
-        _area.TextView.InvalidateLayer(KnownLayer.Selection);
+        OriginalName = CurrentName = target.Name;
+        _wasReadOnly = editor.IsReadOnly;
+        editor.IsReadOnly = false;
+        editor.Select(PrimaryStart, CurrentName.Length);
+        editor.EditRequested += OnEditRequested;
+        editor.CaretOffsetChanged += OnCaretMoved;
+        editor.DocumentChanging += OnDocumentChanging;
+        editor.LostFocus += OnLostFocus;
+        _document.TextChanged += OnSourceChanged;
+        UpdateHighlights();
     }
 
-    private TextAnchor Anchor(int offset, AnchorMovementType movement)
-    {
-        var anchor = _doc.CreateAnchor(offset);
-        anchor.MovementType = movement;
-        anchor.SurviveDeletion = true;
-        return anchor;
-    }
-    
     public void ApplySuggestion(string name)
     {
-        if (_finished) return;
-        _applyingSuggestion = true;
+        if (!_finished && name.All(IsIdentifierPart))
+            SetName(name, name.Length);
+    }
+
+    private void OnEditRequested(object? sender, CodeEditEventArgs e)
+    {
+        if (_finished || e.Offset < PrimaryStart || e.Offset + e.Length > PrimaryEnd
+            || !e.Text.All(IsIdentifierPart))
+            return;
+        var start = e.Offset - PrimaryStart;
+        var name = CurrentName.Remove(start, e.Length).Insert(start, e.Text);
+        SetName(name, start + e.Text.Length);
+        NameEdited?.Invoke();
+    }
+
+    private void SetName(string name, int caret)
+    {
+        _updating = true;
         try
         {
-            _area.ClearSelection();
-            _doc.Replace(PrimaryStart, PrimaryEnd - PrimaryStart, name);
+            CurrentName = name;
+            var builder = new StringBuilder(_originalSource.Length);
+            var previous = 0;
+            foreach (var offset in _offsets)
+            {
+                builder.Append(_originalSource, previous, offset - previous);
+                builder.Append(name);
+                previous = offset + OriginalName.Length;
+            }
+            builder.Append(_originalSource, previous, _originalSource.Length - previous);
+            _document.Text = builder.ToString();
+            _editor.Select(PrimaryStart + caret, 0);
+            UpdateHighlights();
         }
-        finally { _applyingSuggestion = false; }
-        _area.Caret.Offset = PrimaryEnd;
+        finally
+        {
+            _updating = false;
+        }
     }
 
     public bool TryCommit()
     {
-        if (_finished) return true;
+        if (_finished)
+            return true;
         if (!IsValid)
         {
-            _area.TextView.InvalidateLayer(KnownLayer.Selection);
+            UpdateHighlights();
             return false;
         }
-        Finish(committed: true);
+        Finish(true);
         return true;
     }
 
     public void Cancel()
     {
-        if (!_finished) Finish(committed: false);
+        if (!_finished)
+            Finish(false);
     }
 
     public void CommitOrCancel()
     {
-        if (!TryCommit()) Cancel();
-    }
-    
-    private void OnTextChanged(object? sender, EventArgs e)
-    {
-        if (_syncing || _finished) return;
-
-        var name = CurrentName;
-        _syncing = true;
-        try
-        {
-            using (_doc.RunUpdate())
-            {
-                for (var i = _occurrences.Count - 1; i >= 0; i--)
-                {
-                    if (i == _primaryIndex) continue;
-                    var (start, end) = _occurrences[i];
-                    var length = end.Offset - start.Offset;
-                    if (length != name.Length || _doc.GetText(start.Offset, length) != name)
-                        _doc.Replace(start.Offset, length, name);
-                }
-            }
-        }
-        finally { _syncing = false; }
-
-        _changed = true;
-        _area.TextView.InvalidateLayer(KnownLayer.Selection);
-        if (!_applyingSuggestion)
-            NameEdited?.Invoke();
+        if (!TryCommit())
+            Cancel();
     }
 
-    private void OnCaretPositionChanged(object? sender, EventArgs e)
+    private void OnCaretMoved(object? sender, EventArgs e)
     {
-        if (_syncing || _finished) return;
-        var offset = _area.Caret.Offset;
-        if (offset < PrimaryStart || offset > PrimaryEnd)
+        if (!_updating && !_finished && !_editor.IsRefreshingSource
+            && (_editor.CaretOffset < PrimaryStart || _editor.CaretOffset > PrimaryEnd))
             CommitOrCancel();
     }
 
-    private void OnTextEntering(object? sender, TextInputEventArgs e)
+    private void OnDocumentChanging(object? sender, EventArgs e) => Cancel();
+
+    private void OnSourceChanged(object? sender, EventArgs e)
     {
-        if (e.Text is { } t && !t.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
-            e.Handled = true; // no spaces/symbols inside identifier name
+        if (!_updating && !_finished)
+            Finish(false, restoreSource: false);
     }
 
-    private void OnLostFocus(object? sender, RoutedEventArgs e)
+    private void OnLostFocus(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(() =>
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!_finished && !_area.IsKeyboardFocusWithin)
-                CommitOrCancel();
-        }, DispatcherPriority.Background);
-    }
+        if (!_finished && !_editor.IsKeyboardFocusWithin)
+            CommitOrCancel();
+    }, DispatcherPriority.Background);
 
-    private void Finish(bool committed)
+    private void UpdateHighlights() => _editor.Highlights = _offsets.Select((offset, index) =>
+        new CodeHighlight(offset + index * (CurrentName.Length - OriginalName.Length), CurrentName.Length,
+            index == _primaryIndex, IsValid)).ToArray();
+
+    private void Finish(bool committed, bool restoreSource = true)
     {
         _finished = true;
-        var newName = CurrentName;
-
-        _doc.TextChanged -= OnTextChanged;
-        _area.Caret.PositionChanged -= OnCaretPositionChanged;
-        _area.TextEntering -= OnTextEntering;
-        _area.LostFocus -= OnLostFocus;
-        _area.ReadOnlySectionProvider = _previousProvider;
-        _area.TextView.BackgroundRenderers.Remove(this);
-
-        _doc.UndoStack.EndUndoGroup();
-        if (_changed && (!committed || newName == OriginalName))
-        {
-            _doc.UndoStack.Undo(); 
-            _doc.UndoStack.ClearRedoStack();
-        }
-
-        _area.ClearSelection();
-        _area.TextView.InvalidateLayer(KnownLayer.Selection);
-        Finished?.Invoke(new RenameResult(committed, OriginalName, committed ? newName : OriginalName));
+        _editor.EditRequested -= OnEditRequested;
+        _editor.CaretOffsetChanged -= OnCaretMoved;
+        _editor.DocumentChanging -= OnDocumentChanging;
+        _editor.LostFocus -= OnLostFocus;
+        _document.TextChanged -= OnSourceChanged;
+        _editor.IsReadOnly = _wasReadOnly;
+        _editor.Highlights = [];
+        if (!committed && restoreSource)
+            _document.Text = _originalSource;
+        _editor.Select(_editor.CaretOffset, 0);
+        Finished?.Invoke(new RenameResult(committed, OriginalName, committed ? CurrentName : OriginalName));
     }
-    
-    bool IReadOnlySectionProvider.CanInsert(int offset) => offset >= PrimaryStart && offset <= PrimaryEnd;
 
-    IEnumerable<ISegment> IReadOnlySectionProvider.GetDeletableSegments(ISegment segment)
-    {
-        var start = Math.Max(segment.Offset, PrimaryStart);
-        var end = Math.Min(segment.EndOffset, PrimaryEnd);
-        return end > start ? [new TextSegment { StartOffset = start, EndOffset = end }] : [];
-    }
-    
-    public KnownLayer Layer => KnownLayer.Selection;
-
-    public void Draw(TextView textView, DrawingContext drawingContext)
-    {
-        if (_finished) return;
-
-        var primaryPen = new Pen(UiBrushes.Get(IsValid ? "Accent" : "Danger"), 1);
-        var otherPen = new Pen(UiBrushes.Get("BorderSubtle"), 1);
-        var otherFill = UiBrushes.Get("HighlightSubtle");
-
-        for (var i = 0; i < _occurrences.Count; i++)
-        {
-            var (start, end) = _occurrences[i];
-            var builder = new BackgroundGeometryBuilder { AlignToWholePixels = true, CornerRadius = 3 };
-            builder.AddSegment(textView, new TextSegment { StartOffset = start.Offset, EndOffset = end.Offset });
-            if (builder.CreateGeometry() is not { } geometry) continue;
-
-            var isPrimary = i == _primaryIndex;
-            drawingContext.DrawGeometry(isPrimary ? null : otherFill, isPrimary ? primaryPen : otherPen, geometry);
-        }
-    }
+    private static bool IsIdentifierPart(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
 }

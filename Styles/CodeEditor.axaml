@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:RevZ.Views.Controls">
+    <ControlTheme x:Key="{x:Type controls:CodeEditor}" TargetType="controls:CodeEditor">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="SelectionBrush" Value="#FF0078D7"/>
+        <Setter Property="SelectionForegroundBrush" Value="{x:Null}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Visible"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*" ClipToBounds="True">
+                        <controls:CodeGutter x:Name="PART_Gutter"/>
+                        <Panel Grid.Column="1">
+                            <controls:CodeDecorationLayer x:Name="PART_Decorations" IsHitTestVisible="False"/>
+                            <ScrollViewer x:Name="PART_ScrollViewer"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          AllowAutoHide="False">
+                                <ScrollViewer.Styles>
+                                    <Style Selector="ScrollContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Cursor" Value="Ibeam"/>
+                                    </Style>
+                                </ScrollViewer.Styles>
+                                <controls:CodeTextPresenter x:Name="PART_TextPresenter"
+                                                            Opacity="0"
+                                                            Text="{TemplateBinding Text}"
+                                                            CaretIndex="{TemplateBinding CaretIndex}"
+                                                            SelectionStart="{TemplateBinding SelectionStart}"
+                                                            SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                            SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                            SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                            CaretBrush="{TemplateBinding CaretBrush}"
+                                                            CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                            TextWrapping="{TemplateBinding TextWrapping}"
+                                                            LineHeight="{TemplateBinding LineHeight}"
+                                                            LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                            HorizontalAlignment="Stretch"
+                                                            VerticalAlignment="Top"/>
+                            </ScrollViewer>
+                            <controls:CodeTextLayer x:Name="PART_TextLayer" IsHitTestVisible="False"/>
+                        </Panel>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

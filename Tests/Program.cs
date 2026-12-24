@@ -41,6 +41,7 @@ ControlFlowGraphs.Run(Test, Assert, args.Contains("--extended-cfg"));
 WorldgenControlFlow.Run(Test, Assert);
 WorldgenTraceControlFlow.Run(Test, Assert);
 RenameEditing.Run(Test, Assert);
+CodeEditing.Run(Test, Assert);
 MarkdownRendering.Run(Test, Assert);
 OverlayDialogs.Run(Test, Assert);
 

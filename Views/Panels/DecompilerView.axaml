@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+             xmlns:code="using:RevZ.Views.Controls"
              xmlns:panels="using:RevZ.Views.Panels"
              x:Class="RevZ.Views.Panels.DecompilerView"
              x:DataType="panels:DecompilerView"
@@ -8,13 +8,13 @@
 
     <Grid>
         <!-- Editor -->
-        <ae:TextEditor Grid.Row="0"
+        <code:CodeEditor Grid.Row="0"
                        Name="DecompilerEditor"
                        AttachedToVisualTree="OnDecompilerEditorAttached"
                        DetachedFromVisualTree="OnDecompilerEditorDetached"
                        Background="Transparent"
                        Foreground="{StaticResource TextPrimary}"
-                       IsReadOnly="False"
+                       IsReadOnly="True"
                        LineNumbersMargin="20,0"
                        Padding="20,0,0,0"
                        Text="// Select a function"
@@ -22,15 +22,15 @@
                        FontSize="{DynamicResource DecompilerFontSize}"
                        HorizontalScrollBarVisibility="Auto"
                        VerticalScrollBarVisibility="Visible">
-            <ae:TextEditor.ContextMenu>
+            <code:CodeEditor.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Rename…" InputGesture="F2" Click="RenameFromMenu"/>
                     <Separator/>
                     <MenuItem Header="Copy" Click="CopyFromMenu"/>
                     <MenuItem Header="Select all" Click="SelectAllFromMenu"/>
                 </ContextMenu>
-            </ae:TextEditor.ContextMenu>
-        </ae:TextEditor>
+            </code:CodeEditor.ContextMenu>
+        </code:CodeEditor>
         <Popup Grid.Row="0"
                x:Name="RenamePopup"
                Placement="AnchorAndGravity"
