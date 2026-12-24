@@ -95,6 +95,8 @@ public static class AiProviderRegistry
             "https://generativelanguage.googleapis.com/v1beta/openai", AiProviderProtocol.OpenAiCompatible);
         AddWhenConfigured(providers, ids, "mistral", "Mistral", "MISTRAL_API_KEY",
             "https://api.mistral.ai/v1", AiProviderProtocol.OpenAiCompatible);
+        AddWhenConfigured(providers, ids, "subq", "SubQ", "SUBQ_API_KEY",
+            "https://api.subq.ai/v1", AiProviderProtocol.OpenAiCompatible);
 
         var genericBaseUrl = GetEnvironmentVariable("REVBRO_LLM_BASE_URL");
         if (!string.IsNullOrWhiteSpace(genericBaseUrl)
