@@ -56,11 +56,15 @@ public partial class Decompiler
             var assembly = native.Select(x86.AsmInstruction.Translate).ToArray();
             var noReturnTargets = File.Functions.Where(item => CallTargetResolver.IsNoReturnFunction(item.Name))
                 .Select(item => item.Address).ToHashSet();
-            var ir = new X86IrBuilder((byte)(File.Is64Bit ? 8 : 4), cpuProfile: _cpuProfile, noReturnTargets: noReturnTargets)
+            var ir = new X86IrBuilder((byte)(File.Is64Bit ? 8 : 4), cpuProfile: _cpuProfile,
+                noReturnTargets: noReturnTargets, hasReturnAddress: function.Address != File.EntryPoint)
                 .Build(function.Name, native);
             var previous = Ast.GetFunctionNode(function.Name);
 
-            var module = new Module(CallingConventions.Conventions);
+            var module = new Module(CallingConventions.Conventions)
+            {
+                ResolveString = address => BinaryUtils.ResolveString(File, address)
+            };
             module.Add(ir);
             var targets = ir.Blocks.SelectMany(block => block.Instructions).Select(item => item.Item1)
                 .OfType<Call>().Select(call => call.Target switch

@@ -20,6 +20,18 @@ public abstract partial class IrBuilder
     private Dictionary<ulong, RegisterBlock>? _registerBlocks;
     private RegisterBlock? _currentRegisterBlock;
     private readonly Dictionary<Register, InitialRegisterValue> _initialRegisters = [];
+    private readonly Dictionary<Value, Value> _resolvedRegisterValues = new(ReferenceEqualityComparer.Instance);
+
+    protected Value ResolveRegisterValue(Value value)
+    {
+        var seen = new HashSet<Value>(ReferenceEqualityComparer.Instance);
+
+        while (seen.Add(value) && _resolvedRegisterValues.TryGetValue(value, out var resolved))
+            value = resolved;
+
+        return value;
+    }
+
     private readonly HashSet<(ulong, Register)> _readingRegisters = [];
 
     protected void ConfigureRegisterControlFlow(Dictionary<ulong, ulong[]> predecessors)
@@ -106,6 +118,8 @@ public abstract partial class IrBuilder
                     continue;
 
                 var replacement = inputs[0];
+                _resolvedRegisterValues[phi.Result] = replacement;
+
                 foreach (var user in phi.Result.UsedBy.ToArray())
                     user.UpdateOperand(phi.Result, replacement);
                 foreach (var call in Blocks.SelectMany(candidate => candidate.Instructions)

@@ -7,7 +7,7 @@ using RevZ.Core.IR;
 namespace RevZ.Core.Analysis;
 
 /// <summary>Finds stack input regions and potentially unsafe string uses within a function.</summary>
-public sealed class StackAnalyzer(Func<ulong, string?>? resolveString = null) : IFunctionAnalyzer
+public sealed partial class StackAnalyzer(Func<ulong, string?>? resolveString = null) : IFunctionAnalyzer
 {
     public IEnumerable<AnalysisFinding> Analyze(AnalysisContext context, CancellationToken cancellationToken = default)
     {
@@ -209,9 +209,11 @@ public sealed class StackAnalyzer(Func<ulong, string?>? resolveString = null) : 
     {
         foreach (var operand in instruction.Operands)
         {
-            if (operand is InlineCallValue inline)
-                foreach (var item in Events(inline.Call, address))
-                    yield return item;
+            if (operand is not InlineCallValue inline)
+                continue;
+
+            foreach (var item in Events(inline.Call, address))
+                yield return item;
         }
 
         yield return (instruction, address);
@@ -244,9 +246,11 @@ public sealed class StackAnalyzer(Func<ulong, string?>? resolveString = null) : 
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (visited.Add(block))
-                foreach (var successor in Successors(block))
-                    work.Push(successor);
+            if (!visited.Add(block))
+                continue;
+
+            foreach (var successor in Successors(block))
+                work.Push(successor);
         }
 
         return visited;

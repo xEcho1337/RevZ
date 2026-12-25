@@ -105,6 +105,25 @@ public partial class X86IrBuilder
         => target is TargetAbsolute { Value: Const value }
            && NoReturnTargets.Contains(unchecked((ulong)value.Immediate));
 
+    private static Dictionary<ulong, ulong> CodeAddresses(X86Instruction[] instructions)
+    {
+        var addresses = new Dictionary<ulong, ulong>();
+        ulong? next = null;
+
+        for (var index = instructions.Length - 1; index >= 0; index--)
+        {
+            var instruction = instructions[index];
+
+            if (instruction.Id != X86InstructionId.X86_INS_NOP)
+                next = (ulong)instruction.Address;
+
+            if (next is { } address)
+                addresses[(ulong)instruction.Address] = address;
+        }
+
+        return addresses;
+    }
+
     // Function entry, instructions after control flow, and direct jump targets.
 
     private HashSet<ulong> CollectLeaders(X86Instruction[] asm)
@@ -113,8 +132,10 @@ public partial class X86IrBuilder
         if (asm.Length == 0)
             return leaders;
 
-        var instructionAddresses = asm.Select(instr => (ulong)instr.Address).ToHashSet();
-        leaders.Add((ulong)asm[0].Address);
+        var codeAddresses = CodeAddresses(asm);
+
+        if (codeAddresses.TryGetValue((ulong)asm[0].Address, out var entry))
+            leaders.Add(entry);
 
         for (var i = 0; i < asm.Length; i++)
         {
@@ -131,12 +152,12 @@ public partial class X86IrBuilder
                 && instr.Details.Operands[0].Type == X86OperandType.Immediate)
             {
                 var target = unchecked((ulong)instr.Details.Operands[0].Immediate);
-                if (instructionAddresses.Contains(target))
-                    leaders.Add(target);
+                if (codeAddresses.TryGetValue(target, out var destination))
+                    leaders.Add(destination);
             }
 
-            if (i + 1 < asm.Length)
-                leaders.Add((ulong)asm[i + 1].Address);
+            if (i + 1 < asm.Length && codeAddresses.TryGetValue((ulong)asm[i + 1].Address, out var next))
+                leaders.Add(next);
         }
 
         return leaders;
@@ -145,18 +166,23 @@ public partial class X86IrBuilder
     private Dictionary<ulong, ulong[]> CollectPredecessors(X86Instruction[] asm, HashSet<ulong> leaders)
     {
         var incoming = leaders.ToDictionary(address => address, _ => new HashSet<ulong>());
-        var entry = (ulong)asm[0].Address;
-        var source = entry;
+        var codeAddresses = CodeAddresses(asm);
+        var source = codeAddresses.GetValueOrDefault((ulong)asm[0].Address, (ulong)asm[0].Address);
         for (var index = 0; index < asm.Length; index++)
         {
             var instruction = asm[index];
             var address = (ulong)instruction.Address;
+
+            if (instruction.Id == X86InstructionId.X86_INS_NOP)
+                continue;
+
             if (leaders.Contains(address))
                 source = address;
             var conditional = JccInfo.ContainsKey(instruction.Id);
             var jump = conditional || instruction.Id == X86InstructionId.X86_INS_JMP;
             if (jump && instruction.Details.Operands[0] is { Type: X86OperandType.Immediate } operand
-                && incoming.TryGetValue(unchecked((ulong)operand.Immediate), out var targets))
+                && codeAddresses.TryGetValue(unchecked((ulong)operand.Immediate), out var destination)
+                && incoming.TryGetValue(destination, out var targets))
                 targets.Add(source);
 
             var noReturn = instruction.Id == X86InstructionId.X86_INS_CALL
@@ -165,7 +191,8 @@ public partial class X86IrBuilder
             if (instruction.Id != X86InstructionId.X86_INS_JMP
                 && instruction.Id != X86InstructionId.X86_INS_RET && !noReturn
                 && index + 1 < asm.Length
-                && incoming.TryGetValue((ulong)asm[index + 1].Address, out var fallThrough))
+                && codeAddresses.TryGetValue((ulong)asm[index + 1].Address, out var next)
+                && incoming.TryGetValue(next, out var fallThrough))
                 fallThrough.Add(source);
         }
         return incoming.ToDictionary(pair => pair.Key, pair => pair.Value.Order().ToArray());

@@ -16,6 +16,7 @@ public abstract partial class IrBuilder
     private List<(Instruction, ulong)> _block = [];
     // Kept separate from the instructions: optimizations can remove the first one.
     private ulong? _blockEntryAddress;
+    protected ulong? CurrentBlockEntryAddress => _blockEntryAddress;
     private readonly Dictionary<string, uint> _vars = [];
     private readonly Dictionary<(string Name, byte Offset, byte Size), Const> _partialConstants = [];
     // Tracks values produced by a zero extension so reading a low register
@@ -123,7 +124,7 @@ public abstract partial class IrBuilder
             : v;
     }
 
-    protected void WriteRegister(Register register, Value value, ulong address)
+    protected virtual void WriteRegister(Register register, Value value, ulong address)
     {
         var full = CanonicalRegister(register);
         if (register.Offset == 0 && register.Size == full.Size)

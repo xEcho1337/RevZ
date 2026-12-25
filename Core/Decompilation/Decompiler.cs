@@ -152,7 +152,10 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
             case ElfArch.x86:
             case ElfArch.x64:
                 {
-                    mod = new Module(CallingConventions.Conventions);
+                    mod = new Module(CallingConventions.Conventions)
+                    {
+                        ResolveString = address => BinaryUtils.ResolveString(File, address)
+                    };
 
                     var disassemblyMode = File.Architecture == ElfArch.x64 ? X86DisassembleMode.Bit64 : X86DisassembleMode.Bit32;
                     var pointerSize = (byte)(File.Architecture == ElfArch.x64 ? 8 : 4);
@@ -185,7 +188,8 @@ public partial class Decompiler(ElfFile file, X86CpuProfile x86CpuProfile = X86C
                         mod.Add(new X86IrBuilder(
                             pointerSize,
                             cpuProfile: _cpuProfile,
-                            noReturnTargets: noReturnTargets).Build(func.Name, instructions));
+                            noReturnTargets: noReturnTargets,
+                            hasReturnAddress: func.Address != File.EntryPoint).Build(func.Name, instructions));
 
                         if ((index + 1) % 1000 == 0 || index + 1 == functions.Length)
                             Console.WriteLine($"[Decompiler] Disassembly + IR: {index + 1}/{functions.Length} ({disassemblyTimer.Elapsed.TotalSeconds:F1}s)");

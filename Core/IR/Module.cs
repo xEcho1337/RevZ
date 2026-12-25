@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using RevZ.Core.IR.IRBuilder;
+using RevZ.Core.Analysis;
 using RevZ.Core.IR.IRBuilder.Steps;
 
 namespace RevZ.Core.IR;
@@ -18,6 +19,8 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
     private readonly HashSet<Function> _finishedFunctions = [];
     private IReadOnlySet<Function>? _readOnlyStringTargets;
     public IReadOnlyList<Function> Functions => _functions.AsReadOnly();
+
+    public Func<ulong, string?>? ResolveString { get; init; }
 
     public void Add(Function func)
     {
@@ -70,7 +73,7 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
 
         Console.WriteLine("[IR] Optimizing functions in parallel...");
         // Snapshot callee effects before workers start mutating instruction lists.
-        Parallel.ForEach(functions, function => OptimizeFunction(function, _readOnlyStringTargets!));
+        Parallel.ForEach(functions, function => OptimizeFunction(function, _readOnlyStringTargets!, ResolveString));
         Console.WriteLine($"[IR] Function optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
 
         // Arguments and surviving uses now distinguish low-register reads from full-width uses.
@@ -91,14 +94,18 @@ public class Module(ImmutableArray<CallingConvention> callConvs)
         var postPhiReadOnlyStringTargets = StringSimplifier.GetReadOnlyTargets(_functions);
         Parallel.ForEach(functions.Where(function => function.Loops.Count == 0
                 && !function.Blocks.Any(block => block.Instructions.Any(pair => pair.Item1 is Copy))),
-            function => OptimizeFunction(function, postPhiReadOnlyStringTargets));
+            function => OptimizeFunction(function, postPhiReadOnlyStringTargets, ResolveString));
         _finishedFunctions.UnionWith(functions);
         Console.WriteLine($"[IR] Post-phi optimization completed in {phase.Elapsed.TotalSeconds:F3}s");
         Console.WriteLine($"[IR] FinishIr completed in {total.Elapsed.TotalSeconds:F3}s");
     }
 
-    private static void OptimizeFunction(Function func, IReadOnlySet<Function> readOnlyStringTargets)
+    private static void OptimizeFunction(Function func, IReadOnlySet<Function> readOnlyStringTargets,
+        Func<ulong, string?>? resolveString)
     {
+        if (func.StackFrame is null && !func.IsExternal)
+            func.StackFrame = new StackAnalyzer(resolveString).AnalyzeFrame(func, func.HasReturnAddress);
+
         int previousInstructionCount;
         do
         {

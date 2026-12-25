@@ -56,11 +56,34 @@ internal sealed class StackValueResolver(Function function, Func<ulong, string?>
         if (value is InitialRegisterValue { Register.Name: "rsp" })
             return 0;
 
-        if (value is not NamedValue named || _definitions.GetValueOrDefault(named) is not BinaryOperation operation)
+        if (value is not NamedValue named || !_definitions.TryGetValue(named, out var definition))
             return null;
 
+        if (definition is Phi phi)
+        {
+            var offsets = phi.Inputs.Select(input => StackOffset(input, new HashSet<Value>(path,
+                ReferenceEqualityComparer.Instance))).ToArray();
+            return offsets.Length > 0 && offsets[0] is { } first && offsets.All(offset => offset == first) ? first : null;
+        }
+
+        if (function.PointerSize == 4 && definition is ZeroExtend extend && extend.Int.Type.Size >= 4)
+            return StackOffset(extend.Int, path);
+
+        if (definition is not BinaryOperation operation)
+            return null;
+
+        if (function.PointerSize == 4 && operation.Op == BinaryOperation.Operator.And
+            && UnsignedConstant(operation.Rhs) == uint.MaxValue)
+            return StackOffset(operation.Lhs, path);
+
         var displacement = Constant(operation.Rhs);
-        var offset = StackOffset(operation.Lhs, path);
+        var offset = StackOffset(operation.Lhs, new HashSet<Value>(path, ReferenceEqualityComparer.Instance));
+
+        if (operation.Op == BinaryOperation.Operator.Add && offset is null && Constant(operation.Lhs) is { } prefix)
+        {
+            offset = StackOffset(operation.Rhs, path);
+            displacement = prefix;
+        }
 
         if (offset is null || displacement is null)
             return null;
@@ -78,6 +101,37 @@ internal sealed class StackValueResolver(Function function, Func<ulong, string?>
         {
             return null;
         }
+    }
+
+    public InitialRegisterValue? EntryRegister(Value value)
+    {
+        var seen = new HashSet<Value>(ReferenceEqualityComparer.Instance);
+
+        while (seen.Add(value))
+        {
+            value = Unwrap(value);
+
+            if (value is InitialRegisterValue initial)
+                return initial;
+
+            if (value is not NamedValue named || !_definitions.TryGetValue(named, out var definition))
+                return null;
+
+            switch (definition)
+            {
+                case ZeroExtend extend:
+                    value = extend.Int;
+                    break;
+                case BinaryOperation { Op: BinaryOperation.Operator.And } mask
+                    when UnsignedConstant(mask.Rhs) is not null:
+                    value = mask.Lhs;
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        return null;
     }
 
     public bool IsCanary(Value value)

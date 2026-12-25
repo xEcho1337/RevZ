@@ -23,7 +23,8 @@ public partial class X86IrBuilder(
     byte pointerSize,
     ImmutableArray<CallingConvention>? callConvs = null,
     X86CpuProfile cpuProfile = X86CpuProfile.RyzenZen4,
-    IReadOnlySet<ulong>? noReturnTargets = null) : IrBuilder
+    IReadOnlySet<ulong>? noReturnTargets = null,
+    bool hasReturnAddress = true) : IrBuilder
 {
     public byte PointerSize { get; init; } = pointerSize;
 
@@ -68,7 +69,20 @@ public partial class X86IrBuilder(
                     continue;
 
                 case X86InstructionId.X86_INS_PUSH:
-                    // A register save does not clobber its source or arithmetic flags.
+                    ParsePush(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_POP:
+                    ParsePop(instr);
+                    break;
+
+                case X86InstructionId.X86_INS_LEAVE:
+                    WriteRegister(StackRegister, GetRegister(FrameRegister, addr), addr);
+                    PopRegister(FrameRegister, PointerSize, addr);
+                    break;
+
+                case X86InstructionId.X86_INS_ENTER:
+                    ParseEnter(instr);
                     break;
 
                 case X86InstructionId.X86_INS_JMP:
@@ -476,6 +490,9 @@ public partial class X86IrBuilder(
         {
             Blocks = Blocks,
             Values = Values,
+            PointerSize = PointerSize,
+            HasReturnAddress = hasReturnAddress,
+            RegisterWrites = _stackRegisterWrites.Select(write => write with { Value = ResolveRegisterValue(write.Value) }).ToArray(),
         };
     }
 }

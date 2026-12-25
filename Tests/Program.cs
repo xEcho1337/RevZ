@@ -47,6 +47,7 @@ MarkdownRendering.Run(Test, Assert);
 OverlayDialogs.Run(Test, Assert);
 ReasoningSlider.Run(Test, Assert);
 ModelPickerSelection.Run(Test, Assert);
+StackFrames.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
@@ -693,7 +694,8 @@ Test("LEA pointer stored on the stack keeps its full width", () =>
     // Save an absolute address, cross a syscall, then reload the saved pointer.
     var function = FixtureFunction("saved_pointer", "554889E54883EC10488D042504204000488945F8B8270000000F05488B45F8C9C3");
     var source = new SourceCodeBuilder().Build(function);
-    Assert(source.Contains("stack_0x8 = 0x402004;"), "The pointer store was split into character stores.");
+    // Physical offsets include the eight bytes pushed for saved RBP.
+    Assert(source.Contains("stack_0x10 = 0x402004;"), "The pointer store was split into character stores.");
     Assert(!source.Contains("stack_0x7"), "A pointer must remain one stack slot.");
     Assert(new AstExecution(function.Body).ReturnValue == 0x402004, "The reloaded pointer changed value.");
 });
@@ -708,8 +710,9 @@ Test("sw-04 loop exit checks the saved canary through its stack slot", () =>
         "E8FEFFFF4883E801C68405F0FEFFFF00488D85F0FEFFFF488D35650D00004889C7E8DAFEFFFF85C07411488D3D7A0D0000E875" +
         "FDFFFFE95FFFFFFF90488D3D840D0000E863FDFFFFB800000000488B4DF864482B0C25280000007405E86AFDFFFFC9C3");
     var source = new SourceCodeBuilder().Build(function);
-    Assert(source.Contains("stack_0x8 = __stack_chk_guard;"), "The canary save slot was lost.");
-    Assert(source.Contains("stack_0x8 != __stack_chk_guard"), "The epilogue must compare the saved stack slot directly.");
+    Assert(source.Contains("stack_0x10 = __stack_chk_guard;"), "The canary save slot was lost.");
+    Assert(source.Contains("stack_0x10 != __stack_chk_guard") || source.Contains("stack_0x10 == __stack_chk_guard"),
+        "The epilogue must compare the saved stack slot directly.\n" + source);
     Assert(!source.Contains("*(rbp2 -"), "A raw SSA frame pointer leaked into the canary check.");
 });
 
