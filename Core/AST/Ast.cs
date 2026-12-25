@@ -130,12 +130,14 @@ public record StackSlotNode(Node Address) : Node
 
     private static bool TryGetStackBaseAndIndex(
         Node address,
-        out IdentifierNode baseAddress,
+        out Node baseAddress,
         out Node index)
     {
-        if (address is IdentifierNode identifier && IsStackBase(identifier.Symbol.Name))
+        // Keep the entire static stack base, including adjustments such as PUSH,
+        // separate from the dynamic array index.
+        if (TryGetOffset(address, out _))
         {
-            baseAddress = identifier;
+            baseAddress = address;
             index = new NumberLiteral(0);
             return true;
         }

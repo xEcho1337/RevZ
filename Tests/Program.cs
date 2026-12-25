@@ -714,6 +714,9 @@ Test("sw-04 loop exit checks the saved canary through its stack slot", () =>
     Assert(source.Contains("stack_0x10 != __stack_chk_guard") || source.Contains("stack_0x10 == __stack_chk_guard"),
         "The epilogue must compare the saved stack slot directly.\n" + source);
     Assert(!source.Contains("*(rbp2 -"), "A raw SSA frame pointer leaked into the canary check.");
+    Assert(source.Contains("stack_0x118[stack_0x120 - 0x1]"),
+        "The indexed buffer did not share the static base used by the input call.\n" + source);
+    Assert(!source.Contains("stack_0x110["), "The saved-frame displacement leaked into the array index.");
 });
 
 Test("String scan preserves its counter, syscall and error result", () =>
