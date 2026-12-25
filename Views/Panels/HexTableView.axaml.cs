@@ -149,7 +149,7 @@ public partial class HexTableView : UserControl
             foreach (var text in container.GetVisualDescendants().OfType<TextBlock>())
             {
                 if (text.Classes.Contains("hex-values") || text.Classes.Contains("hex-ascii-values"))
-                    UpdateTextSelection(text);
+                    UpdateRowText(text, row);
             }
         }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
@@ -175,6 +175,11 @@ public partial class HexTableView : UserControl
         if (sender is not TextBlock text || text.DataContext is not HexRow row)
             return;
 
+        UpdateRowText(text, row);
+    }
+
+    private static void UpdateRowText(TextBlock text, HexRow row)
+    {
         var ascii = text.Classes.Contains("hex-ascii-values");
         var inlines = new InlineCollection();
         var segment = new StringBuilder();
@@ -185,6 +190,9 @@ public partial class HexTableView : UserControl
             var printable = value is >= 32 and <= 126;
             var color = ascii ? printable ? "TextPrimary" : "TextMuted"
                 : value == 0 ? "TextMuted" : printable ? "TextPrimary" : "CodeImmediate";
+
+            if (column >= row.AsciiSelectionStart && column < row.AsciiSelectionEnd)
+                color = "Accent";
 
             if (segmentColor != color && segment.Length > 0)
             {
