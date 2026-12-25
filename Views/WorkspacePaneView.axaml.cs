@@ -247,11 +247,19 @@ public partial class WorkspacePaneView : UserControl
 
     private void WorkspaceSwitcher_OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right))
+        if (e.KeyModifiers != KeyModifiers.None)
             return;
 
-        ViewModel.SelectNext(e.Key == Key.Right ? 1 : -1);
-        e.Handled = true;
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right:
+                ViewModel.SelectNext(e.Key == Key.Right ? 1 : -1);
+                e.Handled = true;
+                break;
+            case Key.S:
+                ViewModel.RequestSplit();
+                break;
+        }
     }
 
     private void WorkspaceSwitcher_OnSizeChanged(object? sender, SizeChangedEventArgs e)
