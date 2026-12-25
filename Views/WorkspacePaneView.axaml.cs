@@ -227,9 +227,6 @@ public partial class WorkspacePaneView : UserControl
         }
     }
 
-    private void ShowGraph(object? sender, RoutedEventArgs e)
-        => ViewModel.SelectView(WorkspaceViewKind.Graph);
-
     private void ShowHex(object? sender, RoutedEventArgs e)
         => ViewModel.SelectView(WorkspaceViewKind.Hex);
 
@@ -280,7 +277,6 @@ public partial class WorkspacePaneView : UserControl
     {
         WorkspaceViewKind.Decompiler => DecompilerSwitcherButton,
         WorkspaceViewKind.IR => IrSwitcherButton,
-        WorkspaceViewKind.Graph => GraphSwitcherButton,
         WorkspaceViewKind.Hex => HexSwitcherButton,
         WorkspaceViewKind.Stack => StackSwitcherButton,
         _ => DisassemblySwitcherButton

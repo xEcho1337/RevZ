@@ -101,6 +101,7 @@
                                            FontSize="13"
                                            HorizontalAlignment="Center"/>
                             </ToggleButton>
+                            <!-- TODO
                             <ToggleButton Grid.Column="3"
                                           x:Name="GraphSwitcherButton"
                                           Classes="workspace-switcher"
@@ -113,6 +114,7 @@
                                            FontSize="13"
                                            HorizontalAlignment="Center"/>
                             </ToggleButton>
+                            -->
                             <ToggleButton Grid.Column="4"
                                           x:Name="HexSwitcherButton"
                                           Classes="workspace-switcher"
@@ -244,6 +246,7 @@
                                    HorizontalScrollBarVisibility="Auto"
                                    VerticalScrollBarVisibility="Visible"/>
                 </Border>
+                <!-- TODO
                 <Border Grid.Row="1"
                         IsVisible="{Binding IsGraphSelected}"
                         Background="{DynamicResource Third}">
@@ -252,6 +255,7 @@
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource TextMuted}"/>
                 </Border>
+                -->
                 <Border Grid.Row="1"
                         IsVisible="{Binding IsHexSelected}"
                         Background="{DynamicResource Third}">
