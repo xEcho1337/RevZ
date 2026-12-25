@@ -6,31 +6,56 @@
              x:DataType="panels:HexView"
              Background="{DynamicResource Third}">
     <Grid RowDefinitions="Auto,*,Auto,Auto">
-        <Border Classes="top-panel" Padding="12,7">
-            <Grid RowDefinitions="Auto,Auto" RowSpacing="7">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-                    <TextBlock x:Name="FileLabel" Classes="hex-caption"
-                               Text="Hex" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    <ToggleButton Grid.Column="2" x:Name="InspectButton" Classes="hex-option"
-                                  Content="Inspect" Click="ToggleInspector"
+        <Border Classes="top-panel"
+                Padding="12,10">
+            <Grid RowDefinitions="Auto,Auto"
+                  RowSpacing="10">
+                <Grid ColumnDefinitions="*,120,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBlock x:Name="FileLabel"
+                               Classes="hex-title"
+                               Text="Hex"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBox x:Name="OffsetInput"
+                             Grid.Column="1"
+                             Classes="hex-input"
+                             PlaceholderText="Go to 0x..."
+                             KeyDown="OffsetKeyDown"
+                             ToolTip.Tip="File offset in hex - Enter to jump - Ctrl/Cmd+G"/>
+                    <ToggleButton x:Name="InspectButton"
+                                  Grid.Column="2"
+                                  Classes="hex-option"
+                                  Content="Inspect"
+                                  Click="ToggleInspector"
                                   ToolTip.Tip="Interpret bytes as integers and floating-point values"/>
-                    <Button Grid.Column="3" Classes="small-button" Click="CopyHex"
+                    <Button Grid.Column="3"
+                            Classes="small-button hex-action"
+                            Click="CopyHex"
                             ToolTip.Tip="Copy selected bytes - Ctrl/Cmd+C">
-                        <Viewbox Width="16" Height="16"><Svg Path="/Assets/Icons/new/copy.svg"/></Viewbox>
+                        <Viewbox Width="16"
+                                 Height="16">
+                            <Svg Path="/Assets/Icons/new/copy.svg"/>
+                        </Viewbox>
                     </Button>
                 </Grid>
-                <Grid Grid.Row="1" ColumnDefinitions="110,Auto,*,Auto" ColumnSpacing="6">
-                    <TextBox x:Name="OffsetInput" Classes="hex-input"
-                             PlaceholderText="Go to 0x..." KeyDown="OffsetKeyDown"
-                             ToolTip.Tip="File offset in hex - Enter to jump - Ctrl/Cmd+G"/>
-                    <ComboBox Grid.Column="1" x:Name="SearchMode" Classes="hex-search-mode"
-                              SelectedIndex="0" SelectionChanged="SearchModeChanged"
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="Auto,*,Auto"
+                      ColumnSpacing="8">
+                    <ComboBox x:Name="SearchMode"
+                              Classes="hex-search-mode"
+                              SelectedIndex="0"
+                              SelectionChanged="SearchModeChanged"
                               ToolTip.Tip="Search as hex bytes (?? matches any byte) or UTF-8 text">
                         <ComboBoxItem Content="Hex"/>
                         <ComboBoxItem Content="UTF-8"/>
                     </ComboBox>
-                    <TextBox Grid.Column="2" x:Name="SearchInput" Classes="search-input"
-                             PlaceholderText="Find bytes..." KeyDown="SearchKeyDown" TextChanged="SearchChanged"
+                    <TextBox x:Name="SearchInput"
+                             Grid.Column="1"
+                             Classes="search-input hex-input"
+                             PlaceholderText="Find bytes..."
+                             KeyDown="SearchKeyDown"
+                             TextChanged="SearchChanged"
                              ToolTip.Tip="Enter: next - Shift+Enter: previous - Hex example: 7F 45 ?? 46">
                         <TextBox.InnerLeftContent>
                             <Viewbox Classes="search-input-icon">
@@ -38,45 +63,91 @@
                             </Viewbox>
                         </TextBox.InnerLeftContent>
                     </TextBox>
-                    <StackPanel Grid.Column="3" Orientation="Horizontal">
-                        <Button Classes="small-button" Content="↑" Click="FindPrevious" ToolTip.Tip="Previous match - Shift+F3"/>
-                        <Button Classes="small-button" Content="↓" Click="FindNext" ToolTip.Tip="Next match - F3"/>
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                Spacing="2">
+                        <Button Classes="small-button hex-action"
+                                Click="FindPrevious"
+                                ToolTip.Tip="Previous match - Shift+F3">
+                            <Viewbox Width="14"
+                                     Height="14">
+                                <Svg Path="/Assets/Icons/new/chevron-down.svg">
+                                    <Svg.RenderTransform>
+                                        <RotateTransform Angle="180"/>
+                                    </Svg.RenderTransform>
+                                </Svg>
+                            </Viewbox>
+                        </Button>
+                        <Button Classes="small-button hex-action"
+                                Click="FindNext"
+                                ToolTip.Tip="Next match - F3">
+                            <Viewbox Width="14"
+                                     Height="14">
+                                <Svg Path="/Assets/Icons/new/chevron-down.svg"/>
+                            </Viewbox>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Grid>
         </Border>
 
-        <panels:HexTableView x:Name="HexTable" Grid.Row="1">
+        <panels:HexTableView x:Name="HexTable"
+                             Grid.Row="1">
             <panels:HexTableView.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Copy hex" InputGesture="Ctrl+C" Click="CopyHex"/>
-                    <MenuItem Header="Copy text (UTF-8)" Click="CopyText"/>
-                    <MenuItem Header="Copy offset" Click="CopyOffset"/>
+                    <MenuItem Header="Copy hex"
+                              InputGesture="Ctrl+C"
+                              Click="CopyHex"/>
+                    <MenuItem Header="Copy text (UTF-8)"
+                              Click="CopyText"/>
+                    <MenuItem Header="Copy offset"
+                              Click="CopyOffset"/>
                     <Separator/>
-                    <MenuItem Header="Select all" Click="SelectAll"/>
+                    <MenuItem Header="Select all"
+                              Click="SelectAll"/>
                 </ContextMenu>
             </panels:HexTableView.ContextMenu>
         </panels:HexTableView>
 
-        <Border Grid.Row="2" x:Name="InspectorPanel" Classes="bottom-panel"
-                Background="{DynamicResource Secondary}" Padding="12,8" IsVisible="False">
-            <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock x:Name="InspectorOffset" Classes="hex-caption" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" x:Name="EndianButton" Classes="hex-endian"
-                            Content="Little endian" Click="ToggleEndian" ToolTip.Tip="Switch byte order"/>
+        <Border x:Name="InspectorPanel"
+                Grid.Row="2"
+                Classes="bottom-panel"
+                Background="{DynamicResource Secondary}"
+                Padding="12,10"
+                IsVisible="False">
+            <Grid RowDefinitions="Auto,Auto"
+                  RowSpacing="10">
+                <Grid ColumnDefinitions="*,Auto"
+                      ColumnSpacing="12">
+                    <TextBlock x:Name="InspectorOffset"
+                               Classes="hex-caption"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    <Button x:Name="EndianButton"
+                            Grid.Column="1"
+                            Classes="hex-endian"
+                            Content="Little endian"
+                            Click="ToggleEndian"
+                            ToolTip.Tip="Switch byte order"/>
                 </Grid>
-                <ItemsControl Grid.Row="1" x:Name="InspectorValues">
+                <ItemsControl x:Name="InspectorValues"
+                              Grid.Row="1">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2"/>
+                        </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="hex:HexInspectorValue">
-                            <StackPanel Margin="0,3,12,3" Spacing="2">
-                                <TextBlock Text="{Binding Label}" Classes="hex-caption" FontSize="10"/>
-                                <TextBlock Text="{Binding Value}" ToolTip.Tip="{Binding Value}"
-                                           FontFamily="{DynamicResource CodeFont}" FontSize="12"
-                                           Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Margin="0,6,16,6"
+                                        Spacing="4">
+                                <TextBlock Text="{Binding Label}"
+                                           Classes="hex-caption"/>
+                                <TextBlock Text="{Binding Value}"
+                                           Classes="hex-inspector-value"
+                                           ToolTip.Tip="{Binding Value}"
+                                           TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -84,12 +155,23 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Classes="bottom-panel" Padding="12,5">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock x:Name="SelectionStatus" Classes="hex-caption" Text="No file loaded"
-                           TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="1" x:Name="MessageLabel" Classes="hex-caption" Text="Read only"
-                           MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        <Border Grid.Row="3"
+                Classes="bottom-panel"
+                Padding="12,8">
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="12">
+                <TextBlock x:Name="SelectionStatus"
+                           Classes="hex-caption"
+                           Text="No file loaded"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                <TextBlock x:Name="MessageLabel"
+                           Grid.Column="1"
+                           Classes="hex-caption"
+                           Text="Read only"
+                           MaxWidth="260"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </Grid>
         </Border>
     </Grid>
