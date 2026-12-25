@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RevZ.ViewModels.Panels.Stack;
 
 namespace RevZ.ViewModels;
 
@@ -10,6 +11,8 @@ namespace RevZ.ViewModels;
 public partial class WorkspacePaneViewModel : ObservableObject
 {
     private const int ViewCount = 5;
+
+    public StackViewModel Stack { get; } = new();
 
     [ObservableProperty] private bool _isDisassemblyOpen = true;
     [ObservableProperty] private bool _isDecompilerOpen = true;
@@ -22,7 +25,7 @@ public partial class WorkspacePaneViewModel : ObservableObject
     public bool IsDisassemblySelected => IsDisassemblyOpen && SelectedView == WorkspaceViewKind.Disassembly;
     public bool IsDecompilerSelected => IsDecompilerOpen && SelectedView == WorkspaceViewKind.Decompiler;
     public bool IsIrSelected => IsIrOpen && SelectedView == WorkspaceViewKind.IR;
-    public bool IsFunctionViewSelected => IsDecompilerSelected || IsIrSelected;
+    public bool IsFunctionViewSelected => IsDecompilerSelected || IsIrSelected || IsStackSelected;
     public bool IsHexSelected => IsHexOpen && SelectedView == WorkspaceViewKind.Hex;
     public bool IsStackSelected => IsStackOpen && SelectedView == WorkspaceViewKind.Stack;
 

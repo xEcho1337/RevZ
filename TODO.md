@@ -15,7 +15,7 @@ The listed items are from most important to least important. The first items in 
 - [ ] Improve the look of the symbols manager
 - [ ] Type analysis
 - [X] Stack analysis
-- [ ] Stack view
+- [X] Stack view
 - [ ] Graph view
 - [ ] Sorting for function list
 - [ ] Folders inside sections for functions

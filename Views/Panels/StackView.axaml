@@ -1,0 +1,163 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:stack="using:RevZ.ViewModels.Panels.Stack"
+             x:Class="RevZ.Views.Panels.StackView"
+             x:DataType="stack:StackViewModel"
+             Background="{DynamicResource Third}">
+    <Grid RowDefinitions="Auto,*">
+        <Border Classes="top-panel"
+                Padding="16,12">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,*,*"
+                      ColumnSpacing="8"
+                      IsVisible="{Binding HasLayout}">
+                    <Border Classes="stack-metric">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Reserved"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock Text="{Binding AllocatedSize}"
+                                       Classes="stack-metric-value"
+                                       ToolTip.Tip="Recovered frame storage excluding saved registers and the return address."/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1"
+                            Classes="stack-metric">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Frame depth"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock Text="{Binding FrameDepth}"
+                                       Classes="stack-metric-value"
+                                       ToolTip.Tip="Maximum recovered static depth below entry RSP, including saved values and excluding the return address."/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2"
+                            Classes="stack-metric">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Buffers"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock Text="{Binding BufferCount}"
+                                       Classes="stack-metric-value"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <TextBlock Text="{Binding StatusMessage}"
+                       IsVisible="{Binding ShowStatusMessage}"
+                       Margin="24"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+            <ScrollViewer IsVisible="{Binding HasRegions}"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto">
+                <Grid RowDefinitions="Auto,Auto,Auto"
+                      Margin="12,18"
+                      Grid.IsSharedSizeScope="True"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Top"
+                      IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="Auto"
+                                          SharedSizeGroup="StackOffset"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"
+                                          SharedSizeGroup="StackOffset"/>
+                        <ColumnDefinition Width="52"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.RowSpan="3"
+                          ColumnDefinitions="*,8"
+                          ColumnSpacing="6"
+                          Margin="0,0,4,0">
+                        <TextBlock Text="Stack&#10;grows"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   FontSize="11"
+                                   VerticalAlignment="Center"/>
+                        <Grid Grid.Column="1">
+                            <Rectangle Width="1"
+                                       Fill="{DynamicResource TextMuted}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,0,0,4"/>
+                            <Path Data="M 0,0 L 4,5 L 8,0"
+                                  Width="8"
+                                  Height="5"
+                                  Stretch="Fill"
+                                  Stroke="{DynamicResource TextMuted}"
+                                  StrokeThickness="1"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Bottom"/>
+                        </Grid>
+                    </Grid>
+
+                    <ContentControl Grid.Column="2"
+                                    Classes="stack-boundary"
+                                    Content="High addresses"
+                                    Margin="0,0,0,4"/>
+
+                    <ItemsControl Grid.Row="1"
+                                  Grid.ColumnSpan="5"
+                                  ItemsSource="{Binding Regions}"
+                                  IsHitTestVisible="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="stack:StackFrameRow">
+                                <Grid MinHeight="{Binding Height}"
+                                      Margin="0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52"/>
+                                        <ColumnDefinition Width="Auto"
+                                                          SharedSizeGroup="StackOffset"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"
+                                                          SharedSizeGroup="StackOffset"/>
+                                        <ColumnDefinition Width="52"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Address}"
+                                               FontFamily="{DynamicResource CodeFont}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,12,0"/>
+                                    <Border Grid.Column="2"
+                                            Classes="stack-region"
+                                            Classes.buffer="{Binding IsBuffer}"
+                                            Classes.canary="{Binding IsCanary}"
+                                            Classes.saved="{Binding IsSaved}"
+                                            Classes.return-address="{Binding IsReturn}"
+                                            Classes.unclassified="{Binding IsUnknown}"
+                                            Classes.argument="{Binding IsArgument}">
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="10"
+                                              VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       Foreground="{DynamicResource TextPrimary}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Size}"
+                                                       FontFamily="{DynamicResource CodeFont}"
+                                                       Foreground="{DynamicResource TextPrimary}"
+                                                       FontSize="12"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <ContentControl Grid.Row="2"
+                                    Grid.Column="2"
+                                    Classes="stack-boundary"
+                                    Content="Low addresses"
+                                    Margin="0,4,0,0"/>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

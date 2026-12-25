@@ -264,10 +264,7 @@
                 <Border Grid.Row="1"
                         IsVisible="{Binding IsStackSelected}"
                         Background="{DynamicResource Third}">
-                    <TextBlock Text="Stack view"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextMuted}"/>
+                    <panels:StackView DataContext="{Binding Stack}"/>
                 </Border>
             </Grid>
         </Grid>

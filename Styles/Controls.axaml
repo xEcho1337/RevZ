@@ -4,6 +4,7 @@
         xmlns:controls="using:RevZ.Views.Controls"
         xmlns:panels="using:RevZ.Views.Panels">
     <Styles.Resources>
+        <x:Double x:Key="StackSlotWidth">320</x:Double>
         <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
         <Thickness x:Key="MenuFlyoutScrollerMargin">0</Thickness>
         <Thickness x:Key="MenuFlyoutPresenterThemePadding">5</Thickness>
@@ -131,6 +132,103 @@
     <Style Selector="Slider.reasoning-effort:disabled">
         <Setter Property="Opacity"
                 Value="0.45"/>
+    </Style>
+
+    <Style Selector="TextBlock.stack-metric-value">
+        <Setter Property="FontSize"
+                Value="14"/>
+        <Setter Property="FontWeight"
+                Value="SemiBold"/>
+        <Setter Property="Foreground"
+                Value="{DynamicResource TextPrimary}"/>
+    </Style>
+
+    <Style Selector="Border.stack-metric">
+        <Setter Property="Background"
+                Value="{DynamicResource SurfaceControl}"/>
+        <Setter Property="CornerRadius"
+                Value="6"/>
+        <Setter Property="Padding"
+                Value="10,7"/>
+    </Style>
+
+    <Style Selector="ContentControl.stack-boundary">
+        <Setter Property="Width"
+                Value="{StaticResource StackSlotWidth}"/>
+        <Setter Property="Height"
+                Value="44"/>
+        <Setter Property="Background"
+                Value="Transparent"/>
+        <Setter Property="Foreground"
+                Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="FontSize"
+                Value="12"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="{TemplateBinding Background}">
+                    <Line StartPoint="0,0"
+                          EndPoint="0,44"
+                          Stroke="{DynamicResource TextMuted}"
+                          Opacity="0.55"
+                          StrokeThickness="1"
+                          StrokeDashArray="4,3"
+                          HorizontalAlignment="Left"/>
+                    <Line StartPoint="0,0"
+                          EndPoint="0,44"
+                          Stroke="{DynamicResource TextMuted}"
+                          Opacity="0.55"
+                          StrokeThickness="1"
+                          StrokeDashArray="4,3"
+                          HorizontalAlignment="Right"/>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="Border.stack-region">
+        <Setter Property="Width"
+                Value="{StaticResource StackSlotWidth}"/>
+        <Setter Property="Background"
+                Value="{DynamicResource SurfaceElevated}"/>
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource BorderSubtle}"/>
+        <Setter Property="BorderThickness"
+                Value="3,1,1,1"/>
+        <Setter Property="Padding"
+                Value="10,6"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.buffer">
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource Accent}"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.canary">
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource Warning}"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.saved">
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource CodeRegister}"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.return-address">
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource Success}"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.argument">
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource CodeImmediate}"/>
+    </Style>
+
+    <Style Selector="Border.stack-region.unclassified">
+        <Setter Property="Opacity"
+                Value="0.6"/>
     </Style>
 
     <Style Selector="TextBlock">

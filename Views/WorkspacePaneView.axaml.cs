@@ -23,6 +23,7 @@ public partial class WorkspacePaneView : UserControl
 {
     private Decompiler? _decompiler;
     private int _irRequest;
+    private int _stackRequest;
 
     public WorkspacePaneViewModel ViewModel { get; }
     public WorkspaceViewKind SelectedView => ViewModel.SelectedView;
@@ -48,12 +49,12 @@ public partial class WorkspacePaneView : UserControl
             Dispatcher.UIThread.Post(UpdateSelectionIndicator);
 
             if (args.PropertyName == nameof(WorkspacePaneViewModel.SelectedView))
-                RefreshIr();
+                RefreshFunctionViews();
         };
         DecompilerView.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(DecompilerView.SelectedTab))
-                RefreshIr();
+                RefreshFunctionViews();
         };
         DisassemblyView.PatchRequested += (_, args) => InstructionPatchRequested?.Invoke(this, args);
     }
@@ -71,6 +72,8 @@ public partial class WorkspacePaneView : UserControl
     public void SetDecompiler(Decompiler decompiler, bool invertConditionals, bool textWrapping)
     {
         _decompiler = decompiler;
+        _stackRequest++;
+        ViewModel.Stack.ShowStatus("Select a function to inspect its stack frame.");
         IrEditor.Text = "// Select a function";
         DecompilerView.InvertConditionals = invertConditionals;
         DecompilerView.TextWrapping = textWrapping;
@@ -102,7 +105,7 @@ public partial class WorkspacePaneView : UserControl
     public void RefreshFunction(string name)
     {
         DecompilerView.RefreshFunction(name);
-        RefreshIr();
+        RefreshFunctionViews();
     }
 
     public void RefreshPatchedFunctions(IEnumerable<string> names, IEnumerable<AsmInstruction> instructions,
@@ -112,13 +115,13 @@ public partial class WorkspacePaneView : UserControl
         foreach (var name in names)
             DecompilerView.RefreshFunction(name);
         HexView.RefreshDocument(document);
-        RefreshIr();
+        RefreshFunctionViews();
     }
 
     public void RenameFunction(string oldName, string newName)
     {
         DecompilerView.RenameFunction(oldName, newName);
-        RefreshIr();
+        RefreshFunctionViews();
     }
 
     public void ShowFunction(string name)
@@ -189,6 +192,51 @@ public partial class WorkspacePaneView : UserControl
 
     private void ShowIr(object? sender, RoutedEventArgs e)
         => ViewModel.SelectView(WorkspaceViewKind.IR);
+
+    private void RefreshFunctionViews()
+    {
+        RefreshIr();
+        RefreshStack();
+    }
+
+    private async void RefreshStack()
+    {
+        var request = ++_stackRequest;
+
+        if (SelectedView != WorkspaceViewKind.Stack)
+            return;
+
+        var decompiler = _decompiler;
+        var tab = DecompilerView.SelectedTab;
+
+        if (decompiler is null || tab is null)
+        {
+            ViewModel.Stack.ShowStatus("Select a function to inspect its stack frame.");
+            return;
+        }
+
+        var name = tab.Name;
+        ViewModel.Stack.ShowStatus("Analyzing stack frame... ", name);
+
+        try
+        {
+            var layout = await Task.Run(() => decompiler.GetFunctionStackFrame(name));
+
+            if (request != _stackRequest || !ReferenceEquals(_decompiler, decompiler)
+                || SelectedView != WorkspaceViewKind.Stack || DecompilerView.SelectedTab?.Name != name)
+                return;
+
+            if (layout is null)
+                ViewModel.Stack.ShowStatus("Stack information is unavailable for this function.", name);
+            else
+                ViewModel.Stack.Layout = layout;
+        }
+        catch (Exception error)
+        {
+            if (request == _stackRequest && ReferenceEquals(_decompiler, decompiler))
+                ViewModel.Stack.ShowStatus($"Unable to load stack frame: {error.Message}", name);
+        }
+    }
 
     private async void RefreshIr()
     {

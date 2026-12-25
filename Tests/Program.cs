@@ -48,6 +48,7 @@ OverlayDialogs.Run(Test, Assert);
 ReasoningSlider.Run(Test, Assert);
 ModelPickerSelection.Run(Test, Assert);
 StackFrames.Run(Test, Assert);
+StackFrameView.Run(Test, Assert);
 
 Test("Disassembly preserves register widths", () =>
 {
