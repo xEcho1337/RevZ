@@ -17,6 +17,13 @@
                 <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                     <Grid ColumnDefinitions="Auto,*" ClipToBounds="True">
                         <controls:CodeGutter x:Name="PART_Gutter"/>
+                        <Border x:Name="PART_GutterSeparator"
+                                Width="1"
+                                HorizontalAlignment="Right"
+                                Margin="{TemplateBinding LineNumbersMargin}"
+                                Background="{DynamicResource BorderSubtle}"
+                                IsVisible="{TemplateBinding ShowLineNumbers}"
+                                IsHitTestVisible="False"/>
                         <Panel Grid.Column="1">
                             <controls:CodeDecorationLayer x:Name="PART_Decorations" IsHitTestVisible="False"/>
                             <ScrollViewer x:Name="PART_ScrollViewer"
