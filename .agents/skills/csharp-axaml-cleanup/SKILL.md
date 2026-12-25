@@ -1,24 +1,24 @@
 ---
 name: csharp-axaml-cleanup
-description: "Apply the user's formatting style when writing, editing, reviewing, or cleaning up C# and Avalonia AXAML code. Use for requests such as 'pulisci il codice', 'sistema la formattazione', spacing around if/try blocks, or one AXAML property per line. Preserve behavior during formatting-only work."
+description: "Apply the user's formatting style when writing, editing, reviewing, or cleaning up C# and Avalonia AXAML code. Use for requests such as 'clean up the code', 'fix the formatting', spacing around if/try blocks, or one AXAML property per line. Preserve behavior during formatting-only work."
 ---
 
-# Pulizia C# e AXAML
+# C# and AXAML Cleanup
 
-Rendi il codice leggibile applicando queste preferenze personali. Se il compito riguarda solo la formattazione, conserva logica, nomi, valori e comportamento. Limita gli interventi ai file o alle sezioni richiesti; non avviare una riformattazione dell'intero repository per una modifica locale.
+Make code readable by applying these personal preferences. For formatting-only tasks, preserve logic, names, values, and behavior. Limit changes to the requested files or sections; do not reformat the entire repository for a local change.
 
-## Spaziatura C#
+## C# Spacing
 
-- Separa un `if` completo dalle istruzioni adiacenti nello stesso blocco con una sola riga vuota, sopra e sotto dove esistono altre istruzioni.
-- Considera l'intera catena `if / else if / else` come una sola unità: niente righe vuote tra `}` ed `else` o `else if`.
-- Applica la stessa regola all'intero gruppo `try / catch / finally`: separazione dalle istruzioni vicine, senza righe vuote tra le clausole.
-- Non inserire righe vuote subito dopo `{` o subito prima di `}`. Questa eccezione riguarda **qualsiasi blocco**, inclusi cicli, rami condizionali, `try`, `catch`, `finally`, lambda, funzioni locali, costruttori e accessor; non solo l'inizio o la fine di una funzione.
-- Non separare la testata di un controllo dal suo corpo. Per esempio, un `foreach` senza graffe deve rimanere adiacente all'`if` che ne costituisce il corpo.
-- Espandi forme compatte come `if (condition) return;` su righe distinte. Non imporre nuove graffe alle istruzioni singole: gli esempi senza graffe sono ammessi.
-- Espandi blocchi con più istruzioni o inizializzatori con più proprietà quando sono compressi su una riga. Conserva auto-property ed espressioni brevi leggibili; non espandere inutilmente `{ get; set; }`.
-- Mantieni commenti associati al codice che descrivono e separa i metodi con una riga vuota. Conserva l'indentazione del progetto, normalmente quattro spazi.
+- Separate a complete `if` from adjacent statements in the same block with a single blank line above and below where other statements exist.
+- Treat the entire `if / else if / else` chain as one unit: no blank lines between `}` and `else` or `else if`.
+- Apply the same rule to the entire `try / catch / finally` group: separate it from neighboring statements, with no blank lines between clauses.
+- Do not insert blank lines immediately after `{` or immediately before `}`. This exception applies to **any block**, including loops, conditional branches, `try`, `catch`, `finally`, lambdas, local functions, constructors, and accessors; not just the beginning or end of a function.
+- Do not separate a control statement's header from its body. For example, a `foreach` without braces must remain adjacent to the `if` that forms its body.
+- Expand compact forms such as `if (condition) return;` onto separate lines. Do not require new braces for single statements: examples without braces are allowed.
+- Expand blocks with multiple statements or initializers with multiple properties when compressed onto one line. Keep auto-properties and short, readable expressions; do not unnecessarily expand `{ get; set; }`.
+- Keep comments associated with the code they describe and separate methods with a blank line. Preserve the project's indentation, normally four spaces.
 
-### Guardia all'inizio della funzione
+### Guard at the Beginning of a Function
 
 ```csharp
 private bool CanExport()
@@ -30,9 +30,9 @@ private bool CanExport()
 }
 ```
 
-Non aggiungere una riga vuota tra la graffa iniziale e il primo `if`.
+Do not add a blank line between the opening brace and the first `if`.
 
-### Blocco annidato con un solo `if`
+### Nested Block with a Single `if`
 
 ```csharp
 for (var index = 0; index < File.Functions.Length; index++)
@@ -42,9 +42,9 @@ for (var index = 0; index < File.Functions.Length; index++)
 }
 ```
 
-Non aggiungere righe vuote ai due estremi del corpo del ciclo. Il fatto che il ciclo sia dentro una funzione non cambia questa regola.
+Do not add blank lines at either end of the loop body. This rule still applies when the loop is inside a function.
 
-### `if` tra altre istruzioni
+### `if` Between Other Statements
 
 ```csharp
 UpdateState();
@@ -61,7 +61,7 @@ else
 RefreshView();
 ```
 
-### Gruppo `try / catch / finally`
+### `try / catch / finally` Group
 
 ```csharp
 private async Task ExportAsync()
@@ -86,15 +86,15 @@ private async Task ExportAsync()
 }
 ```
 
-Qui serve una riga vuota prima di `try`, perché lo precede un'altra istruzione. Non serve una riga vuota dopo `finally`, perché il gruppo conclude il blocco della funzione. Se `try` fosse la prima istruzione, non servirebbe neppure la riga vuota sopra.
+A blank line is needed before `try` here because another statement precedes it. No blank line is needed after `finally` because the group ends the function block. If `try` were the first statement, no blank line would be needed above it either.
 
 ## AXAML
 
-- Metti ogni attributo su una riga distinta. Il primo può restare accanto al nome dell'elemento; allinea i successivi al primo.
-- Un elemento con un solo attributo può restare su una riga.
-- Disponi gli elementi annidati su righe separate, con indentazione coerente.
-- Conserva ordine degli attributi, namespace, binding, risorse, nomi, gestori degli eventi e valori delle proprietà.
-- Non cambiare testo significativo, whitespace degli inline o contenuti con `xml:space="preserve"`.
+- Put each attribute on a separate line. The first may remain next to the element name; align subsequent attributes with the first.
+- An element with a single attribute may remain on one line.
+- Place nested elements on separate lines, with consistent indentation.
+- Preserve attribute order, namespaces, bindings, resources, names, event handlers, and property values.
+- Do not change meaningful text, inline whitespace, or content with `xml:space="preserve"`.
 
 ```xml
 <Button x:Name="ApplyPatchButton"
@@ -105,10 +105,10 @@ Qui serve una riga vuota prima di `try`, perché lo precede un'altra istruzione.
         Click="ApplyPatch_Click"/>
 ```
 
-## Procedura e verifica
+## Procedure and Verification
 
-1. Parti dal contenuto attuale dei file e preserva le modifiche dell'utente. Non ripristinare vecchie copie per applicare una nuova preferenza.
-2. Per trasformazioni estese preferisci strumenti che comprendono la sintassi: evita sostituzioni globali che possono confondere graffe o parole chiave nelle stringhe e nei commenti con il codice.
-3. Controlla il diff. Per una modifica puramente formale, i token C# devono rimanere invariati e struttura XML e valori AXAML devono essere equivalenti. Verifica in particolare i confini dei blocchi annidati.
-4. Esegui la compilazione e gli eventuali controlli esistenti proporzionati alla modifica. Non creare nuovi test solo per confermare whitespace o ripetere l'implementazione del formatter.
-5. Riassumi brevemente la pulizia e la verifica. La skill non implica commit o push: segui le autorizzazioni già presenti nella conversazione.
+1. Start from the current file contents and preserve the user's changes. Do not restore old copies to apply a new preference.
+2. For extensive transformations, prefer syntax-aware tools: avoid global replacements that may confuse braces or keywords in strings and comments with code.
+3. Review the diff. For a formatting-only change, C# tokens must remain unchanged, and XML structure and AXAML values must remain equivalent. Pay particular attention to nested block boundaries.
+4. Run the build and any existing checks appropriate to the change. Do not create new tests solely to confirm whitespace or duplicate the formatter's implementation.
+5. Briefly summarize the cleanup and verification. The skill does not imply a commit or push: follow the authorization already provided in the conversation.
