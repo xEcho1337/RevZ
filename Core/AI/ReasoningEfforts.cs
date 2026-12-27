@@ -9,20 +9,33 @@ public static class ReasoningEfforts
 {
     public const string Default = "default";
 
-    public static IReadOnlyList<string> ForModel(AiProviderDefinition provider, string model)
+    public static IReadOnlyList<string> ForModel(AiProviderDefinition provider, string model, string? ownedBy = null)
     {
         var id = model.ToLowerInvariant();
-        var levels = provider.Id.ToLowerInvariant() switch
+        var providerId = provider.Id.ToLowerInvariant();
+        string? family = null;
+        foreach (var registered in AiProviderRegistry.BuiltInDefinitions())
+        {
+            if (!string.Equals(registered.Id, providerId, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            family = registered.Id.ToLowerInvariant();
+            break;
+        }
+
+        family ??= ownedBy?.Trim().ToLowerInvariant();
+        var levels = family switch
         {
             "openai" => OpenAi(id),
             // https://api-docs.deepseek.com/guides/thinking_mode/
             "deepseek" => ["none", "low", "high", "max"],
             "google" or "gemini" => Google(id),
-            "anthropic" when provider.Protocol == AiProviderProtocol.Anthropic => Anthropic(id),
+            "anthropic" => Anthropic(id),
             "mistral" => Mistral(id),
             "subq" => ["low", "high", "max"],
             _ => []
         };
+
         return levels.Length == 0 ? [] : Array.AsReadOnly(new[] { Default }.Concat(levels).ToArray());
     }
 

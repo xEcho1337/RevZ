@@ -33,6 +33,7 @@ public sealed class AnthropicAdapter : ProviderHttpAdapter
                 ProviderId = Definition.Id,
                 ProviderName = Definition.Name,
                 DisplayName = model.DisplayName,
+                OwnedBy = model.OwnedBy,
                 IsFree = false
             })
             .ToArray();

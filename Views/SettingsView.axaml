@@ -231,10 +231,10 @@
                             Spacing="18">
                     <StackPanel x:Name="AiSection"
                                 Spacing="4">
-                        <TextBlock Text="AI &amp; MCP"
-                                   Foreground="{DynamicResource TextPrimary}"
-                                   FontSize="20"
-                                   FontWeight="SemiBold"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="AI &amp; MCP" Foreground="{DynamicResource TextPrimary}" FontSize="20" FontWeight="SemiBold"/>
+                            <Button Grid.Column="1" Content="Add provider" Classes="settings-action" Click="AddCompatible_OnClick"/>
+                        </Grid>
                         <TextBlock Text="Enable API providers for the chat model selector, or add any OpenAI-compatible endpoint."
                                    Foreground="{DynamicResource TextSecondary}"
                                    FontSize="12"
@@ -244,7 +244,7 @@
                         <ItemsControl ItemsSource="{Binding Providers}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="settings:AiProviderSettingsViewModel">
-                                    <Grid RowDefinitions="Auto,Auto,Auto"
+                                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                           RowSpacing="8"
                                           Margin="0,0,0,10">
                                         <Border Grid.Row="0"
@@ -253,10 +253,15 @@
                                                 Padding="0,0,0,7">
                                             <Grid ColumnDefinitions="*,Auto,Auto"
                                                   ColumnSpacing="8">
-                                                <TextBlock Text="{Binding Name}"
+                                                <TextBlock Text="{Binding Name}" IsVisible="{Binding IsBuiltIn}"
                                                            Foreground="{DynamicResource TextPrimary}"
                                                            FontSize="14"
                                                            VerticalAlignment="Center"/>
+                                                <TextBox Grid.Column="0"
+                                                         Classes="provider-name"
+                                                         IsVisible="{Binding IsCustom}"
+                                                         Text="{Binding Name, Mode=TwoWay}"
+                                                         PlaceholderText="Provider name"/>
                                                 <ToggleButton Grid.Column="1"
                                                               Classes="settings-switch"
                                                               AutomationProperties.Name="Provider enabled"
@@ -270,11 +275,29 @@
                                                         Click="RemoveProvider_OnClick"/>
                                             </Grid>
                                         </Border>
-                                        <TextBlock Grid.Row="1"
+                                        <TextBlock Grid.Row="1" IsVisible="{Binding IsCustom}"
+                                                   Text="Provider ID"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="14"/>
+                                        <TextBox Grid.Row="2" IsVisible="{Binding IsCustom}" Text="{Binding Id, Mode=TwoWay}" PlaceholderText="custom-provider"/>
+                                        <TextBlock Grid.Row="3" IsVisible="{Binding IsCustom}"
+                                                   Text="Endpoint"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="14"/>
+                                        <TextBox Grid.Row="4" IsVisible="{Binding IsCustom}" Text="{Binding BaseUrl, Mode=TwoWay}" PlaceholderText="https://api.example.com/v1"/>
+                                        <TextBlock Grid.Row="5" IsVisible="{Binding IsCustom}"
                                                    Text="API Key"
                                                    Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="14"/>
-                                        <TextBox Grid.Row="2"
+                                        <TextBox Grid.Row="6" IsVisible="{Binding IsCustom}"
+                                                 PlaceholderText="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                                 PasswordChar="*"
+                                                 Text="{Binding ApiKey, Mode=TwoWay}"/>
+                                        <TextBlock Grid.Row="1" IsVisible="{Binding IsBuiltIn}"
+                                                   Text="API Key"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="14"/>
+                                        <TextBox Grid.Row="2" IsVisible="{Binding IsBuiltIn}"
                                                  PlaceholderText="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                                                  PasswordChar="*"
                                                  Text="{Binding ApiKey, Mode=TwoWay}"/>

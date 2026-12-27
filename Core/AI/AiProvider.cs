@@ -27,13 +27,13 @@ public sealed record AiProviderDefinition
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>Model exposed by a provider and suitable for selecting in the chat UI.</summary>
 public sealed record AiModel
 {
     public required string Id { get; init; }
     public required string ProviderId { get; init; }
     public required string ProviderName { get; init; }
     public string? DisplayName { get; init; }
+    public string? OwnedBy { get; init; }
     public bool IsFree { get; init; }
 
     public string Name => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;

@@ -14,7 +14,7 @@ public partial class SettingsViewModel : ObservableObject
 {
     private static readonly HashSet<string> BuiltInProviderIds = new(StringComparer.OrdinalIgnoreCase)
     {
-        "anthropic", "openai", "deepseek", "google", "mistral"
+        "anthropic", "openai", "deepseek", "google", "mistral", "subq"
     };
 
     public IReadOnlyList<string> AvailableNamings => ["RevZ", "Ghidra", "IDA"];
@@ -270,6 +270,7 @@ public sealed partial class AiProviderSettingsViewModel : ObservableObject
     private readonly Action _changed;
 
     public bool IsCustom { get; }
+    public bool IsBuiltIn => !IsCustom;
     public bool ShowsEndpoint => IsCustom;
 
     [ObservableProperty] private string _id;

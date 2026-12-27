@@ -15,6 +15,7 @@ public sealed class AiClient
     private const int MaxToolTurns = 8;
     private AiConfig _config;
     private IAiProviderAdapter[] _providers;
+    private readonly Dictionary<string, string?> _modelOwners = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates a client from the configured provider catalog.</summary>
     public AiClient(AiConfig config, IEnumerable<IAiProviderAdapter>? providers = null)
@@ -44,7 +45,8 @@ public sealed class AiClient
         if (_providers.Length == 0 || string.IsNullOrWhiteSpace(model))
             return [];
         var (provider, modelId) = ResolveProvider(model);
-        return ReasoningEfforts.ForModel(provider.Definition, modelId);
+        _modelOwners.TryGetValue(model, out var ownedBy);
+        return ReasoningEfforts.ForModel(provider.Definition, modelId, ownedBy);
     }
 
     /// <summary>Gets whether a provider and model are available for requests.</summary>
@@ -99,6 +101,8 @@ public sealed class AiClient
             var (index, discovered) = await completed.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             batches[index] = discovered;
+            foreach (var model in discovered)
+                _modelOwners[model.Value] = model.OwnedBy;
             progress?.Report(batches.SelectMany(batch => batch ?? []).Select(model => model.Value)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         }
@@ -189,7 +193,8 @@ public sealed class AiClient
 
         var (provider, model) = ResolveProvider(Model);
         var effort = ReasoningEffort == ReasoningEfforts.Default ? null : ReasoningEffort;
-        if (effort is not null && !ReasoningEfforts.ForModel(provider.Definition, model).Contains(effort))
+        _modelOwners.TryGetValue(Model, out var ownedBy);
+        if (effort is not null && !ReasoningEfforts.ForModel(provider.Definition, model, ownedBy).Contains(effort))
             throw new InvalidOperationException($"Reasoning effort '{effort}' is not supported by {Model}.");
         while (true)
         {

@@ -21,6 +21,9 @@ internal sealed class ModelDto
     [JsonPropertyName("providerID")]
     public string? ProviderId { get; init; }
 
+    [JsonPropertyName("owned_by")]
+    public string? OwnedBy { get; init; }
+
     public string? Status { get; init; }
     public bool? Enabled { get; init; }
     public bool? Archived { get; init; }
@@ -45,6 +48,36 @@ internal sealed class ModelCostDto
 internal sealed class OpenAiCompletionResponse
 {
     public List<OpenAiChoiceDto> Choices { get; init; } = [];
+}
+
+internal sealed class OpenAiResponsesResponse
+{
+    public List<OpenAiResponseOutputItem> Output { get; init; } = [];
+}
+
+internal sealed class OpenAiResponseOutputItem
+{
+    public string? Type { get; init; }
+    public string? Id { get; init; }
+
+    [JsonPropertyName("call_id")]
+    public string? CallId { get; init; }
+
+    public string? Name { get; init; }
+    public string? Arguments { get; init; }
+    public List<OpenAiResponseContentItem>? Content { get; init; }
+    public List<OpenAiResponseSummaryItem>? Summary { get; init; }
+}
+
+internal sealed class OpenAiResponseContentItem
+{
+    public string? Type { get; init; }
+    public string? Text { get; init; }
+}
+
+internal sealed class OpenAiResponseSummaryItem
+{
+    public string? Text { get; init; }
 }
 
 internal sealed class OpenAiChoiceDto

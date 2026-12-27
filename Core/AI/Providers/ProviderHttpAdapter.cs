@@ -88,8 +88,12 @@ public abstract class ProviderHttpAdapter : IAiProviderAdapter
     {
         var payload = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
+        {
+            var requestUri = response.RequestMessage?.RequestUri?.ToString();
+            var location = string.IsNullOrWhiteSpace(requestUri) ? string.Empty : $"\nURL: {requestUri}";
             throw new InvalidOperationException(
-                $"LLM request failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).\n{TrimPayload(payload)}");
+                $"LLM request failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).{location}\n{TrimPayload(payload)}");
+        }
         return payload;
     }
 
